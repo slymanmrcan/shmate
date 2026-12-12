@@ -19,21 +19,24 @@
 
 ## Quick start
 
-**Linux · x86-64 and ARM64** — Install and launch [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) without Git, Go or a source checkout. On a remote machine, **SSH in first**, then run this as your regular user. Panels show the machine running shmate.
+**Linux · x86-64 and ARM64** — [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) runs without Git or Go. For a remote host, connect over SSH first. Use the **Copy** button on this code block and paste the whole block into your terminal as a regular user.
 
 ```sh
-(
-  url=https://github.com/slymanmrcan/shmate/releases/download/v0.1.0
-  hash=9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9
-  file=$(mktemp) || exit 1
-  trap 'rm -f "$file"' EXIT
-  curl -qfsSL --proto '=https' --proto-redir '=https' "$url/install.sh" -o "$file" &&
-    printf '%s  %s\n' "$hash" "$file" | sha256sum -c - &&
-    sh "$file" --release v0.1.0
-) && "$HOME/.local/bin/shmate"
+sh -eu <<'INSTALL' && "${SHMATE_INSTALL_DIR:-$HOME/.local/bin}/shmate"
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh
+file=$(mktemp)
+trap 'rm -f -- "$file"' EXIT
+curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
+printf '%s  %s\n' 9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9 "$file" | sha256sum -c -
+sh "$file" --release v0.1.0
+INSTALL
 ```
 
-This checks the [installer](https://github.com/slymanmrcan/shmate/blob/v0.1.0/install.sh) and the Linux archive with SHA-256. It replaces `~/.local/bin/shmate` and leaves your shell settings alone. Next time, run `"$HOME/.local/bin/shmate"`. Use an **80×24** or larger terminal for all four panes.
+[Read the installer](https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh) · [Browse Linux packages](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0)
+
+The last `INSTALL` line closes the block. The command downloads the script from a fixed commit and checks its SHA-256 before running it. The script checks the Linux archive against the release’s `SHA256SUMS` and installs shmate in `~/.local/bin` by default. shmate starts only if installation succeeds.
+
+Next time, run `"$HOME/.local/bin/shmate"`. Panels show the machine running shmate. Use an **80×24** or larger terminal for all four panes.
 
 **macOS or Linux with Go 1.27.5+** — Try shmate without installing. Go downloads and builds the source in its cache.
 
@@ -95,7 +98,7 @@ shmate starts `$SHELL` (or `/bin/sh`) as an interactive login shell with your us
 The installer needs `sh`, `curl`, `tar` with gzip support, `awk`, `sha256sum` and standard Linux utilities. Use a trusted source. A checksum verifies file integrity. It cannot authenticate the publisher.
 
 - **Updates** — Download and review `install.sh` from [GitHub Releases](https://github.com/slymanmrcan/shmate/releases). Run `sh ./install.sh --release` for the latest stable version or `sh ./install.sh --release v0.1.0` for this one.
-- **Custom location** — Set `SHMATE_INSTALL_DIR` to an absolute directory before running the installer. Launch the binary from that directory.
+- **Custom location** — Run `export SHMATE_INSTALL_DIR="$HOME/bin"` before the quick start to install and launch shmate from `~/bin`. You can use any absolute directory.
 - **Offline server** — Transfer a build as shown below. The server can skip `curl` in this mode.
 
 <details>

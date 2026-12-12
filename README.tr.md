@@ -18,21 +18,24 @@
 
 ## Hızlı başlangıç
 
-**Linux · x86-64 ve ARM64** — Git veya Go kurmadan, kaynak kod indirmeden [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) sürümünü kurup çalıştır. Sunucuda kullanacaksan **önce SSH ile bağlan** ve komutu normal kullanıcı hesabınla çalıştır. Paneller shmate’in çalıştığı makineyi gösterir.
+**Linux · x86-64 ve ARM64** — [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) için Git veya Go gerekmez. Sunucuda kullanacaksan önce SSH ile bağlan. Kod bloğunun sağ üstündeki **Kopyala** düğmesiyle tamamını alıp normal kullanıcı olarak terminale yapıştır.
 
 ```sh
-(
-  url=https://github.com/slymanmrcan/shmate/releases/download/v0.1.0
-  hash=9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9
-  file=$(mktemp) || exit 1
-  trap 'rm -f "$file"' EXIT
-  curl -qfsSL --proto '=https' --proto-redir '=https' "$url/install.sh" -o "$file" &&
-    printf '%s  %s\n' "$hash" "$file" | sha256sum -c - &&
-    sh "$file" --release v0.1.0
-) && "$HOME/.local/bin/shmate"
+sh -eu <<'INSTALL' && "${SHMATE_INSTALL_DIR:-$HOME/.local/bin}/shmate"
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh
+file=$(mktemp)
+trap 'rm -f -- "$file"' EXIT
+curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
+printf '%s  %s\n' 9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9 "$file" | sha256sum -c -
+sh "$file" --release v0.1.0
+INSTALL
 ```
 
-Bu komut [kurulum betiğini](https://github.com/slymanmrcan/shmate/blob/v0.1.0/install.sh) ve Linux arşivini SHA-256 ile doğrular. `~/.local/bin/shmate` dosyasını günceller ve kabuk ayarlarına dokunmaz. Sonraki açılışlarda `"$HOME/.local/bin/shmate"` yazman yeterli. Dört bölmeyi de görmek için en az **80×24** boyutunda bir terminal aç.
+[Kurulum betiğini incele](https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh) · [Linux paketlerini gör](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0)
+
+Sondaki `INSTALL` satırı bloğu kapatır. Komut, betiği belirli bir commit’ten indirir ve çalıştırmadan önce SHA-256 değerini kontrol eder. Betik Linux arşivini sürümdeki `SHA256SUMS` listesiyle karşılaştırır. Varsayılan kurulum dizini `~/.local/bin`. shmate yalnızca kurulum başarılıysa açılır.
+
+Sonraki açılışlarda `"$HOME/.local/bin/shmate"` yazman yeterli. Paneller shmate’in çalıştığı makineyi gösterir. Dört bölmeyi de görmek için en az **80×24** boyutunda bir terminal aç.
 
 **Go 1.27.5+ kurulu macOS veya Linux** — Kalıcı kurulum yapmadan denemek için aşağıdaki komutu kullan. Go kaynak kodu kendi önbelleğine indirip derler.
 
@@ -81,7 +84,7 @@ shmate etkileşimli bir giriş kabuğu açar. `$SHELL` boşsa `/bin/sh` kullanı
 Kurulum için `sh`, `curl`, gzip destekli `tar`, `awk`, `sha256sum` ve standart Linux araçları yeterli. Betiği ve paketleri güvendiğin bir kaynaktan al. Sağlama toplamı dosyanın bütünlüğünü kontrol eder, yayıncının kimliğini doğrulamaz.
 
 - **Güncelleme** — [GitHub Releases](https://github.com/slymanmrcan/shmate/releases) sayfasından `install.sh` dosyasını indirip incele. En son kararlı sürüm için `sh ./install.sh --release`, bu sürüm için `sh ./install.sh --release v0.1.0` çalıştır.
-- **Farklı dizin** — Kurulumdan önce `SHMATE_INSTALL_DIR` değişkenine mutlak bir yol ver. shmate’i o dizinden başlat.
+- **Farklı dizin** — Hızlı başlangıçtan önce `export SHMATE_INSTALL_DIR="$HOME/bin"` çalıştırırsan shmate `~/bin` dizinine kurulur ve oradan açılır. Başka bir mutlak yol da verebilirsin.
 - **İnternete kapalı sunucu** — Aşağıdaki adımlarla hazır paketi bilgisayarından aktar. Bu yöntemde sunucuda `curl` gerekmez.
 
 <details>
