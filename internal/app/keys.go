@@ -7,6 +7,24 @@ import (
 )
 
 func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
+	// Some terminals send distinct Ctrl+digits without a capability report.
+	// Never infer Ctrl from a bare digit, Escape or a legacy control byte.
+	mods := msg.Mod &^ (tea.ModCapsLock | tea.ModNumLock | tea.ModScrollLock)
+	if mods == tea.ModCtrl && msg.Code >= '0' && msg.Code <= '9' && len(m.directShortcuts) > 0 {
+		m.ctrlDigits = true
+		if !m.rects().Narrow && m.canUsePanels() {
+			key := "ctrl+" + string(msg.Code)
+			for action, binding := range m.directShortcuts {
+				if binding != key {
+					continue
+				}
+				if !msg.IsRepeat {
+					m.activateControl(action)
+				}
+				return nil
+			}
+		}
+	}
 	key := msg.String()
 	switch m.focus {
 	case FocusHistory:
@@ -63,6 +81,65 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
+func (m Model) canUsePanels() bool {
+	return m.focus == FocusTerm || m.focus == FocusPanel || m.focus == FocusPrefix && m.returnFocus != FocusHistory
+}
+
+// Direct shortcuts and clicks use the same actions as the keyboard menu.
+func (m *Model) activateControl(action string) {
+	if m.focus == FocusPrefix {
+		m.focus = m.returnFocus
+	}
+	if action == "menu" {
+		m.openMenu()
+		return
+	}
+	m.handleLayoutKey(m.shortcuts[action])
+}
+
+func (m *Model) handleClick(msg tea.MouseClickMsg) {
+	r := m.rects()
+	x, y := msg.X, msg.Y
+	if !m.mouse || r.Narrow || !m.canUsePanels() || msg.Button != tea.MouseLeft || msg.Mod != 0 ||
+		x < 0 || x >= m.width || y < 0 || y >= m.height {
+		return
+	}
+	if y == m.height-2 && (m.focus == FocusTerm || m.focus == FocusPrefix) {
+		for _, item := range m.panelControls(r.Status.W) {
+			if x >= item.start && x < item.end {
+				m.activateControl(item.action)
+				return
+			}
+		}
+		return
+	}
+	if x < r.Term.W && y < r.Term.H {
+		m.focus = FocusTerm
+		return
+	}
+	// The close button occupies three cells before the right padding.
+	for _, pane := range []struct {
+		kind      PanelKind
+		rect      Rect
+		left, top int
+	}{
+		{PanelFiles, r.Files, r.Term.W + 1, 0},
+		{PanelSys, r.System, r.Term.W + 1, m.height - r.Status.H - r.System.H},
+		{m.bottom, r.Bottom, 0, r.Term.H + 1},
+	} {
+		right := pane.left + pane.rect.W
+		if pane.rect.W == 0 || y != pane.top || x <= pane.left || x >= right-1 {
+			continue
+		}
+		if x >= right-4 {
+			m.activateControl(panelNames[pane.kind].action)
+		} else {
+			m.focus, m.activePanel = FocusPanel, pane.kind
+		}
+		return
+	}
+}
+
 func (m *Model) openMenu() {
 	m.returnFocus, m.focus = m.focus, FocusPrefix
 	m.menuPanel = m.activePanel
@@ -110,9 +187,14 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 	case m.rects().Narrow:
 		return nil
 	}
+	m.handleLayoutKey(key)
+	return nil
+}
+
+func (m *Model) handleLayoutKey(key string) {
 	if kind, ok := m.panelShortcut(key); ok {
 		m.togglePanel(kind)
-		return nil
+		return
 	}
 	switch key {
 	case "left", "up":
@@ -142,7 +224,6 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 	case m.shortcuts["focus"]:
 		m.toggleFocus()
 	}
-	return nil
 }
 
 func (m *Model) handlePanelKey(key string) {

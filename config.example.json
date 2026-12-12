@@ -3,6 +3,16 @@
   "system": true,
   "bottom": "auto",
   "confirm_quit": false,
+  "mouse": true,
+  "direct_shortcuts": {
+    "files": "ctrl+1",
+    "system": "ctrl+2",
+    "ports": "ctrl+3",
+    "disk": "ctrl+4",
+    "commands": "ctrl+5",
+    "hide": "ctrl+9",
+    "reset": "ctrl+0"
+  },
   "shortcuts": {
     "menu": "ctrl+g",
     "quit": "q",

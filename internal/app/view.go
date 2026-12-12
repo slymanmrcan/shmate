@@ -13,6 +13,9 @@ func (m Model) View() tea.View {
 	status := m.renderStatusBar(rects)
 	view := tea.NewView(status)
 	view.AltScreen = true
+	if m.mouse && !rects.Narrow {
+		view.MouseMode = tea.MouseModeCellMotion
+	}
 	if m.height <= 1 {
 		return view
 	}

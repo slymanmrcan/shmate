@@ -18,17 +18,33 @@ func defaultShortcuts() map[string]string {
 	}
 }
 
-func readShortcuts(keys map[string]string, value any) error {
+func defaultDirectShortcuts() map[string]string {
+	return map[string]string{
+		"files": "ctrl+1", "system": "ctrl+2", "ports": "ctrl+3",
+		"disk": "ctrl+4", "commands": "ctrl+5", "hide": "ctrl+9", "reset": "ctrl+0",
+	}
+}
+
+func readShortcuts(name string, keys map[string]string, value any) error {
 	overrides, ok := value.(map[string]any)
 	if !ok {
-		return fmt.Errorf("shortcuts must be a JSON object")
+		return fmt.Errorf("%s must be a JSON object", name)
 	}
 	for action, v := range overrides {
 		if _, ok := keys[action]; !ok {
-			return fmt.Errorf("unknown shortcut %q", action)
+			return fmt.Errorf("unknown %s action %q", name, action)
 		}
 		key, ok := v.(string)
 		switch {
+		case name == "direct_shortcuts":
+			if ok && key == "" {
+				delete(keys, action)
+				continue
+			}
+			key = strings.ToLower(key)
+			if len(key) != 6 || !strings.HasPrefix(key, "ctrl+") || key[5] < '0' || key[5] > '9' {
+				return fmt.Errorf("%s.%s must be Ctrl+digit or an empty string", name, action)
+			}
 		case action == "menu":
 			key = strings.ToLower(key)
 			// Some Ctrl combinations arrive as Backspace, Tab or Enter over SSH.
@@ -54,7 +70,7 @@ func readShortcuts(keys map[string]string, value any) error {
 	used := make(map[string]string)
 	for action, key := range keys {
 		if other, found := used[key]; found {
-			return fmt.Errorf("shortcuts.%s and shortcuts.%s both use %q", action, other, key)
+			return fmt.Errorf("%s.%s and %s.%s both use %q", name, action, name, other, key)
 		}
 		used[key] = action
 	}
@@ -86,10 +102,12 @@ func (m *Model) LoadConfig() error {
 	}
 	layout := m.startup
 	shortcuts := defaultShortcuts()
+	direct := defaultDirectShortcuts()
+	mouse := true
 	confirmQuit := false
 	for name, value := range fields {
 		switch name {
-		case "files", "system", "confirm_quit":
+		case "files", "system", "confirm_quit", "mouse":
 			open, ok := value.(bool)
 			if !ok {
 				return fmt.Errorf("%s: %s must be true or false", path, name)
@@ -101,9 +119,15 @@ func (m *Model) LoadConfig() error {
 				layout.systemOpen = open
 			case "confirm_quit":
 				confirmQuit = open
+			case "mouse":
+				mouse = open
 			}
-		case "shortcuts":
-			if err := readShortcuts(shortcuts, value); err != nil {
+		case "shortcuts", "direct_shortcuts":
+			keys := shortcuts
+			if name == "direct_shortcuts" {
+				keys = direct
+			}
+			if err := readShortcuts(name, keys, value); err != nil {
 				return fmt.Errorf("%s: %w", path, err)
 			}
 		case "bottom":
@@ -126,6 +150,7 @@ func (m *Model) LoadConfig() error {
 		}
 	}
 	m.startup, m.shortcuts, m.confirmQuit = layout, shortcuts, confirmQuit
+	m.directShortcuts, m.mouse = direct, mouse
 	m.setLayout(shortcuts["reset"])
 	return nil
 }

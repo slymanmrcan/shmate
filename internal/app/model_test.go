@@ -42,6 +42,146 @@ func resize(m Model, w, h int) Model {
 	return next.(Model)
 }
 
+func ctrlDigit(m Model, digit rune) Model {
+	next, _ := m.Update(tea.KeyPressMsg{Code: digit, Mod: tea.ModCtrl})
+	return next.(Model)
+}
+
+func TestDirectPanelShortcuts(t *testing.T) {
+	m := NewModel()
+	for _, digit := range "125439901" {
+		key := string(digit)
+		if digit == '9' {
+			key = "z"
+		}
+		want := press(m, "^G", key)
+		m = ctrlDigit(m, digit)
+		if m.panelLayout != want.panelLayout || m.activePanel != want.activePanel || m.zen != want.zen || m.focus != FocusTerm {
+			t.Fatalf("Ctrl+%c did not match the menu action", digit)
+		}
+	}
+	if !m.ctrlDigits || !strings.Contains(ansi.Strip(m.View().Content), "9 Hide") {
+		t.Fatal("a distinct Ctrl+digit should enable direct hints without a capability report")
+	}
+	m = ctrlDigit(press(m, "^G", "Tab"), '5')
+	if m.focus != FocusPanel || m.activePanel != PanelCmds {
+		t.Fatal("changing the drawer should keep panel focus")
+	}
+	m = ctrlDigit(press(m, "^G"), '5')
+	if m.focus != FocusPanel || m.bottom != 0 {
+		t.Fatal("direct shortcut from the menu should restore focus and close Commands")
+	}
+	m = resize(m, 79, 24)
+	if ctrlDigit(m, '0').panelLayout != m.panelLayout {
+		t.Fatal("narrow view changed hidden panels")
+	}
+	for _, key := range []tea.KeyPressMsg{
+		{Code: '1', Text: "1"}, {Code: tea.KeyEsc}, {Code: '@', Mod: tea.ModCtrl},
+		{Code: '1', Mod: tea.ModAlt | tea.ModCtrl}, {Code: '1', Mod: tea.ModCtrl, IsRepeat: true},
+	} {
+		m := NewModel()
+		next, _ := m.Update(key)
+		if next.(Model).panelLayout != m.panelLayout {
+			t.Errorf("unexpected panel action from %+v", key)
+		}
+	}
+}
+
+func clickAt(m Model, x, y int) Model {
+	next, _ := m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	return next.(Model)
+}
+
+func TestMouseControls(t *testing.T) {
+	for _, size := range [][2]int{{80, 24}, {101, 31}, {160, 45}} {
+		w, h := size[0], size[1]
+		m := resize(NewModel(), w, h)
+		if m.View().MouseMode != tea.MouseModeCellMotion {
+			t.Fatal("expected mouse reporting")
+		}
+		// Locate targets in the displayed cells, independently of the hit boxes.
+		click := func(y int, label string) {
+			t.Helper()
+			line := strings.Split(ansi.Strip(m.View().Content), "\n")[y]
+			before, _, ok := strings.Cut(line, label)
+			if !ok {
+				t.Fatalf("missing %q on row %d: %s", label, y, line)
+			}
+			m = clickAt(m, lipgloss.Width(before), y)
+		}
+		closeButton := "[" + m.theme.Glyphs.Err + "]"
+		click(0, closeButton)
+		if m.filesOpen || !m.systemOpen {
+			t.Fatal("closing Files also affected System")
+		}
+		click(0, closeButton)
+		click(m.rects().Term.H+1, closeButton)
+		if m.activePanel != 0 || m.visiblePanels() != (panelSet{}) || m.focus != FocusTerm {
+			t.Fatal("close targets did not follow the expanded panes")
+		}
+		click(h-2, "Files")
+		click(h-2, "System")
+		click(h-2, "Commands")
+		if !m.filesOpen || !m.systemOpen || m.bottom != PanelCmds || m.focus != FocusTerm {
+			t.Fatal("footer clicks should open panels and preserve shell input")
+		}
+		click(m.rects().Files.H+1, closeButton)
+		click(h-2, "Hide")
+		if !m.zen {
+			t.Fatal("Hide did not hide the panels")
+		}
+		click(h-2, "Restore")
+		if m.zen || m.systemOpen || m.bottom != PanelCmds {
+			t.Fatal("Restore lost the panel selection")
+		}
+		click(h-2, "Menu")
+		if m.focus != FocusPrefix {
+			t.Fatal("Menu click did not open the menu")
+		}
+		click(h-2, "Ports")
+		if m.focus != FocusTerm || m.bottom != PanelPorts {
+			t.Fatal("clicking a menu item should dismiss the menu and switch the drawer")
+		}
+		click(h-2, "Reset")
+		if m.panelLayout != m.startup {
+			t.Fatal("Reset did not restore the startup layout")
+		}
+		click(0, "FILES")
+		if m.focus != FocusPanel || m.activePanel != PanelFiles {
+			t.Fatal("clicking the panel title should focus it")
+		}
+		m = clickAt(m, 0, 0)
+		if m.focus != FocusTerm {
+			t.Fatal("clicking the terminal should return focus")
+		}
+	}
+}
+
+func TestIgnoreUnrelatedMouseEvents(t *testing.T) {
+	m := NewModel()
+	for _, msg := range []tea.Msg{
+		tea.MouseClickMsg{X: 117, Button: tea.MouseRight},
+		tea.MouseClickMsg{X: 117, Button: tea.MouseLeft, Mod: tea.ModShift},
+		tea.MouseClickMsg{X: 117, Y: 1, Button: tea.MouseLeft},
+		tea.MouseReleaseMsg{X: 117, Button: tea.MouseLeft},
+		tea.MouseClickMsg{X: 0, Y: 34, Button: tea.MouseLeft},
+	} {
+		next, cmd := m.Update(msg)
+		if next.(Model).panelLayout != m.panelLayout || next.(Model).focus != FocusTerm || cmd != nil {
+			t.Errorf("unrelated event changed controls: %v", msg)
+		}
+	}
+	m.confirmQuit = true
+	m = clickAt(press(m, "^G", "q"), 117, 0)
+	if m.focus != FocusQuitConfirm || !m.filesOpen {
+		t.Fatal("mouse click bypassed quit confirmation")
+	}
+	m = resize(press(m, "Esc"), 79, 24)
+	if m.View().MouseMode != tea.MouseModeNone || !clickAt(m, 76, 0).filesOpen {
+		t.Fatal("narrow terminal should release the mouse")
+	}
+}
+
 func modelWithFiles() Model {
 	m := NewModel()
 	m.directory = directoryInfo{path: "/test", files: []fileRow{
@@ -288,7 +428,8 @@ func TestRenderedFrames(t *testing.T) {
 			}
 			rows := strings.Split(ansi.Strip(frame), "\n")
 			if w >= 80 && h >= 24 {
-				if !strings.Contains(rows[h-2], "Esc") || !strings.Contains(strings.Join(rows[:h-1], "\n"), "Ctrl+G 5 Close") {
+				header := rows[m.rects().Term.H+1]
+				if !strings.Contains(rows[h-2], "Esc") || !strings.Contains(header, "CMDS") || !strings.Contains(header, "["+m.theme.Glyphs.Err+"]") {
 					t.Errorf("%dx%d mode %s lost active panel or shortcuts", w, h, mode)
 				}
 			} else if !strings.Contains(rows[h-1], "narrow") || m.focus != FocusTerm {
@@ -305,7 +446,7 @@ func TestPanelLabelsAndASCII(t *testing.T) {
 	m.ports = fixturePorts()
 	m = press(resize(m, 80, 24), "^G", "Tab", "3", "G")
 	view := ansi.Strip(m.View().Content)
-	for _, want := range []string{"> PORTS", "Ctrl+G 3 Close", ":5432", "tcp"} {
+	for _, want := range []string{"> PORTS", "RO  [x]", ":5432", "tcp"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("compact view missing %q", want)
 		}
@@ -350,7 +491,13 @@ func TestStatusShortcuts(t *testing.T) {
 				}
 			}
 		}
-		check("Ctrl+G Menu", "Ctrl+G 1-5 Panels", "Ctrl+G Tab Focus", "Ctrl+G z Hide", "Ctrl+G q Quit")
+		check("Ctrl+G Menu", "Ctrl+G then key", "1 Files", "2 System", "3 Ports", "4 Disk", "5 Commands", "z Hide", "0 Reset", "Ctrl+G q Quit")
+		next, _ := m.Update(tea.KeyboardEnhancementsMsg{Flags: 1})
+		m = next.(Model)
+		check("Ctrl + number", "1 Files", "9 Hide", "0 Reset", "Ctrl+G Menu", "Ctrl+G q Quit")
+		m = press(m, "^G", "z")
+		check("9 Restore", "0 Reset")
+		m = press(m, "^G", "z")
 		m = press(m, "^G")
 		check("Ctrl+G  Panels", "[1 Files]", "2 System", "3 Ports", "4 Disk", "5 Commands", "0 Reset", "Enter Close", "Esc Cancel")
 		m = press(m, "1", "^G", "Left")

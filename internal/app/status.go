@@ -70,31 +70,11 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		}
 		hints = append(hints, hint(m.shortcuts["close"], "Close panel"))
 	default: // FocusTerm
-		label = m.theme.AccentBld.Render(m.theme.Glyphs.Active + " TERM")
-		if rects.Narrow {
-			label = m.theme.Warn.Render(fmt.Sprintf("narrow  %dx%d min", minCols, minRows))
-			hints = []string{quit}
-		} else {
-			var panels []string
-			for _, kind := range AllPanels() {
-				panels = append(panels, m.shortcuts[panelNames[kind].action])
-			}
-			panelKeys := strings.Join(panels, "/")
-			if panelKeys == "1/2/3/4/5" {
-				panelKeys = "1-5"
-			} else if w < 90 {
-				gap = " "
-			}
-			hints = []string{hint(menu, "Menu"), hint(menu+" "+panelKeys, "Panels")}
-			switch {
-			case m.zen:
-				hints = append(hints, hint(menu+" "+m.shortcuts["hide"], "Restore"))
-			case m.activePanel == 0:
-				hints = append(hints, hint(menu+" "+m.shortcuts["reset"], "Reset"))
-			default:
-				hints = append(hints, hint(menu+" "+m.focusLabel(), "Focus"), hint(menu+" "+m.shortcuts["hide"], "Hide"))
-			}
+		if !rects.Narrow {
+			return m.renderTerminalBar(w, quit)
 		}
+		label = m.theme.Warn.Render(fmt.Sprintf("narrow  %dx%d min", minCols, minRows))
+		hints = []string{quit}
 	}
 
 	shortcuts := strings.Join(hints, gap)
@@ -110,7 +90,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 
 	// Preserve space for complete shortcuts before adding a hostname.
 	free := w - lipgloss.Width(label) - lipgloss.Width(shortcuts) - 7
-	if free >= 10 && (m.focus == FocusTerm || m.focus == FocusPanel) {
+	if free >= 10 && m.focus == FocusPanel {
 		label += "  " + m.theme.Muted.Render(m.truncate(m.host, free-2))
 	}
 	middle := w - lipgloss.Width(label) - 7
@@ -118,6 +98,89 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		quit = ""
 	}
 	return m.frameStatus([]string{label, lipgloss.PlaceHorizontal(middle, lipgloss.Center, m.truncate(shortcuts, middle))}, quit)
+}
+
+func (m Model) renderTerminalBar(w int, quit string) string {
+	b := m.theme.StatusBorder
+	line := m.theme.DividerInactive.Render
+	help := m.menuLabel() + " then key"
+	if m.ctrlDigits {
+		help = "Ctrl + number"
+	}
+	top := line(b.TopLeft+b.Top) + " " + m.theme.AccentBld.Render(m.theme.Glyphs.Active+" TERM") +
+		"  " + m.theme.Muted.Render(m.truncate(m.host, 20)) + "  " + m.theme.Bold.Render(help) + " "
+	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(quit)-5)) + " " + quit + " " + line(b.Top+b.Top+b.TopRight)
+	return top + "\n" + m.renderPanelRow(w) + "\n" + line(b.BottomLeft+strings.Repeat(b.Bottom, w-2)+b.BottomRight)
+}
+
+type panelControl struct {
+	action, text string
+	start, end   int // zero-based columns, end exclusive
+}
+
+// Both rendering and mouse hit testing use the same cell positions.
+func (m Model) panelControls(w int) []panelControl {
+	menu := m.focus == FocusPrefix
+	visible := m.visiblePanels()
+	var items []panelControl
+	total := 0
+	add := func(action, label string, kind PanelKind) {
+		key := m.shortcuts[action]
+		if action == "menu" {
+			key = m.menuLabel()
+		} else if !menu && m.ctrlDigits {
+			key = strings.TrimPrefix(m.directShortcuts[action], "ctrl+")
+		}
+		text := label
+		if menu && kind == m.menuPanel {
+			text = m.theme.SelectedRow.Render("[" + key + " " + label + "]")
+		} else {
+			if visible[kind] {
+				text = m.theme.Bold.Underline(true).Render(label)
+			}
+			if key != "" {
+				text = m.hint(key, text)
+			}
+		}
+		width := lipgloss.Width(text)
+		items = append(items, panelControl{action: action, text: text, end: width})
+		total += width
+	}
+	for _, kind := range AllPanels() {
+		add(panelNames[kind].action, panelNames[kind].menu, kind)
+	}
+	if !menu {
+		if m.zen {
+			add("hide", "Restore", 0)
+		} else if m.activePanel != 0 {
+			add("hide", "Hide", 0)
+		}
+		add("reset", "Reset", 0)
+		add("menu", "Menu", 0)
+	}
+	gap := min(5, (w-4-total)/(len(items)-1))
+	x := (w - total - gap*(len(items)-1)) / 2
+	for i := range items {
+		items[i].start = x
+		items[i].end += x
+		x = items[i].end + gap
+	}
+	return items
+}
+
+func (m Model) renderPanelRow(w int) string {
+	b := m.theme.StatusBorder
+	line := m.theme.DividerInactive.Render
+	if m.focus == FocusPrefix {
+		line = m.theme.Accent.Render
+	}
+	row := line(b.Left)
+	x := 1
+	for _, item := range m.panelControls(w) {
+		row += strings.Repeat(" ", item.start-x) + item.text
+		x = item.end
+	}
+	return row + strings.Repeat(" ", w-1-x) + line(b.Right)
 }
 
 func (m Model) frameStatus(sections []string, quit string) string {
@@ -152,17 +215,7 @@ func (m Model) renderPanelMenu(rects LayoutRects) string {
 	top := line(b.TopLeft+b.Top) + " " + m.theme.Bold.Render(m.menuLabel()+"  Panels") + " "
 	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(help)-4)) + " " + help + " " + line(b.Top+b.TopRight)
 
-	var items []string
-	for _, kind := range AllPanels() {
-		name := panelNames[kind].menu
-		key := m.shortcuts[panelNames[kind].action]
-		item := m.hint(key, name)
-		if kind == m.menuPanel {
-			item = m.theme.SelectedRow.Render("[" + key + " " + name + "]")
-		}
-		items = append(items, item)
-	}
-	row := line(b.Left) + lipgloss.PlaceHorizontal(w-2, lipgloss.Center, strings.Join(items, "     ")) + line(b.Right)
+	row := m.renderPanelRow(w)
 
 	actions := []string{m.hint(m.shortcuts["reset"], "Reset")}
 	if m.zen {

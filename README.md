@@ -24,9 +24,9 @@ The installer builds the checkout and replaces only the `shmate` executable in `
 By default, all four regions open at 80×24 or larger. You can start typing immediately. Files and System appear on the right. Below the shell you get Ports on Linux and Disk on macOS.
 
 1. Run `cd internal/app` and watch Files follow the shell.
-2. Press and release **Ctrl+G**. Select a panel with the arrows and press **Enter** to open or close it. **Esc** cancels.
-3. Press **Ctrl+G** then **Tab** to navigate panels. **Tab** moves to the next visible panel and **Esc** returns to the shell.
-4. Press **Ctrl+G** then **z** for a full-size terminal. Repeat to restore just the panels you left open.
+2. Click **Files** in the footer to toggle the panel. Click **[×]** to close it. With the keyboard, use **Ctrl+1** if the footer shows **Ctrl + number**, or press **Ctrl+G** then **1**.
+3. Click a panel heading or press **Ctrl+G** then **Tab** to focus a panel. **Tab** moves to the next visible panel. Click the shell or press **Esc** to return.
+4. Click **Hide** for a full-size terminal. **Restore** brings back the panels you left open.
 5. Press **Ctrl+G** then **q** to close shmate and its shell immediately.
 
 shmate starts an interactive login shell using `$SHELL` or `/bin/sh`. Your startup files run as usual. **Only the panels are read-only.** Shell commands and pasted text run with your account's permissions. Use a regular account and try a disposable session first. shmate opens no network listener and requires no agent, service or SSH key configuration.
@@ -94,7 +94,9 @@ Set `confirm_quit` and `shortcuts` in the same JSON file. This example changes t
 
 - `confirm_quit` defaults to `false`. In the menu or a focused panel, the quit key ends the session immediately. At the shell prompt, ordinary letters go to the shell. Set this option to `true` to require **Y** to quit. **Esc** or **Enter** cancels the prompt.
 - Use `ctrl+letter` for `menu`. H, I, J and M can overlap with terminal editing keys and are unavailable. Press the menu shortcut twice to send it to the shell.
-- Other bindings use one visible ASCII character. `focus` also accepts `"tab"`. Panel selection, quit, refresh and close also work directly inside panels, where `j`, `k`, `g` and `G` are reserved for navigation.
+- Other keys in `shortcuts` use one visible ASCII character. `focus` also accepts `"tab"`. Panel selection, quit, refresh and close also work directly inside panels, where `j`, `k`, `g` and `G` are reserved for navigation.
+- `direct_shortcuts` sets independent **Ctrl+digit** bindings. For example, `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` moves Files to **Ctrl+6** and disables the direct Hide key. The menu keeps its own keys.
+- Mouse controls are on by default. Set `"mouse": false` for native terminal selection and keyboard-only panel controls. Below 80×24 shmate releases the mouse automatically.
 - The [example file](config.example.json) lists every binding. Override only the ones you need. shmate reports duplicate keys at startup. The tables below show defaults and the interface shows your current bindings.
 
 ## Panels
@@ -113,7 +115,9 @@ Set `confirm_quit` and `shortcuts` in the same JSON file. This example changes t
 
 ## Keyboard
 
-Press and release **Ctrl+G**, then choose a panel in the menu or use a key below. With terminal focus, function keys go directly to the shell.
+When the footer shows **Ctrl + number**, press **Ctrl+1–5** to toggle the corresponding panels, **Ctrl+9** to hide or restore them, and **Ctrl+0** to reset the layout. The footer underlines open panels. shmate recognizes distinct Ctrl+digit events and leaves plain digits and Esc alone in the shell. Some terminals send the same bytes for both, so use the menu if the shortcut types a number or acts like another key.
+
+**Ctrl+G** works in either mode. Press and release it, then click a panel name, use the arrows and **Enter**, or press a key below. **Esc** cancels. With terminal focus, function keys go directly to the shell.
 
 | After Ctrl+G | Action |
 | --- | --- |

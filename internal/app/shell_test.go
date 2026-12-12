@@ -25,7 +25,7 @@ func TestShellInputRouting(t *testing.T) {
 	}()
 	defer screen.Close()
 	// A real shell owns q, Enter, Ctrl+C, arrows, Unicode and paste.
-	m = press(m, "q", "ş", "Tab", "Esc")
+	m = press(m, "q", "ş", "Tab", "Esc", "1", "2", "3", "4", "5", "9", "0")
 	for _, msg := range []tea.Msg{
 		tea.KeyPressMsg{Code: tea.KeyEnter},
 		tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl},
@@ -44,7 +44,7 @@ func TestShellInputRouting(t *testing.T) {
 	m.shortcuts["menu"] = "ctrl+o"
 	m = press(m, "^G", "^O", "^O")
 	screen.Close()
-	if data := <-got; data != "qş\t\x1b\r\x03\x1b[Atest paste\x07\x07\x0f" {
+	if data := <-got; data != "qş\t\x1b1234590\r\x03\x1b[Atest paste\x07\x07\x0f" {
 		t.Fatalf("unexpected PTY input %q", data)
 	}
 }

@@ -86,6 +86,10 @@ func TestInvalidStartupConfig(t *testing.T) {
 		`{"shortcuts":{"quit":"x"}}`, `{"shortcuts":{"quit":""}}`, `{"shortcuts":{"system":"j"}}`,
 		`{"shortcuts":{"menu":"q"}}`, `{"shortcuts":{"menu":"ctrl+i"}}`, `{"shortcuts":{"quit":"F8"}}`,
 		`{"confirm_quit":true,"shortcuts":{"menu":"ctrl+o","quit":2}}`,
+		`{"mouse":null}`, `{"direct_shortcuts":[]}`, `{"direct_shortcuts":{"files":null}}`,
+		`{"direct_shortcuts":{"quit":"ctrl+6"}}`, `{"direct_shortcuts":{"files":"ctrl+2"}}`,
+		`{"direct_shortcuts":{"files":"1"}}`, `{"direct_shortcuts":{"files":"ctrl+c"}}`,
+		`{"mouse":false,"direct_shortcuts":{"files":"ctrl+10"}}`,
 	} {
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 			t.Fatal(err)
@@ -95,9 +99,50 @@ func TestInvalidStartupConfig(t *testing.T) {
 		if err := m.LoadConfig(); err == nil || !strings.Contains(err.Error(), path) {
 			t.Errorf("%q should report a config error with its path, got %v", data, err)
 		}
-		if m.panelLayout != before || m.startup != before || m.confirmQuit || !maps.Equal(m.shortcuts, defaultShortcuts()) {
+		if m.panelLayout != before || m.startup != before || m.confirmQuit || !m.mouse ||
+			!maps.Equal(m.shortcuts, defaultShortcuts()) || !maps.Equal(m.directShortcuts, defaultDirectShortcuts()) {
 			t.Errorf("partially applied invalid config: %s", data)
 		}
+	}
+}
+
+func TestDirectShortcutConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".config", "shmate")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	config := `{"mouse":false,"bottom":"none","shortcuts":{"files":"f","menu":"ctrl+o"},
+		"direct_shortcuts":{"files":"Ctrl+2","system":"ctrl+1","ports":"","disk":"","hide":"ctrl+7","reset":"ctrl+6"}}`
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel()
+	if err := m.LoadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	if m.View().MouseMode != tea.MouseModeNone || !clickAt(m, 117, 0).filesOpen ||
+		!strings.Contains(ansi.Strip(m.View().Content), "Ctrl+O f Close") {
+		t.Fatal("mouse off should disable clicks and show the configured close key")
+	}
+	m = ctrlDigit(ctrlDigit(ctrlDigit(m, '1'), '3'), '4')
+	if m.systemOpen || !m.filesOpen || m.bottom != 0 {
+		t.Fatal("swapped and disabled direct keys did not apply")
+	}
+	bar := ansi.Strip(m.renderStatusBar(m.rects()))
+	for _, label := range []string{"2 Files", "1 System", "7 Hide", "6 Reset", "Ctrl+O Menu"} {
+		if !strings.Contains(bar, label) {
+			t.Errorf("missing %q in %q", label, bar)
+		}
+	}
+	m = ctrlDigit(m, '7')
+	if !m.zen || ctrlDigit(m, '6').panelLayout != m.startup {
+		t.Fatal("custom Hide or Reset failed")
+	}
+	m = press(ctrlDigit(m, '6'), "^O", "f")
+	if m.filesOpen || !ctrlDigit(m, '2').filesOpen {
+		t.Fatal("menu bindings should remain independent of direct bindings")
 	}
 }
 
@@ -133,7 +178,7 @@ func TestConfiguredShortcuts(t *testing.T) {
 			}
 		}
 	}
-	check("Ctrl+O f Close", "Ctrl+O e Quit", "Ctrl+O t Focus", "Ctrl+O a Hide")
+	check("Ctrl+O then key", "Ctrl+O e Quit", "f Files", "a Hide", "Ctrl+O Menu")
 	m = press(m, "^G", "^O")
 	check("Ctrl+O  Panels", "[f Files]", "p System", "e Quit", "9 Reset", "t Focus", "u Refresh", "b Density", "] History")
 	m = press(m, "f", "^O", "t")

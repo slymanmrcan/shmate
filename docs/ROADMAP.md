@@ -30,7 +30,9 @@ Use the default configuration for these checks and start with `make run`. Each `
 | Shrink to 80×24, then 79×24 and expand to 160×45 | Four regions fit at the minimum size. A smaller window hides panels. Enlarging preserves closed panels and the shell keeps focus. |
 | Type `echo query` and press Enter. Then press `^G q`. | The shell receives the entire word. The menu shortcut exits immediately. |
 | Set `confirm_quit` to true and restart. Press `^G q`, then Esc. Repeat in a panel with q then Y. | Canceling preserves the command or panel focus. Y closes the session. |
-| Try a custom menu key and remap Files and Quit. | The footer, menu and panel headings show the new keys. Pressing the new menu key twice passes it to the shell. |
+| Try a custom menu key and remap Files and Quit. | The menu shows the new keys. Pressing the new menu key twice passes it to the shell. |
+| On a terminal with distinct Ctrl+digit events, press Ctrl+1, Ctrl+9 twice and Ctrl+0. | Files stays closed after restoring the panels. Reset brings it back. Plain digits still reach the shell. |
+| Click a panel name, its heading, its close button and Reset. Repeat with `mouse` disabled. | Clicks toggle, focus, close and reset panels. Disabling the mouse restores the keyboard hints and leaves clicks to the terminal. |
 
 Repeat with `NO_COLOR=1 make run` and `LC_ALL=C make run`. Check that headings, the selected row and warnings remain distinguishable. At 80×24 and above, check that a thin frame surrounds one shortcut row. Below that size the footer uses one unframed row. Press Ctrl+G to see the five panels. Check that the arrow keys only move the highlight and Esc cancels. Verify the folder arrow, slash and DIR label with colors disabled.
 

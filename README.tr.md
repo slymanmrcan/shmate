@@ -24,9 +24,9 @@ Betik bu dizindeki kaynak kodu derler ve `~/.local/bin` altındaki yalnızca `sh
 Varsayılan ayarlarla en az 80×24 boyutunda bir terminalde dört bölme açık gelir. Sol üstte komut yazmaya başlayabilirsin. Sağda Dosyalar ve Sistem, terminalin altında Linux’ta Portlar, macOS’ta Disk görünür.
 
 1. `cd internal/app` komutunu çalıştır. Dosya listesi yeni dizini gösterir.
-2. **Ctrl+G** tuşlarına basıp bırak. Menüde oklarla bir panel seç ve **Enter** ile aç veya kapat. **Esc** menüden çıkar.
-3. **Ctrl+G** ardından **Tab** ile panele geç. **Tab** ile sonraki açık panele git, **Esc** ile terminale dön.
-4. **Ctrl+G** ardından **z** ile terminali büyüt. Aynı kısayol açık bıraktığın panelleri geri getirir.
+2. Alt çubuktaki **Files** adına tıklayarak dosya panelini açıp kapat. Paneli başlığındaki **[×]** ile de kapatabilirsin. Klavyeyle kullanırken alt çubukta **Ctrl + number** görüyorsan **Ctrl+1**, diğer durumda **Ctrl+G** ardından **1** kullan.
+3. Panel başlığına tıkla veya **Ctrl+G** ardından **Tab** ile panele geç. **Tab** ile sonraki açık panele git. Terminale dönmek için terminale tıkla veya **Esc** tuşuna bas.
+4. **Hide** ile terminali büyüt. **Restore** yalnızca açık bıraktığın panelleri geri getirir.
 5. **Ctrl+G** ardından **q** tuşuna bas. shmate ve içindeki kabuk doğrudan kapanır.
 
 shmate, `$SHELL` ile belirlenen kabuğu etkileşimli giriş modunda açar. Değişken boşsa `/bin/sh` kullanır. Kabuğun başlangıç dosyaları çalışır. **Yalnızca paneller salt okunurdur.** Terminale yazdığın ya da yapıştırdığın komutlar kendi hesabının yetkileriyle çalışır. İlk denemeyi normal kullanıcıyla ayrı bir oturumda yap. shmate ağ portu açmaz, arka plan servisi veya SSH anahtarı yapılandırması gerektirmez.
@@ -94,7 +94,9 @@ Aynı JSON dosyasında `confirm_quit` ve `shortcuts` alanlarını kullanabilirsi
 
 - Varsayılan `confirm_quit` değeri `false`. Menüde veya panel odaktayken çıkış tuşu oturumu hemen kapatır. Terminalde tek başına yazdığın harfler kabuğa gider. Onay istersen `true` kullan. Bu durumda **Y** ile çıkabilir, **Esc** veya **Enter** ile vazgeçebilirsin.
 - `menu` için `ctrl+harf` kullan. Terminalde başka tuşlarla karışabilen H, I, J ve M desteklenmez. Menü tuşuna iki kez basarsan tuş kabuğa iletilir.
-- Diğer kısayollar tek bir görünür ASCII karakteri alır. `focus` için ayrıca `"tab"` geçerlidir. Panel seçimi, çıkış, yenileme ve kapatma tuşları panelde doğrudan da çalıştığından gezinmeye ayrılan `j`, `k`, `g`, `G` ile çakışamaz.
+- `shortcuts` içindeki diğer kısayollar tek bir görünür ASCII karakteri alır. `focus` için ayrıca `"tab"` geçerlidir. Panel seçimi, çıkış, yenileme ve kapatma tuşları panelde doğrudan da çalıştığından gezinmeye ayrılan `j`, `k`, `g`, `G` ile çakışamaz.
+- **Ctrl+rakam** kısayollarını `direct_shortcuts` ile ayrıca ayarlayabilirsin. Örneğin `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` Dosyalar’ı **Ctrl+6** tuşuna taşır, gizleme kısayolunu devre dışı bırakır. Menü tuşların aynı kalır.
+- Fare varsayılan olarak açık. Terminalin kendi metin seçimini kullanmak için `"mouse": false` ayarla. Pencere 80×24’ün altına indiğinde shmate fareyi otomatik olarak serbest bırakır.
 - [Örnek dosyada](config.example.json) tüm kısayollar yer alır. Yalnızca değiştirdiklerini yazabilirsin. Aynı tuşu iki işleme atarsan shmate çakışmayı bildirir. Aşağıdaki tablolar varsayılanları, ekran ise seçtiğin tuşları gösterir.
 
 ## Paneller
@@ -113,7 +115,9 @@ Aynı JSON dosyasında `confirm_quit` ve `shortcuts` alanlarını kullanabilirsi
 
 ## Kısayollar
 
-**Ctrl+G** tuşlarına basıp bırak, sonra menüden seçim yap veya aşağıdaki tuşlardan birine bas. Terminal odaktayken F tuşları doğrudan kabuğa gider.
+Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5** ile ilgili paneli açıp kapat. **Ctrl+9** panelleri gizler veya geri getirir, **Ctrl+0** açılış düzenini yükler. Açık panellerin altı çizilidir. shmate yalnızca terminalin ayrı bir tuş olarak ilettiği **Ctrl+rakam** birleşimlerini yakalar. Terminal odaktayken düz rakamlar ve **Esc** kabuğa gider. Kısayol sayı yazıyor veya başka bir tuş gibi davranıyorsa menüyü kullan.
+
+**Ctrl+G** her iki durumda da çalışır. Tuşları bırakıp panel adına tıkla, oklarla seçim yapıp **Enter** tuşuna bas veya aşağıdaki kısayollardan birini kullan. **Esc** menüden çıkar. Terminal odaktayken F tuşları doğrudan kabuğa gider.
 
 | Ctrl+G sonrası | İşlem |
 | --- | --- |

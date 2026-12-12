@@ -54,7 +54,7 @@
 | `status.info` | ANSI `12` (Bright blue) | `#61AFEF` | Arrow and `DIR` | Folders |
 
 ### Monospace Text Hierarchy
-- **Panel Header (1 line max):** `Bold`, panel title, read-only indicator and close shortcut, e.g. `▸ FILES    RO  Ctrl+G 1 Close`.
+- **Panel header** uses one line for the title, read-only indicator and close button, e.g. `▸ FILES    RO  [×]`. With mouse controls disabled, show the menu shortcut in place of the button.
 - **Primary Data / Names:** Default weight, default foreground.
 - **Secondary Metadata (sizes, PIDs, paths, key descriptions):** `fg.muted` with normal intensity.
 - **Focused / Selected Row:** Left accent bar `▎` + `bg.select` (or `Reverse`).
@@ -76,15 +76,15 @@
 Start every session with the shell focused. Read the optional [startup layout](README.md#startup-layout) once before sizing the shell. By default, Files and System occupy the right column. The panel below the terminal shows Ports on Linux or Disk on macOS. Each region shows one panel. Ports, Disk and Commands replace each other directly, with no hidden stack.
 
 ```text
-                                              │ FILES        RO  Ctrl+G 1 Close
+                                              │ FILES                   RO  [×]
   user@server ~$                              │ /etc/nginx
                                               │   ▸ conf.d/                DIR
                                               │     nginx.conf            2.4K
                                               ├──────────────────────────────
-                                              │ SYS          RO  Ctrl+G 2 Close
+                                              │ SYS                     RO  [×]
                                               │ HOST                    server
 ──────────────────────────────────────────────┤ OS               linux / amd64
- PORTS                      RO  Ctrl+G 3 Close │ CPU                  8 logical
+ PORTS                                RO  [×] │ CPU                  8 logical
    tcp                              0.0.0.0:22│ RAM                2.1G / 7.8G
 ```
 
@@ -239,7 +239,11 @@ The shell starts with keyboard focus. The footer shows the configured menu and e
 
 With terminal focus, function keys, Tab and ordinary text go to the shell. With panel focus, Tab and Shift+Tab move between visible panels, 1–5 select a panel, x closes it, r refreshes visible data and q exits shmate. Esc or Ctrl+C returns to the terminal. Use arrows or j/k in lists and g/G to jump to the ends. Closing a focused panel moves focus to the next visible one, or to the terminal if none remain.
 
-The Ctrl+G menu uses the existing three footer rows. The top shows navigation and the selected action, the middle lists panels and the bottom shows shortcuts. Neither entering nor canceling the menu resizes the shell.
+In terminal focus the footer lists all five panels, underlines open panels and shows Hide or Restore, Reset and Menu. When the terminal reports key disambiguation or sends a distinct Ctrl+digit event, show direct bindings for the panels (Ctrl+1–5), Hide (Ctrl+9) and Reset (Ctrl+0). Otherwise show the menu bindings. Never infer a modifier from a digit or a legacy control byte.
+
+Click a footer item to activate it, a panel title to focus it, its `[×]` button to close it, or the terminal to resume typing. ASCII mode uses `[x]`. Mouse reporting is off in narrow mode and when disabled in the configuration.
+
+The Ctrl+G menu uses the existing three footer rows. The top shows navigation and the selected action, the middle lists clickable panels and the bottom shows shortcuts. Neither entering nor canceling the menu resizes the shell.
 
 ### Planned panel actions
 

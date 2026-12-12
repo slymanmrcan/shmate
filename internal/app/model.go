@@ -26,16 +26,19 @@ type Model struct {
 	height int
 
 	panelLayout
-	startup     panelLayout
-	shortcuts   map[string]string
-	confirmQuit bool
-	zen         bool
-	focus       FocusMode
-	returnFocus FocusMode // destination before a prefix or confirmation
-	menuPanel   PanelKind
-	activePanel PanelKind
-	density     Density
-	scroll      int // rows above live output
+	startup         panelLayout
+	shortcuts       map[string]string
+	directShortcuts map[string]string
+	ctrlDigits      bool
+	mouse           bool
+	confirmQuit     bool
+	zen             bool
+	focus           FocusMode
+	returnFocus     FocusMode // destination before a prefix or confirmation
+	menuPanel       PanelKind
+	activePanel     PanelKind
+	density         Density
+	scroll          int // rows above live output
 
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int
@@ -63,17 +66,19 @@ func NewModel() Model {
 	}
 	startup := panelLayout{filesOpen: true, systemOpen: true, bottom: defaultDrawer()}
 	return Model{
-		width:       120,
-		height:      36,
-		panelLayout: startup,
-		startup:     startup,
-		shortcuts:   defaultShortcuts(),
-		focus:       FocusTerm,
-		activePanel: PanelFiles,
-		density:     DensityAuto,
-		selectedRow: map[PanelKind]int{PanelFiles: 0, PanelPorts: 0, PanelCmds: 0},
-		host:        displayText(host),
-		theme:       ui.DefaultTheme(),
+		width:           120,
+		height:          36,
+		panelLayout:     startup,
+		startup:         startup,
+		shortcuts:       defaultShortcuts(),
+		directShortcuts: defaultDirectShortcuts(),
+		mouse:           true,
+		focus:           FocusTerm,
+		activePanel:     PanelFiles,
+		density:         DensityAuto,
+		selectedRow:     map[PanelKind]int{PanelFiles: 0, PanelPorts: 0, PanelCmds: 0},
+		host:            displayText(host),
+		theme:           ui.DefaultTheme(),
 	}
 }
 
@@ -95,6 +100,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	previousPanels := m.visiblePanels()
 	switch msg := msg.(type) {
+	case tea.KeyboardEnhancementsMsg:
+		m.ctrlDigits = len(m.directShortcuts) > 0 && msg.SupportsKeyDisambiguation()
+		return m, nil
 	case tea.ColorProfileMsg:
 		m.colors = msg.Profile
 		return m, nil
@@ -151,6 +159,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.shell.read
 	case tea.KeyPressMsg:
 		cmd = m.handleKey(msg)
+	case tea.MouseClickMsg:
+		m.handleClick(msg)
 	case tea.PasteMsg:
 		if m.focus == FocusTerm && m.shell != nil {
 			m.shell.screen.Paste(msg.Content)

@@ -28,13 +28,15 @@ func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 	if focused {
 		title = m.theme.AccentBld.Render(m.theme.Glyphs.Active + " " + kind.Label())
 	}
-	key := m.menuLabel() + " " + m.shortcuts[panelNames[kind].action]
 	state := "RO"
 	if (kind == PanelFiles || kind == PanelDisk) && m.dirLoading ||
 		kind == PanelPorts && m.portsLoading || kind == PanelSys && m.sysLoading {
 		state = "..."
 	}
-	action := m.hint(key, "Close")
+	action := m.theme.KeyHint.Render("[" + m.theme.Glyphs.Err + "]")
+	if !m.mouse {
+		action = m.hint(m.menuLabel()+" "+m.shortcuts[panelNames[kind].action], "Close")
+	}
 	if lipgloss.Width(title)+lipgloss.Width(action)+len(state)+3 <= innerW {
 		action = m.theme.Muted.Render(state+"  ") + action
 	}
