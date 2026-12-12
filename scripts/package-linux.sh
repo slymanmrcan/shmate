@@ -13,7 +13,7 @@ for arch in amd64 arm64; do
     cp "$out/$name" "$dir/shmate"
     cp LICENSE README.md README.tr.md SECURITY.md CONTRIBUTING.md DESIGN.md config.example.json "$dir/"
     cp docs/BRIEF.md docs/ROADMAP.md "$dir/docs/"
-    cp docs/references/layout-a-right-split.png "$dir/docs/references/"
+    cp docs/references/layout-a-right-split.png docs/references/shmate.gif "$dir/docs/references/"
 
     # Collect the modules linked for this target, excluding test dependencies.
     CGO_ENABLED=0 GOOS=linux GOARCH=$arch go list -deps \

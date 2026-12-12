@@ -1,43 +1,93 @@
-# shmate
+<h1 align="center">shmate</h1>
 
-[English](README.md) · [Katkı rehberi](CONTRIBUTING.md) · [Güvenlik](SECURITY.md) · [MIT lisansı](LICENSE)
+<p align="center">
+  <strong>8080 dolu mu? Yazdığın komutu silmeden bir göz at.</strong><br>
+  Dosyalar, portlar ve sistem bilgileri terminalinin hemen yanında.
+</p>
 
-shmate, sunucuda çalışırken dosyaları, sistem bilgilerini, dinleyen portları ve disk kullanımını terminalinin yanında gösterir. Dizin değiştirdiğinde dosya listesi seni takip eder. Panelleri açıp kapattığında aynı kabuk oturumu, komut geçmişi ve yazmakta olduğun satır korunur.
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="#hızlı-başlangıç"><strong>Hızlı başlangıç</strong></a> ·
+  <a href="#linux-paketleri">Linux paketleri</a> ·
+  <a href="#kısayollar">Kısayollar</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0">v0.1.0</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-**Erken önizleme.** Linux ve macOS üzerinde çalışır. Uzak sunucunun verilerini görmek için önce SSH ile bağlan, ardından **shmate’i sunucuda başlat**. Bilgisayarında açtığın shmate içinden SSH bağlantısı kurarsan paneller yerel bilgisayarını göstermeye devam eder. Gerçek bir Linux sunucusunda uçtan uca SSH doğrulaması henüz tamamlanmadı.
+![Örnek verilerle Linux demosu. cd src ile dosya listesi değişiyor, ardından Ctrl+G menüsünden Disk paneli açılıyor.](docs/references/shmate.gif)
 
-## Kaynak koddan kurulum
+## Hızlı başlangıç
 
-Linux veya macOS üzerinde Go 1.27.5 ya da daha yeni bir sürüm kullan. Kurulumu kendi kullanıcı hesabınla yap.
+**Linux · x86-64 ve ARM64** — Git veya Go kurmadan, kaynak kod indirmeden [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) sürümünü kurup çalıştır. Sunucuda kullanacaksan **önce SSH ile bağlan** ve komutu normal kullanıcı hesabınla çalıştır. Paneller shmate’in çalıştığı makineyi gösterir.
 
 ```sh
-git clone https://github.com/slymanmrcan/shmate.git
-cd shmate
-sh ./install.sh
-"$HOME/.local/bin/shmate"
+(
+  url=https://github.com/slymanmrcan/shmate/releases/download/v0.1.0
+  hash=9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9
+  file=$(mktemp) || exit 1
+  trap 'rm -f "$file"' EXIT
+  curl -qfsSL --proto '=https' --proto-redir '=https' "$url/install.sh" -o "$file" &&
+    printf '%s  %s\n' "$hash" "$file" | sha256sum -c - &&
+    sh "$file" --release v0.1.0
+) && "$HOME/.local/bin/shmate"
 ```
 
-Betik bu dizindeki kaynak kodu derler ve `~/.local/bin` altındaki yalnızca `shmate` dosyasını değiştirir. Kabuk ayarlarına dokunmaz. Bu dizin PATH içindeyse herhangi bir terminalden `shmate` yazabilirsin. Başka bir dizin seçmek için `SHMATE_INSTALL_DIR` değişkenine mutlak bir yol ver. Güncellemek için kurulum komutunu tekrarla. Kaldırmak için kurulan `shmate` dosyasını sil. Make varsa `make install` ile aynı kurulumu yapabilir veya `make run` ile kurmadan deneyebilirsin.
+Bu komut [kurulum betiğini](https://github.com/slymanmrcan/shmate/blob/v0.1.0/install.sh) ve Linux arşivini SHA-256 ile doğrular. `~/.local/bin/shmate` dosyasını günceller ve kabuk ayarlarına dokunmaz. Sonraki açılışlarda `"$HOME/.local/bin/shmate"` yazman yeterli. Dört bölmeyi de görmek için en az **80×24** boyutunda bir terminal aç.
 
-## İlk oturum
+**Go 1.27.5+ kurulu macOS veya Linux** — Kalıcı kurulum yapmadan denemek için aşağıdaki komutu kullan. Go kaynak kodu kendi önbelleğine indirip derler.
 
-Varsayılan ayarlarla en az 80×24 boyutunda bir terminalde dört bölme açık gelir. Sol üstte komut yazmaya başlayabilirsin. Sağda Dosyalar ve Sistem, terminalin altında Linux’ta Portlar, macOS’ta Disk görünür.
+```sh
+go run github.com/slymanmrcan/shmate/cmd/shmate@latest
+```
 
-1. `cd internal/app` komutunu çalıştır. Dosya listesi yeni dizini gösterir.
-2. Alt çubuktaki **Files** adına tıklayarak dosya panelini açıp kapat. Paneli başlığındaki **[×]** ile de kapatabilirsin. Klavyeyle kullanırken alt çubukta **Ctrl + number** görüyorsan **Ctrl+1**, diğer durumda **Ctrl+G** ardından **1** kullan.
-3. Panel başlığına tıkla veya **Ctrl+G** ardından **Tab** ile panele geç. **Tab** ile sonraki açık panele git. Terminale dönmek için terminale tıkla veya **Esc** tuşuna bas.
-4. **Hide** ile terminali büyüt. **Restore** yalnızca açık bıraktığın panelleri geri getirir.
-5. **Ctrl+G** ardından **q** tuşuna bas. shmate ve içindeki kabuk doğrudan kapanır.
+<details>
+<summary>📌 Go ile kalıcı kurulum</summary>
 
-shmate, `$SHELL` ile belirlenen kabuğu etkileşimli giriş modunda açar. Değişken boşsa `/bin/sh` kullanır. Kabuğun başlangıç dosyaları çalışır. **Yalnızca paneller salt okunurdur.** Terminale yazdığın ya da yapıştırdığın komutlar kendi hesabının yetkileriyle çalışır. İlk denemeyi normal kullanıcıyla ayrı bir oturumda yap. shmate ağ portu açmaz, arka plan servisi veya SSH anahtarı yapılandırması gerektirmez.
+```sh
+GOBIN="$HOME/.local/bin" go install github.com/slymanmrcan/shmate/cmd/shmate@latest &&
+  "$HOME/.local/bin/shmate"
+```
 
-## Linux sunucuya kurulum
+`~/.local/bin` dizini `PATH` içindeyse artık herhangi bir terminalde `shmate` yazabilirsin. Güncellemek için kurulum komutunu tekrarla. Kaldırmak için kurduğun `shmate` dosyasını sil.
 
-Betik x86-64 ve ARM64 mimarilerini otomatik tanır. Sunucuda `sh`, gzip destekli `tar`, `awk`, `sha256sum` ve standart Linux araçları yeterlidir. Go veya Make gerekmez. Betik seçilen arşivi `SHA256SUMS` ile doğruladıktan sonra kurulu dosyayı değiştirir. Betiği ve paketleri güvendiğin bir kaynaktan al. Aynı kaynaktan alınan özet dosya bütünlüğünü kontrol eder, yayıncının kimliğini doğrulamaz.
+</details>
 
-### Kendi paketini gönder
+<details>
+<summary>🛠️ Kaynaktan derlemek istiyorum</summary>
 
-Bu yöntem ilk GitHub sürümü yayımlanmadan da çalışır. Geliştirme bilgisayarında iki mimari için paket oluştur. Örnekteki `user@server` değerini kendi SSH adresinle değiştir.
+```sh
+git clone https://github.com/slymanmrcan/shmate.git &&
+  cd shmate && sh ./install.sh && "$HOME/.local/bin/shmate"
+```
+
+Kurulum yapmadan denemek için `make run` kullan. `make install` aynı kurulum betiğini çalıştırır. Betik yalnızca `shmate` dosyasını değiştirir, kabuk ayarlarına dokunmaz. Farklı bir dizine kurmak için `SHMATE_INSTALL_DIR` değişkenine mutlak bir yol ver.
+
+</details>
+
+## Kahven soğumadan dene ☕
+
+1. `cd /tmp` yazıp Enter’a bas. Sağdaki **Files** paneli de seninle birlikte dizin değiştirir.
+2. `echo merhaba` yaz ama henüz Enter’a basma. <kbd>Ctrl</kbd>+<kbd>G</kbd> tuşlarına basıp bırak, ardından <kbd>z</kbd> tuşuna bas. Paneller gizlenir. Aynı kısayolu tekrarla. Yazdığın satır hâlâ orada.
+3. Alt çubuktan **Disk**’e tıkla veya menüyü açıp <kbd>4</kbd> tuşuna bas. Bir panelin başlığına tıklayarak panele geç, <kbd>Esc</kbd> ile terminale dön.
+4. İşin bitince <kbd>Ctrl</kbd>+<kbd>G</kbd> ardından <kbd>q</kbd> ile çık.
+
+> [!IMPORTANT]
+> **Burası gerçek bir terminal.** Yalnızca paneller salt okunur. Yazdığın veya yapıştırdığın komutlar hesabının yetkileriyle çalışır. shmate’i kapatırsan çalışan işler yarıda kalabilir. Çıkışta onay almak için `"confirm_quit": true` ayarını kullan.
+
+shmate etkileşimli bir giriş kabuğu açar. `$SHELL` boşsa `/bin/sh` kullanır. Kabuğun başlangıç dosyaları alıştığın gibi çalışır. shmate ağ portu açmaz, arka plan servisi gerektirmez. Bu sürüm erken önizlemedir. İlk denemeyi normal kullanıcıyla ayrı bir oturumda yap. Gerçek bir Linux sunucusunda uçtan uca SSH doğrulaması henüz tamamlanmadı.
+
+## Linux paketleri
+
+Kurulum için `sh`, `curl`, gzip destekli `tar`, `awk`, `sha256sum` ve standart Linux araçları yeterli. Betiği ve paketleri güvendiğin bir kaynaktan al. Sağlama toplamı dosyanın bütünlüğünü kontrol eder, yayıncının kimliğini doğrulamaz.
+
+- **Güncelleme** — [GitHub Releases](https://github.com/slymanmrcan/shmate/releases) sayfasından `install.sh` dosyasını indirip incele. En son kararlı sürüm için `sh ./install.sh --release`, bu sürüm için `sh ./install.sh --release v0.1.0` çalıştır.
+- **Farklı dizin** — Kurulumdan önce `SHMATE_INSTALL_DIR` değişkenine mutlak bir yol ver. shmate’i o dizinden başlat.
+- **İnternete kapalı sunucu** — Aşağıdaki adımlarla hazır paketi bilgisayarından aktar. Bu yöntemde sunucuda `curl` gerekmez.
+
+<details>
+<summary>📦 Bilgisayarımdan sunucuya hazır paket göndermek istiyorum</summary>
+
+Geliştirme bilgisayarında proje dizinine gir. `user@server` yerine kendi SSH adresini yaz.
 
 ```sh
 make package-linux
@@ -46,72 +96,36 @@ scp bin/install.sh bin/SHA256SUMS bin/shmate-linux-*.tar.gz user@server:shmate-s
 ssh user@server
 ```
 
-SSH oturumunda aşağıdaki komutları çalıştır.
+Sunucuya bağlanınca paketi kurup shmate’i başlat.
 
 ```sh
-cd ~/shmate-setup
-sh ./install.sh --from-dir .
-"$HOME/.local/bin/shmate"
+cd ~/shmate-setup && sh ./install.sh --from-dir . && "$HOME/.local/bin/shmate"
 ```
 
-### Yayımlanmış sürümü kur
+</details>
 
-[GitHub Releases](https://github.com/slymanmrcan/shmate/releases) sayfasında `install.sh`, `SHA256SUMS` ve iki Linux arşivini içeren bir sürüm yayımlandığında o sürümün kurulum betiğini indirip incele. En son kararlı sürüm için `sh ./install.sh --release` kullan. Ön sürümler dahil belirli bir sürüm için `sh ./install.sh --release ETİKET` komutunda `ETİKET` yerine `v` ile başlayan sürüm etiketini yaz. Bu yöntemler HTTPS üzerinden `curl` kullanır. Henüz sürüm yoksa kaynak koddan kurabilir veya kendi paketini gönderebilirsin.
+## Beş panel, tek terminal
 
-## Açılış düzeni
+<kbd>Ctrl</kbd>+<kbd>G</kbd> ardından bir rakama bas. Sağda Files ve System durur. Ports, Disk ve Commands terminalin altındaki alanı paylaşır. Açılışta Linux’ta Ports, macOS’ta Disk görünür.
 
-shmate, çalıştığı makinedeki `~/.config/shmate/config.json` dosyasını açılışta bir kez okur. Dosya yoksa dört bölmeli düzeni kullanır. Ayar dosyasını kendiliğinden oluşturmaz veya değiştirmez.
-
-Düzeni özelleştirmek için [örnek dosyayı](config.example.json) proje dizininden kopyalayabilirsin. Aşağıdaki komutlar mevcut ayarlarını korur.
-
-```sh
-mkdir -p "$HOME/.config/shmate"
-cp -n config.example.json "$HOME/.config/shmate/config.json"
-```
-
-| Alan | Değerler |
-| --- | --- |
-| `files` | Sağdaki Dosyalar paneli için `true` veya `false`. Varsayılan `true`. |
-| `system` | Sağdaki Sistem paneli için `true` veya `false`. Varsayılan `true`. |
-| `bottom` | Alt panel için `"ports"`, `"disk"`, `"commands"` veya kapatmak için `"none"`. Varsayılan `"auto"` Linux’ta Portlar’ı, macOS’ta Disk’i açar. |
-
-Belirtmediğin alanlar varsayılan değerlerini korur. Sadece terminalle başlamak için iki alanı da `false`, `bottom` alanını `"none"` yap. Geçersiz ayarlar varsa shmate kabuğu başlatmadan önce hatayı ve dosyanın yolunu gösterir. Değişiklikleri uygulamak için shmate’i yeniden başlat.
-
-## Çıkış ve kısayol ayarları
-
-Aynı JSON dosyasında `confirm_quit` ve `shortcuts` alanlarını kullanabilirsin. Örneğin menüyü **Ctrl+O**, çıkışı **e**, Dosyalar’ı **f** yapmak için şu ayarlar yeterli.
-
-```json
-{
-  "confirm_quit": false,
-  "shortcuts": {
-    "menu": "ctrl+o",
-    "quit": "e",
-    "files": "f"
-  }
-}
-```
-
-- Varsayılan `confirm_quit` değeri `false`. Menüde veya panel odaktayken çıkış tuşu oturumu hemen kapatır. Terminalde tek başına yazdığın harfler kabuğa gider. Onay istersen `true` kullan. Bu durumda **Y** ile çıkabilir, **Esc** veya **Enter** ile vazgeçebilirsin.
-- `menu` için `ctrl+harf` kullan. Terminalde başka tuşlarla karışabilen H, I, J ve M desteklenmez. Menü tuşuna iki kez basarsan tuş kabuğa iletilir.
-- `shortcuts` içindeki diğer kısayollar tek bir görünür ASCII karakteri alır. `focus` için ayrıca `"tab"` geçerlidir. Panel seçimi, çıkış, yenileme ve kapatma tuşları panelde doğrudan da çalıştığından gezinmeye ayrılan `j`, `k`, `g`, `G` ile çakışamaz.
-- **Ctrl+rakam** kısayollarını `direct_shortcuts` ile ayrıca ayarlayabilirsin. Örneğin `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` Dosyalar’ı **Ctrl+6** tuşuna taşır, gizleme kısayolunu devre dışı bırakır. Menü tuşların aynı kalır.
-- Fare varsayılan olarak açık. Terminalin kendi metin seçimini kullanmak için `"mouse": false` ayarla. Pencere 80×24’ün altına indiğinde shmate fareyi otomatik olarak serbest bırakır.
-- [Örnek dosyada](config.example.json) tüm kısayollar yer alır. Yalnızca değiştirdiklerini yazabilirsin. Aynı tuşu iki işleme atarsan shmate çakışmayı bildirir. Aşağıdaki tablolar varsayılanları, ekran ise seçtiğin tuşları gösterir.
-
-## Paneller
-
-| Ctrl+G sonrası | Panel | Gösterilen bilgiler |
+| Tuş | Panel | Ne işe yarar? |
 | --- | --- | --- |
-| **1** | Files | Çalışma dizinindeki en fazla 256 girdinin adı ve üst verileri. Klasörler önce gelir ve `/` ile biter. `256+` işareti listenin eksik olduğunu gösterir. Ayrıntı düzeyini değiştirerek izinleri ve sayısal kullanıcı kimliklerini görebilirsin. |
-| **2** | System | Makine adı, işletim sistemi, mimari, mantıksal işlemci sayısı, renk profili, kabuk, terminal boyutu ve işlem kimliği. Linux’ta ayrıca tahmini kullanılan/toplam RAM, 1/5/15 dakikalık yük ortalamaları ve çalışma süresi. |
-| **3** | Ports | Linux’ta IPv4 ve IPv6 üzerinde dinleyen yerel TCP soketleri ve bir uzak uca bağlı olmayan UDP soketleri. Bir adresin listelenmesi o porta internetten erişilebildiğini göstermez. |
-| **4** | Disk | Çalışma dizininin bulunduğu dosya sisteminde kullanılan, kullanılabilir ve toplam alan. Alt dizinler taranmaz. |
-| **5** | Commands | Sabit Linux komut rehberi. Bir satır seçmek komutu terminale göndermez veya çalıştırmaz. Komutu yazmadan önce risk işaretlerini incele. |
+| `1` | 📁 **Files** | Bu dizinde ne var? Dosya boyutlarını, izinleri ve sayısal kullanıcı kimliklerini gör. |
+| `2` | 🖥️ **System** | Hangi makinedeyim? İşlemci, kabuk, terminal boyutu, renk profili ve işlem kimliğine bak. Linux’ta RAM, yük ve çalışma süresi de var. |
+| `3` | 🔌 **Ports** | 8080 dolu mu? Linux’ta dinleyen yerel TCP soketlerine ve bir uzak uca bağlı olmayan UDP soketlerine bak. |
+| `4` | 💾 **Disk** | Bu diskte yer kaldı mı? Bulunduğun dosya sistemindeki kullanılan, kullanılabilir ve toplam alanı gör. |
+| `5` | 📖 **Commands** | O komutu nasıl yazıyorduk? Linux örneklerine bak. Birini seçmek komutu kabuğa göndermez veya çalıştırmaz. |
 
-**Yenileme.** Veriler panel açıldığında okunur. Görünen panelleri **Ctrl+G** ardından **r** ile yenile. Panel odaktaysa doğrudan **r** yeterli. Files ve Disk, terminalde Enter’a bastıktan kısa süre sonra da güncellenir. Uzun süren bir komuttan sonra elle yenile. Gizli paneller düzenli sorgu yapmaz.
+**Yenilemek için** <kbd>Ctrl</kbd>+<kbd>G</kbd> ardından <kbd>r</kbd> tuşuna bas. Paneldeysen tek başına <kbd>r</kbd> yeterli. Paneller açıldığında veri okur. Files ve Disk, terminalde Enter’a bastıktan kısa süre sonra da yenilenir. Uzun süren bir işlemden sonra elle yenile. Gizli paneller düzenli sorgu yapmaz.
 
-**Sınırlar.** Çalışma dizini Linux’ta `/proc/<pid>/cwd`, macOS’ta `/usr/sbin/lsof` ile bulunur. Linux’ta `/proc` verileri konteynerin içinde ana makinenin kaynaklarını yansıtabilir. Okunamayan ölçümler `-` ile gösterilir. Ports, geçerli ağ ad alanında her soket tablosundan en fazla 1 MiB okur ve toplamda en fazla 256 satır gösterir. `Partial list` sınır aşıldığını, tablo eksikliğini veya okunamayan satırları belirtir. `Socket data unavailable` hiçbir tablonun okunamadığı anlamına gelir. Portların hangi sürece ait olduğu ve sürekli izleme bu sürümde yoktur.
+<details>
+<summary>Bu bilgiler nereden geliyor?</summary>
+
+Files en fazla 256 girdi gösterir. Klasörler önce gelir. `256+` işareti listenin eksik olduğunu gösterir. Files ve Disk, çalışma dizinini Linux’ta `/proc/<pid>/cwd`, macOS’ta `/usr/sbin/lsof` ile bulur. Disk alt dizinleri taramadan dosya sisteminin toplamlarını okur.
+
+Linux’ta `/proc` verileri konteynerin içinde ana makinenin kaynaklarını yansıtabilir. Okunamayan ölçümler `-` ile gösterilir. Ports, geçerli ağ ad alanındaki her soket tablosundan en fazla 1 MiB okur ve toplamda en fazla 256 satır gösterir. Bir portun listelenmesi internete açık olduğu anlamına gelmez. `Partial list` sınır aşıldığını, tablo eksikliğini veya okunamayan satırları belirtir. `Socket data unavailable` hiçbir tablonun okunamadığı anlamına gelir. Portların hangi sürece ait olduğu ve sürekli izleme bu sürümde yoktur.
+
+</details>
 
 ## Kısayollar
 
@@ -135,12 +149,74 @@ Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5** ile ilgili paneli açı
 
 80 sütun veya 24 satırın altında paneller gizlenir. Pencereyi büyüttüğünde yalnızca açık bıraktıkların geri gelir. Kabukta `exit` yazarak veya boş komut satırında **Ctrl+D** ile de çıkabilirsin.
 
-## Sorun giderme
+## Açılış düzeni
+
+Ayarlar `~/.config/shmate/config.json` dosyasında. Örneğin aşağıdaki iki ayar, alt panelde disk kullanımını gösterir ve çıkmadan önce onay ister.
+
+```json
+{
+  "bottom": "disk",
+  "confirm_quit": true
+}
+```
+
+Değişiklikleri uygulamak için shmate’i yeniden başlat. [Tüm ayarlar](config.example.json)
+
+<details>
+<summary>⚙️ Panel, fare ve kısayol ayarları</summary>
+
+Ayar dosyası yoksa dört bölme açılır. shmate ayar dosyasını kendiliğinden oluşturmaz veya değiştirmez.
+
+Düzeni özelleştirmek için [örnek dosyayı](config.example.json) proje dizininden kopyalayabilirsin. Aşağıdaki komutlar mevcut ayarlarını korur.
+
+```sh
+mkdir -p "$HOME/.config/shmate"
+cp -n config.example.json "$HOME/.config/shmate/config.json"
+```
+
+| Alan | Değerler |
+| --- | --- |
+| `files` | Sağdaki Dosyalar paneli için `true` veya `false`. Varsayılan `true`. |
+| `system` | Sağdaki Sistem paneli için `true` veya `false`. Varsayılan `true`. |
+| `bottom` | Alt panel için `"ports"`, `"disk"`, `"commands"` veya kapatmak için `"none"`. Varsayılan `"auto"` Linux’ta Portlar’ı, macOS’ta Disk’i açar. |
+
+Belirtmediğin alanlar varsayılan değerlerini korur. Sadece terminalle başlamak için iki alanı da `false`, `bottom` alanını `"none"` yap. Geçersiz ayarlar varsa shmate kabuğu başlatmadan önce hatayı ve dosyanın yolunu gösterir.
+
+### Çıkış ve kısayol ayarları
+
+Aynı JSON dosyasında `confirm_quit` ve `shortcuts` alanlarını kullanabilirsin. Örneğin menüyü **Ctrl+O**, çıkışı **e**, Dosyalar’ı **f** yapmak için şu ayarlar yeterli.
+
+```json
+{
+  "confirm_quit": false,
+  "shortcuts": {
+    "menu": "ctrl+o",
+    "quit": "e",
+    "files": "f"
+  }
+}
+```
+
+- Varsayılan `confirm_quit` değeri `false`. Menüde veya panel odaktayken çıkış tuşu oturumu hemen kapatır. Terminalde tek başına yazdığın harfler kabuğa gider. Onay istersen `true` kullan. Bu durumda **Y** ile çıkabilir, **Esc** veya **Enter** ile vazgeçebilirsin.
+- `menu` için `ctrl+harf` kullan. Terminalde başka tuşlarla karışabilen H, I, J ve M desteklenmez. Menü tuşuna iki kez basarsan tuş kabuğa iletilir.
+- `shortcuts` içindeki diğer kısayollar tek bir görünür ASCII karakteri alır. `focus` için ayrıca `"tab"` geçerlidir. Panel seçimi, çıkış, yenileme ve kapatma tuşları panelde doğrudan da çalıştığından gezinmeye ayrılan `j`, `k`, `g`, `G` ile çakışamaz.
+- **Ctrl+rakam** kısayollarını `direct_shortcuts` ile ayrıca ayarlayabilirsin. Örneğin `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` Dosyalar’ı **Ctrl+6** tuşuna taşır, gizleme kısayolunu devre dışı bırakır. Menü tuşların aynı kalır.
+- Fare varsayılan olarak açık. Terminalin kendi metin seçimini kullanmak için `"mouse": false` ayarla. Pencere 80×24’ün altına indiğinde shmate fareyi otomatik olarak serbest bırakır.
+- [Örnek dosyada](config.example.json) tüm kısayollar yer alır. Yalnızca değiştirdiklerini yazabilirsin. Aynı tuşu iki işleme atarsan shmate çakışmayı bildirir. Kısayol tabloları varsayılanları, ekran ise seçtiğin tuşları gösterir.
+
+</details>
+
+<details>
+<summary>🔧 Sorun giderme</summary>
 
 - Doğrudan SSH komutuyla başlatıyorsan `ssh -t user@server '~/.local/bin/shmate'` ile etkileşimli terminal ayır.
 - shmate’in zaten çalıştığı uyarısını alırsan önce `exit` ile çık veya yeni bir terminal sekmesi aç. İç kabukta `SHMATE_ACTIVE=1` ayarlanır.
-- **Renkler görünmüyorsa** System panelindeki `COLORS` satırına bak. `Monochrome` yazıyorsa shmate’i açtığın terminalde `NO_COLOR=1` veya `TERM=dumb` ayarlı olabilir. 256 renk destekleyen bir terminalde proje dizininden `env -u NO_COLOR TERM=xterm-256color ./bin/shmate` ile tek oturumluk deneme yapabilirsin. İç kabuk her zaman `TERM=xterm-256color` kullanır. ASCII çizgiler için `LC_ALL=C` kullan.
+- **Renkler görünmüyorsa** System panelindeki `COLORS` satırına bak. `Monochrome` yazıyorsa shmate’i açtığın terminalde `NO_COLOR=1` veya `TERM=dumb` ayarlı olabilir. 256 renk destekleyen bir terminalde kurulumdan sonra `env -u NO_COLOR TERM=xterm-256color "$HOME/.local/bin/shmate"` ile tek oturumluk deneme yapabilirsin. İç kabuk her zaman `TERM=xterm-256color` kullanır. ASCII çizgiler için `LC_ALL=C` kullan.
 - Bir panel veri okuyamıyorsa platformu ve erişim kısıtlarını kontrol et. Paneli doldurmak için yetkileri genişletme.
+
+</details>
+
+---
 
 [Katkı rehberi](CONTRIBUTING.md) test ve derleme adımlarını, [yol haritası](docs/ROADMAP.md) tamamlanan ve planlanan özellikleri açıklar.
 

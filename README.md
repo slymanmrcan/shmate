@@ -1,43 +1,107 @@
-# shmate
+<h1 align="center">shmate</h1>
 
-[Türkçe](README.tr.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+<p align="center">
+  <strong>Is port 8080 taken? Check without losing the command you’re typing.</strong><br>
+  Your shell, with files, ports and system stats right beside it.<br>
+  <em>Dosyalar, portlar ve sistem bilgileri terminalinin hemen yanında.</em>
+</p>
 
-shmate puts read-only server information beside your interactive shell. Change directories and the file list follows you. Check memory, listening sockets or disk space without losing your prompt or shell history.
+<p align="center">
+  <a href="README.tr.md"><strong>🇹🇷 Türkçe rehber</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#linux-packages">Linux packages</a> ·
+  <a href="#keyboard">Shortcuts</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0">v0.1.0</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-**Early preview.** shmate runs inside a terminal on Linux or macOS. For a remote server, start it **on the server after connecting over SSH**. Running `ssh` inside a local shmate session keeps the panels on the local machine. Linux over SSH still needs end-to-end validation.
+![Linux demo with sample data. The file list updates after cd src, then the Ctrl+G menu switches Ports to Disk.](docs/references/shmate.gif)
 
-## Install from source
+## Quick start
 
-On Linux or macOS, use Go 1.27.5 or newer. Run the installer as your regular user.
+**Linux · x86-64 and ARM64** — Install and launch [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) without Git, Go or a source checkout. On a remote machine, **SSH in first**, then run this as your regular user. Panels show the machine running shmate.
 
 ```sh
-git clone https://github.com/slymanmrcan/shmate.git
-cd shmate
-sh ./install.sh
-"$HOME/.local/bin/shmate"
+(
+  url=https://github.com/slymanmrcan/shmate/releases/download/v0.1.0
+  hash=9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9
+  file=$(mktemp) || exit 1
+  trap 'rm -f "$file"' EXIT
+  curl -qfsSL --proto '=https' --proto-redir '=https' "$url/install.sh" -o "$file" &&
+    printf '%s  %s\n' "$hash" "$file" | sha256sum -c - &&
+    sh "$file" --release v0.1.0
+) && "$HOME/.local/bin/shmate"
 ```
 
-The installer builds the checkout and replaces only the `shmate` executable in `~/.local/bin`. It leaves shell profiles alone. If that directory is on your PATH, run `shmate` from any interactive terminal. Set `SHMATE_INSTALL_DIR` to an absolute directory to change the destination. Re-run the same command to update. To uninstall, remove the installed executable. With Make, use `make install` for the same installation or `make run` to try the checkout without installing.
+This checks the [installer](https://github.com/slymanmrcan/shmate/blob/v0.1.0/install.sh) and the Linux archive with SHA-256. It replaces `~/.local/bin/shmate` and leaves your shell settings alone. Next time, run `"$HOME/.local/bin/shmate"`. Use an **80×24** or larger terminal for all four panes.
 
-## First session
+**macOS or Linux with Go 1.27.5+** — Try shmate without installing. Go downloads and builds the source in its cache.
 
-By default, all four regions open at 80×24 or larger. You can start typing immediately. Files and System appear on the right. Below the shell you get Ports on Linux and Disk on macOS.
+```sh
+go run github.com/slymanmrcan/shmate/cmd/shmate@latest
+```
 
-1. Run `cd internal/app` and watch Files follow the shell.
-2. Click **Files** in the footer to toggle the panel. Click **[×]** to close it. With the keyboard, use **Ctrl+1** if the footer shows **Ctrl + number**, or press **Ctrl+G** then **1**.
-3. Click a panel heading or press **Ctrl+G** then **Tab** to focus a panel. **Tab** moves to the next visible panel. Click the shell or press **Esc** to return.
-4. Click **Hide** for a full-size terminal. **Restore** brings back the panels you left open.
-5. Press **Ctrl+G** then **q** to close shmate and its shell immediately.
+<details>
+<summary>🇹🇷 Türkçe hızlı başlangıç</summary>
 
-shmate starts an interactive login shell using `$SHELL` or `/bin/sh`. Your startup files run as usual. **Only the panels are read-only.** Shell commands and pasted text run with your account's permissions. Use a regular account and try a disposable session first. shmate opens no network listener and requires no agent, service or SSH key configuration.
+Linux’ta ilk komut hazır paketi indirir. macOS’ta Go ile ikinci komutu kullan. Sunucuda çalışacaksan önce SSH ile bağlan.
 
-## Install on a Linux server
+- <kbd>Ctrl</kbd>+<kbd>G</kbd> ardından <kbd>4</kbd> ile disk kullanımına bak.
+- <kbd>Ctrl</kbd>+<kbd>G</kbd> ardından <kbd>z</kbd> ile panelleri gizle veya geri getir.
+- İşin bitince <kbd>Ctrl</kbd>+<kbd>G</kbd> ardından <kbd>q</kbd> ile çık. Bu işlem kabuğu da kapatır.
 
-The package installer detects x86-64 and ARM64. It needs `sh`, `tar` with gzip support, `awk`, `sha256sum` and standard Linux utilities. The server needs neither Go nor Make. It verifies the selected archive against `SHA256SUMS` before replacing the executable. Use a trusted script and packages. A checksum from the same source checks integrity but cannot authenticate the publisher.
+[Sunucuya kaynak kod indirmeden kurulum](README.tr.md#linux-paketleri) · [Türkçe rehber](README.tr.md)
 
-### Transfer your own build
+</details>
 
-This works before the first GitHub release. On your development machine, build both architectures and copy the installer, manifest and archives. Replace `user@server` with your SSH destination.
+<details>
+<summary>📌 Install with Go</summary>
+
+```sh
+GOBIN="$HOME/.local/bin" go install github.com/slymanmrcan/shmate/cmd/shmate@latest &&
+  "$HOME/.local/bin/shmate"
+```
+
+Run `shmate` from anywhere if `~/.local/bin` is on your `PATH`. Repeat the install command to update. Remove the installed executable to uninstall.
+
+</details>
+
+<details>
+<summary>🛠️ Build from a checkout</summary>
+
+```sh
+git clone https://github.com/slymanmrcan/shmate.git &&
+  cd shmate && sh ./install.sh && "$HOME/.local/bin/shmate"
+```
+
+Use `make run` for a local build without installing. `make install` runs the same installer. It replaces only the `shmate` executable and leaves shell profiles alone. Set `SHMATE_INSTALL_DIR` to an absolute directory for a different destination.
+
+</details>
+
+## Take it for a spin ☕
+
+1. Type `cd /tmp`. Watch **Files** follow along.
+2. Start typing `echo hello` and pause before Enter. Press <kbd>Ctrl</kbd>+<kbd>G</kbd>, release, then press <kbd>z</kbd> to hide the panels. Repeat the sequence to bring them back. Your line is still there.
+3. Click **Disk** to toggle it, or open the menu and press <kbd>4</kbd>. Click a panel heading to focus it, then press <kbd>Esc</kbd> to return to the shell.
+4. Finish your work, then press <kbd>Ctrl</kbd>+<kbd>G</kbd> followed by <kbd>q</kbd> to quit.
+
+> [!IMPORTANT]
+> **The shell is real.** Only the panels are read-only. Commands and pasted text run with your account’s permissions. Quitting closes the shell and may interrupt running jobs. Enable `"confirm_quit": true` to ask first.
+
+shmate starts `$SHELL` (or `/bin/sh`) as an interactive login shell with your usual startup files. It opens no network listener and needs no agent or service. This is an early preview. Try it as a regular user in a separate session. End-to-end Linux testing over SSH is still pending.
+
+## Linux packages
+
+The installer needs `sh`, `curl`, `tar` with gzip support, `awk`, `sha256sum` and standard Linux utilities. Use a trusted source. A checksum verifies file integrity. It cannot authenticate the publisher.
+
+- **Updates** — Download and review `install.sh` from [GitHub Releases](https://github.com/slymanmrcan/shmate/releases). Run `sh ./install.sh --release` for the latest stable version or `sh ./install.sh --release v0.1.0` for this one.
+- **Custom location** — Set `SHMATE_INSTALL_DIR` to an absolute directory before running the installer. Launch the binary from that directory.
+- **Offline server** — Transfer a build as shown below. The server can skip `curl` in this mode.
+
+<details>
+<summary>📦 Transfer a build from your computer</summary>
+
+From a checkout on your development machine, replace `user@server` with your SSH destination.
 
 ```sh
 make package-linux
@@ -46,72 +110,36 @@ scp bin/install.sh bin/SHA256SUMS bin/shmate-linux-*.tar.gz user@server:shmate-s
 ssh user@server
 ```
 
-In the SSH session, run the following commands.
+In the SSH session, install and start shmate.
 
 ```sh
-cd ~/shmate-setup
-sh ./install.sh --from-dir .
-"$HOME/.local/bin/shmate"
+cd ~/shmate-setup && sh ./install.sh --from-dir . && "$HOME/.local/bin/shmate"
 ```
 
-### Install a published release
+</details>
 
-Once a [GitHub release](https://github.com/slymanmrcan/shmate/releases) includes `install.sh`, `SHA256SUMS` and both Linux archives, download and review its installer. Use `sh ./install.sh --release` for the latest stable release or `sh ./install.sh --release TAG` for a specific tag starting with `v`, including prereleases. These modes use `curl` over HTTPS. If no release exists yet, use the checkout or transfer your own build above.
+## Five panels, one shell
 
-## Startup layout
+Press <kbd>Ctrl</kbd>+<kbd>G</kbd>, then a number. Files and System sit on the right. Ports, Disk and Commands take turns below the shell. Linux starts with Ports, macOS with Disk.
 
-shmate reads `~/.config/shmate/config.json` once on the machine where it runs. Without this file it starts with four panes. It never creates or edits your settings.
-
-To customize the layout, copy the [example](config.example.json) from the project directory. These commands preserve an existing file.
-
-```sh
-mkdir -p "$HOME/.config/shmate"
-cp -n config.example.json "$HOME/.config/shmate/config.json"
-```
-
-| Field | Values |
-| --- | --- |
-| `files` | Show Files on the right with `true` (default) or hide it with `false`. |
-| `system` | Show System on the right with `true` (default) or hide it with `false`. |
-| `bottom` | Choose `"ports"`, `"disk"`, `"commands"` or `"none"`. The default `"auto"` selects Ports on Linux and Disk on macOS. |
-
-Omitted fields keep their defaults. For a shell-only start, set both switches to `false` and `bottom` to `"none"`. Invalid settings produce an error with the file path before shell startup. Restart shmate to apply edits.
-
-## Exit and shortcut settings
-
-Set `confirm_quit` and `shortcuts` in the same JSON file. This example changes the menu key to **Ctrl+O**, quit to **e** and Files to **f**.
-
-```json
-{
-  "confirm_quit": false,
-  "shortcuts": {
-    "menu": "ctrl+o",
-    "quit": "e",
-    "files": "f"
-  }
-}
-```
-
-- `confirm_quit` defaults to `false`. In the menu or a focused panel, the quit key ends the session immediately. At the shell prompt, ordinary letters go to the shell. Set this option to `true` to require **Y** to quit. **Esc** or **Enter** cancels the prompt.
-- Use `ctrl+letter` for `menu`. H, I, J and M can overlap with terminal editing keys and are unavailable. Press the menu shortcut twice to send it to the shell.
-- Other keys in `shortcuts` use one visible ASCII character. `focus` also accepts `"tab"`. Panel selection, quit, refresh and close also work directly inside panels, where `j`, `k`, `g` and `G` are reserved for navigation.
-- `direct_shortcuts` sets independent **Ctrl+digit** bindings. For example, `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` moves Files to **Ctrl+6** and disables the direct Hide key. The menu keeps its own keys.
-- Mouse controls are on by default. Set `"mouse": false` for native terminal selection and keyboard-only panel controls. Below 80×24 shmate releases the mouse automatically.
-- The [example file](config.example.json) lists every binding. Override only the ones you need. shmate reports duplicate keys at startup. The tables below show defaults and the interface shows your current bindings.
-
-## Panels
-
-| After Ctrl+G | Panel | What it shows |
+| Key | Panel | What you can check |
 | --- | --- | --- |
-| **1** | Files | Metadata for up to 256 entries in the shell directory. Folders come first and end in `/`. A `256+` badge marks a partial listing. Change density to see permissions and numeric owner IDs. |
-| **2** | System | Host, OS, architecture, logical CPUs, terminal colors, shell, PTY size and PID. Linux also shows estimated RAM used / total, 1/5/15-minute load averages and uptime. |
-| **3** | Ports | On Linux, local IPv4 and IPv6 TCP listeners and unconnected UDP sockets. Addresses describe local bindings. Reachability from another machine depends on network and firewall configuration. |
-| **4** | Disk | Used, available and total space on the filesystem containing the shell directory. No recursive disk scan. |
-| **5** | Commands | A static Linux command reference. Selecting an entry never inserts or runs it. Review commands and risk markers before typing anything. |
+| `1` | 📁 **Files** | What’s in this directory? See sizes, permissions and numeric owner IDs. |
+| `2` | 🖥️ **System** | Which host and shell am I in? Check CPUs, terminal size, colors and PID. Linux adds RAM, load and uptime. |
+| `3` | 🔌 **Ports** | Is anything listening on 8080? See local TCP listeners and unconnected UDP sockets on Linux. |
+| `4` | 💾 **Disk** | How much space is left on this filesystem? Check used, available and total space. |
+| `5` | 📖 **Commands** | How did that command go? Browse Linux examples. Selecting one never runs it or inserts it into the shell. |
 
-**Refresh.** Panels take snapshots on open. Press **Ctrl+G** then **r** to refresh visible data, or **r** in panel focus. Files and Disk also refresh shortly after Enter in the shell. Refresh manually after long-running commands. Hidden panels do not poll.
+**Refresh** with <kbd>Ctrl</kbd>+<kbd>G</kbd> then <kbd>r</kbd>, or just <kbd>r</kbd> in a panel. Panels read data when opened. Files and Disk also refresh shortly after Enter in the shell. Refresh manually after long jobs. Hidden panels stay idle.
 
-**Data limits.** Files and Disk resolve the shell directory via `/proc/<pid>/cwd` on Linux or `/usr/sbin/lsof` on macOS. Linux metrics come from `/proc` and can reflect the host's resources in a container. Missing metrics show `-`. Ports reads up to 1 MiB per socket table and shows at most 256 rows in the current network namespace. `Partial list` indicates a limit, missing table or unreadable row. `Socket data unavailable` means no table could be read. Ports requires Linux. Process ownership and continuous monitoring are outside this preview.
+<details>
+<summary>Where the numbers come from</summary>
+
+Files shows up to 256 entries, folders first. `256+` marks a partial list. Files and Disk locate your directory via `/proc/<pid>/cwd` on Linux or `/usr/sbin/lsof` on macOS. Disk reads filesystem totals without scanning subdirectories.
+
+Linux metrics come from `/proc` and can reflect the host’s resources in a container. Missing values show `-`. Ports reads up to 1 MiB per socket table and shows at most 256 rows in the current network namespace. A local binding alone does not establish external reachability. `Partial list` indicates a limit, missing table or unreadable row. `Socket data unavailable` means no table could be read. Process ownership and continuous monitoring are outside this preview.
+
+</details>
 
 ## Keyboard
 
@@ -135,14 +163,75 @@ When the footer shows **Ctrl + number**, press **Ctrl+1–5** to toggle the corr
 
 Below 80 columns or 24 rows the shell takes over. Resizing back restores only the open panels. Ending the shell with `exit` or **Ctrl+D** at an empty prompt also ends shmate.
 
-## Troubleshooting
+## Startup layout
+
+Settings live in `~/.config/shmate/config.json`. To start with Disk below the shell and ask before quitting, use this example.
+
+```json
+{
+  "bottom": "disk",
+  "confirm_quit": true
+}
+```
+
+Restart shmate to apply changes. [See all settings](config.example.json)
+
+<details>
+<summary>⚙️ Panel, mouse and shortcut settings</summary>
+
+Without a config file shmate starts with four panes. It never creates or edits your settings.
+
+To customize the layout, copy the [example](config.example.json) from the project directory. These commands preserve an existing file.
+
+```sh
+mkdir -p "$HOME/.config/shmate"
+cp -n config.example.json "$HOME/.config/shmate/config.json"
+```
+
+| Field | Values |
+| --- | --- |
+| `files` | Show Files on the right with `true` (default) or hide it with `false`. |
+| `system` | Show System on the right with `true` (default) or hide it with `false`. |
+| `bottom` | Choose `"ports"`, `"disk"`, `"commands"` or `"none"`. The default `"auto"` selects Ports on Linux and Disk on macOS. |
+
+Omitted fields keep their defaults. For a shell-only start, set both switches to `false` and `bottom` to `"none"`. Invalid settings produce an error with the file path before shell startup.
+
+### Exit and shortcut settings
+
+Set `confirm_quit` and `shortcuts` in the same JSON file. This example changes the menu key to **Ctrl+O**, quit to **e** and Files to **f**.
+
+```json
+{
+  "confirm_quit": false,
+  "shortcuts": {
+    "menu": "ctrl+o",
+    "quit": "e",
+    "files": "f"
+  }
+}
+```
+
+- `confirm_quit` defaults to `false`. In the menu or a focused panel, the quit key ends the session immediately. At the shell prompt, ordinary letters go to the shell. Set this option to `true` to require **Y** to quit. **Esc** or **Enter** cancels the prompt.
+- Use `ctrl+letter` for `menu`. H, I, J and M can overlap with terminal editing keys and are unavailable. Press the menu shortcut twice to send it to the shell.
+- Other keys in `shortcuts` use one visible ASCII character. `focus` also accepts `"tab"`. Panel selection, quit, refresh and close also work directly inside panels, where `j`, `k`, `g` and `G` are reserved for navigation.
+- `direct_shortcuts` sets independent **Ctrl+digit** bindings. For example, `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` moves Files to **Ctrl+6** and disables the direct Hide key. The menu keeps its own keys.
+- Mouse controls are on by default. Set `"mouse": false` for native terminal selection and keyboard-only panel controls. Below 80×24 shmate releases the mouse automatically.
+- The [example file](config.example.json) lists every binding. Override only the ones you need. shmate reports duplicate keys at startup. The shortcut tables show defaults and the interface shows your current bindings.
+
+</details>
+
+<details>
+<summary>🔧 Troubleshooting</summary>
 
 - **No interactive terminal** — Open an interactive SSH session. If launching shmate directly with an SSH command, allocate a PTY with `ssh -t user@server '~/.local/bin/shmate'`.
 - **Already running** — Exit the nested shell first or open another terminal tab. shmate sets `SHMATE_ACTIVE=1` in its child shell to prevent accidental nesting.
-- **Colors or borders** — Check the System panel's `COLORS` row. If it shows `Monochrome`, check for `NO_COLOR=1` or `TERM=dumb` in the terminal that launched shmate. On a 256-color terminal, try `env -u NO_COLOR TERM=xterm-256color ./bin/shmate` from the project directory for one session. The inner shell always uses `TERM=xterm-256color`. Use `LC_ALL=C` for ASCII interface glyphs.
+- **Colors or borders** — Check the System panel's `COLORS` row. If it shows `Monochrome`, check for `NO_COLOR=1` or `TERM=dumb` in the terminal that launched shmate. On a 256-color terminal, try `env -u NO_COLOR TERM=xterm-256color "$HOME/.local/bin/shmate"` for one session after installing. The inner shell always uses `TERM=xterm-256color`. Use `LC_ALL=C` for ASCII interface glyphs.
 - **No data** — Check the panel's platform requirements and your current namespace. Restricted environments can hide process or filesystem metadata. Keep existing permissions in place.
 
-## Development
+</details>
+
+<details>
+<summary>🧰 Development and checks</summary>
 
 ```sh
 make test
@@ -152,6 +241,10 @@ make build          # bin/shmate
 make build-linux    # bin/shmate-linux-amd64 and bin/shmate-linux-arm64
 make package-linux  # Linux tarballs, installer, notices and bin/SHA256SUMS
 ```
+
+</details>
+
+---
 
 See the [contributor guide](CONTRIBUTING.md) for the code map and checks. The [roadmap](docs/ROADMAP.md) separates implemented behavior from planned work. The [brief](docs/BRIEF.md) and [design specification](DESIGN.md) describe the target experience.
 
