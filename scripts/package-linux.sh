@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+
+out=$(cd "$1" && pwd)
+stage=$(mktemp -d "$out/.package.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+export LC_ALL=C COPYFILE_DISABLE=1
+
+for arch in amd64 arm64; do
+    name=smate-linux-$arch
+    dir=$stage/$name
+    mkdir -p "$dir/docs/references"
+    cp "$out/$name" "$dir/smate"
+    cp LICENSE README.md README.tr.md SECURITY.md CONTRIBUTING.md DESIGN.md "$dir/"
+    cp docs/BRIEF.md docs/ROADMAP.md "$dir/docs/"
+    cp docs/references/layout-a-right-split.png "$dir/docs/references/"
+
+    # Collect the modules linked for this target, excluding test dependencies.
+    CGO_ENABLED=0 GOOS=linux GOARCH=$arch go list -deps \
+        -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' \
+        ./cmd/smate > "$stage/deps"
+    sort -u "$stage/deps" > "$stage/modules"
+    {
+        echo "Go standard library and runtime ($(go env GOVERSION))"
+        cat "$(go env GOROOT)/LICENSE"
+        while read -r module root; do
+            [ -n "$module" ] || continue
+            printf '\n\n%s\n' "$module"
+            license=$root/LICENSE
+            if [ ! -f "$license" ]; then
+                license=$root/LICENSE.txt
+            fi
+            cat "$license"
+            if [ -f "$root/NOTICE" ]; then
+                printf '\n'
+                cat "$root/NOTICE"
+            fi
+        done < "$stage/modules"
+    } > "$dir/THIRD_PARTY_NOTICES.txt"
+    # Skip host account names, IDs and platform-specific extended attributes.
+    if tar --version | grep -q bsdtar; then
+        tar --format ustar --uid 0 --gid 0 --uname root --gname root \
+            -czf "$out/$name.tar.gz" -C "$stage" "$name"
+    else
+        tar --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" -C "$stage" "$name"
+    fi
+done
+
+cp install.sh "$out/install.sh"
+cd "$out"
+if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum smate-linux-amd64.tar.gz smate-linux-arm64.tar.gz install.sh > SHA256SUMS
+else
+    shasum -a 256 smate-linux-amd64.tar.gz smate-linux-arm64.tar.gz install.sh > SHA256SUMS
+fi

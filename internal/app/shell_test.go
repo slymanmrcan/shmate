@@ -158,3 +158,22 @@ func TestScrollback(t *testing.T) {
 		t.Fatal("returning to live output lost the prompt")
 	}
 }
+
+func TestPanelCommandsNeverSendInput(t *testing.T) {
+	m := press(NewModel(), "^G", "5", "^G", "Tab")
+	screen := cvt.NewEmulator(m.rects().Term.W, m.rects().Term.H)
+	defer screen.Close()
+	m.shell = &shellSession{screen: screen}
+	sent := make(chan string, 1)
+	go func() {
+		data, _ := io.ReadAll(screen)
+		sent <- string(data)
+	}()
+	m = press(m, "G", "Enter", "i", "Enter")
+	next, _ := m.Update(tea.PasteMsg{Content: "example\n"})
+	m = press(next.(Model), "Esc", "k")
+	screen.Close()
+	if got := <-sent; got != "k" {
+		t.Fatalf("panel leaked data into the shell: %q", got)
+	}
+}

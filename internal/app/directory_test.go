@@ -39,11 +39,11 @@ func TestDirectoryRefreshOnlyWhileVisible(t *testing.T) {
 		t.Fatal("directory query with panels hidden")
 	}
 	m = press(m, "^G", "1")
-	if !m.loading {
+	if !m.dirLoading {
 		t.Fatal("files did not schedule a directory read")
 	}
 	m = press(m, "^G", "z")
-	if m.refreshDirectory() != nil || m.refreshPending {
+	if m.refreshDirectory() != nil || m.dirRefreshPending {
 		t.Fatal("Zen should not schedule refreshes")
 	}
 }

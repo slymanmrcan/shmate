@@ -31,29 +31,19 @@ type directoryInfo struct {
 	total, available, used uint64
 }
 
-func (m Model) directoryPanels() (files, disk bool) {
-	layout := m.rects().Effective
-	if layout == LayoutPure {
-		return false, false
-	}
-	first, _ := m.primary.Active()
-	second, _ := m.secondary.Active()
-	return first == PanelFiles || layout == LayoutDual && second == PanelFiles,
-		first == PanelDisk || layout == LayoutDual && second == PanelDisk
-}
-
 // Read only when a panel opens, after a submitted command, or on explicit
 // refresh. Neither a slow filesystem nor process lookup should block typing.
 func (m *Model) refreshDirectory() tea.Cmd {
-	files, disk := m.directoryPanels()
+	visible := m.visiblePanels()
+	files, disk := visible[PanelFiles], visible[PanelDisk]
 	if m.shell == nil || (!files && !disk) {
 		return nil
 	}
-	if m.loading {
-		m.refreshPending = true
+	if m.dirLoading {
+		m.dirRefreshPending = true
 		return nil
 	}
-	m.loading = true
+	m.dirLoading = true
 	pid := m.shell.cmd.Process.Pid
 	return func() tea.Msg {
 		return readDirectory(shellDirectory(pid), files)
@@ -96,7 +86,7 @@ func readDirectory(path string, files bool) directoryInfo {
 	if !files {
 		return info
 	}
-	dir, err := os.Open(path)
+	dir, err := os.OpenFile(path, os.O_RDONLY|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		info.unreadable = true
 		return info

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -46,6 +47,13 @@ func modelWithFiles() Model {
 		{name: "mime.types"}, {name: "fastcgi_params"}, {name: "proxy_params"},
 	}}
 	return m
+}
+
+func fixturePorts() portsInfo {
+	return portsInfo{rows: []portRow{
+		{"tcp", netip.MustParseAddrPort("0.0.0.0:22")},
+		{"tcp", netip.MustParseAddrPort("127.0.0.1:5432")},
+	}}
 }
 
 func TestPrefixFocus(t *testing.T) {
@@ -152,6 +160,7 @@ func TestListBoundsAndScrolling(t *testing.T) {
 		{"5", "ss -tulnp", "rm -rf"},
 	} {
 		m := press(resize(modelWithFiles(), 80, 24), "^G", "h", "^G", "Tab", test.key)
+		m.ports = fixturePorts()
 		for _, step := range []struct{ key, want string }{{"G", test.last}, {"j", test.last}, {"g", test.first}, {"k", test.first}} {
 			m = press(m, step.key)
 			view := ansi.Strip(m.View().Content)
@@ -213,13 +222,14 @@ func TestRenderedFrames(t *testing.T) {
 	}
 }
 
-func TestPreviewLabelsAndASCII(t *testing.T) {
+func TestPanelLabelsAndASCII(t *testing.T) {
 	t.Setenv("LC_ALL", "C")
 	m := NewModel()
 	m.host = "demo"
+	m.ports = fixturePorts()
 	m = press(resize(m, 80, 24), "^G", "+", "3", "^G", "Tab", "G")
 	view := ansi.Strip(m.View().Content)
-	for _, want := range []string{"DEMO", "> 3:PORTS", ":5432", "postgres"} {
+	for _, want := range []string{"> 3:PORTS", ":5432", "tcp"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("compact view missing %q", want)
 		}

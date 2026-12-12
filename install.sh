@@ -1,0 +1,107 @@
+#!/bin/sh
+set -eu
+
+usage() {
+    cat <<'HELP'
+Usage: sh install.sh [--from-dir DIR | --release [TAG]]
+
+  No arguments    Build from this checkout with Go (Linux or macOS).
+  --from-dir DIR  Install a Linux archive verified against DIR/SHA256SUMS.
+  --release [TAG] Download a Linux release from GitHub (default: latest).
+  -h, --help      Show this help.
+
+Set SMATE_INSTALL_DIR to an absolute path to override $HOME/.local/bin.
+Reinstalling replaces the smate executable. Shell profiles are left alone.
+HELP
+}
+
+fail() {
+    printf 'smate: %s\n' "$*" >&2
+    exit 1
+}
+
+download() {
+    curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+        --connect-timeout 15 --max-time 120 --output "$stage/$1" "$base/$1" ||
+        fail "Could not download $1. Check the release tag and assets, or build from a checkout."
+}
+
+install_archive() {
+    [ "$(uname -s)" = Linux ] || fail "Prebuilt packages require Linux. Build from a checkout on macOS."
+    case $(uname -m) in
+        x86_64|amd64) arch=amd64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        *) fail "Unsupported Linux architecture: $(uname -m)" ;;
+    esac
+    name=smate-linux-$arch
+    archive=$name.tar.gz
+
+    if [ "$1" = --from-dir ]; then
+        # Verify and extract the same private copy, even if the source changes.
+        cp -- "$2/SHA256SUMS" "$2/$archive" "$stage/"
+    else
+        base=https://github.com/slymanmrcan/shmate/releases
+        tag=${2-latest}
+        case $tag in
+            latest) base=$base/latest/download ;;
+            *[!a-zA-Z0-9._+-]*) fail "Invalid release tag" ;;
+            v[0-9]*) base=$base/download/$tag ;;
+            *) fail "Expected a release tag starting with v or latest" ;;
+        esac
+        download SHA256SUMS
+        download "$archive"
+    fi
+
+    # Never pass arbitrary filenames from a downloaded manifest to sha256sum.
+    expected=$(awk -v file="$archive" 'NF == 2 && $2 == file {print $1}' "$stage/SHA256SUMS")
+    actual=$(sha256sum < "$stage/$archive")
+    [ -n "$expected" ] && [ "$expected" = "${actual%% *}" ] || fail "SHA-256 verification failed for $archive"
+
+    # Only stream the named binary. Do not unpack archive paths on the host.
+    tar -xOzf "$stage/$archive" "$name/smate" > "$stage/smate"
+}
+
+main() {
+    case ${1-} in
+        -h|--help) usage; return ;;
+        --from-dir) [ "$#" -eq 2 ] && [ -n "$2" ] || fail "Expected --from-dir DIR" ;;
+        --release) [ "$#" -le 2 ] || fail "Expected --release [TAG]" ;;
+        '') [ "$#" -eq 0 ] || fail "Unexpected empty argument" ;;
+        *) usage >&2; exit 2 ;;
+    esac
+
+    dest=${SMATE_INSTALL_DIR:-${HOME:?Set HOME or SMATE_INSTALL_DIR}/.local/bin}
+    case $dest in
+        /*) ;;
+        *) fail "SMATE_INSTALL_DIR must be an absolute path" ;;
+    esac
+    target=$dest/smate
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
+        fail "Refusing to replace a symlink or special file at $target"
+    fi
+    mkdir -p "$dest"
+    stage=$(mktemp -d "$dest/.smate.XXXXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    trap 'exit 1' HUP INT TERM
+
+    if [ "$#" -eq 0 ]; then
+        src=$(CDPATH= cd "$(dirname "$0")" && pwd)
+        [ -f "$src/cmd/smate/main.go" ] && [ -f "$src/go.mod" ] ||
+            fail "Source checkout missing. Use --from-dir DIR or --release [TAG]."
+        command -v go >/dev/null 2>&1 || fail "Building from source requires Go 1.27.5 or newer."
+        (cd "$src" && GOWORK=off go build -mod=readonly -trimpath -o "$stage/smate" ./cmd/smate)
+    else
+        install_archive "$@"
+    fi
+
+    [ -s "$stage/smate" ] || fail "Missing or empty smate executable"
+    chmod 755 "$stage/smate"
+    mv -f "$stage/smate" "$target"
+    printf 'Installed %s\n' "$target"
+    case :${PATH-}: in
+        *:"$dest":*) printf 'Run smate in an interactive terminal.\n' ;;
+        *) printf 'Run %s or add %s to PATH.\n' "$target" "$dest" ;;
+    esac
+}
+
+main "$@"

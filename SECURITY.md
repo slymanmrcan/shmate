@@ -1,0 +1,17 @@
+# Security
+
+## Reporting a problem
+
+Please keep vulnerability details, terminal recordings and server information out of public issues, pull requests and discussions.
+
+Use **Report a vulnerability** on the [repository Security page](https://github.com/slymanmrcan/shmate/security) if available. If the button is missing, [request a private contact](https://github.com/slymanmrcan/shmate/issues/new) with only the title **Private reporting channel requested**. Wait for a private channel before sharing technical details.
+
+In private, include the affected commit or build, OS and architecture, terminal and shell, expected behavior, observed impact and minimal steps using synthetic data. Omit secrets, keys, real hostnames, addresses, account names and business data. This project is in preview. Fixes target the current main branch.
+
+## Operating boundaries
+
+- Run SMate as your normal user. It starts a real interactive login shell, inherits the environment and loads shell startup files. It provides no isolation for commands, pasted input or child processes. Only use a trusted shell and startup configuration.
+- The panels display local information with current account permissions. The file list reads metadata. The command reference never submits input. The Ports panel reads local Linux socket tables without connecting to those ports. A partial or missing result is inconclusive.
+- SMate does not manage SSH connections, store credentials or record a session log. Your shell history, programs, terminal, scrollback, SSH host and any external logging remain subject to their own settings. Treat screenshots and copied output as sensitive.
+- Try a new build in a separate session with a non-critical workload. Closing SMate hangs up its shell. Keep an independent connection available when operating a remote host.
+- Obtain the code through a trusted source. Verify the checksum before unpacking an archive, and keep the accompanying license and third-party notices when redistributing it.

@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check formatting and dependencies
+        run: |
+          files=$(gofmt -l cmd internal)
+          if [ -n "$files" ]; then
+            echo "$files"
+            exit 1
+          fi
+          go mod tidy -diff
+          go mod verify
+      - run: go vet ./...
+      - run: go test -race -timeout 2m ./...
+      - run: make build
+      - run: SMATE_INSTALL_DIR="$RUNNER_TEMP/smate-bin" make install
+      - if: runner.os == 'Linux'
+        run: |
+          make package-linux
+          sh scripts/test-install.sh bin
+          cd bin
+          sha256sum -c SHA256SUMS

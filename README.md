@@ -1,74 +1,111 @@
 # SMate
 
-SMate opens your interactive login shell with optional side panels. It runs on macOS and targets Linux over SSH. Commands run on the machine where you start SMate, with your normal permissions.
+[Türkçe](README.tr.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
-## Run locally
+SMate puts read-only server information beside your interactive shell. Change directories and the file list follows you. Open a second pane to check memory, listening sockets or disk space while keeping the same prompt, history and running shell.
 
-Use Go 1.27.3 or newer, Make and an interactive terminal.
+**Early preview.** SMate runs inside a terminal on Linux or macOS. For a remote server, start it **on the server after connecting over SSH**. Running `ssh` inside a local SMate session keeps the panels on the local machine. Linux over SSH still needs end-to-end validation.
+
+## Install from source
+
+On Linux or macOS, use Go 1.27.5 or newer. Run the installer as your regular user.
 
 ```sh
-make run
+git clone https://github.com/slymanmrcan/shmate.git
+cd shmate
+sh ./install.sh
+"$HOME/.local/bin/smate"
 ```
 
-Type `pwd` and press Enter. SMate starts `$SHELL` in a pseudo-terminal, falling back to `/bin/sh` if the variable is empty. Your shell handles editing, history, completion and interrupts. Use `exit` or Ctrl+D at an empty prompt to leave.
+The installer builds the checkout and replaces only the `smate` executable in `~/.local/bin`. It leaves shell profiles alone. If that directory is on your PATH, run `smate` from any interactive terminal. Set `SMATE_INSTALL_DIR` to an absolute directory to change the destination. Re-run the same command to update. To uninstall, remove the installed executable. With Make, use `make install` for the same installation or `make run` to try the checkout without installing.
 
-Running `make run` or `smate` inside SMate prints a reminder and keeps the current session open. To restart, type `exit` first. For a second session, open another terminal tab.
+## First session
 
-Press **Ctrl+G** using Control (⌃ on Mac), then release both keys. Choose a panel with **Left/Right** and press **Enter**. **Esc** cancels. On a fresh session, Files is already highlighted. In the shell, type `cd internal/app` and press Enter. Files follows the shell directory and you can keep typing. Press **Ctrl+G Tab** to navigate the panel and **Esc** to return to the shell.
+1. Press **Ctrl+G**, release both keys, then press **1**. Files opens beside your prompt. You can keep typing.
+2. Run `cd internal/app`. Files now lists the Go sources. At 120 columns or more, press **Ctrl+G** then **s** to add System below Files.
+3. Press **Ctrl+G** then **Tab** to navigate the panels. Press **Esc** to return to your shell.
+4. Type `exit` or press **Ctrl+D** at an empty prompt to leave SMate.
 
-## Shortcuts
+SMate starts an interactive login shell using `$SHELL` or `/bin/sh`. Your startup files run as usual. **Only the panels are read-only.** Shell commands and pasted text run with your account's permissions. Use a regular account and try a disposable session first. SMate opens no network listener and requires no agent, service or SSH key configuration.
 
-| Keys | Action |
+## Install on a Linux server
+
+The package installer detects x86-64 and ARM64. It needs `sh`, `tar` with gzip support, `awk`, `sha256sum` and standard Linux utilities. The server needs neither Go nor Make. It verifies the selected archive against `SHA256SUMS` before replacing the executable. Use a trusted script and packages. A checksum from the same source checks integrity but cannot authenticate the publisher.
+
+### Transfer your own build
+
+This works before the first GitHub release. On your development machine, build both architectures and copy the installer, manifest and archives. Replace `user@server` with your SSH destination.
+
+```sh
+make package-linux
+ssh user@server 'mkdir -p smate-setup'
+scp bin/install.sh bin/SHA256SUMS bin/smate-linux-*.tar.gz user@server:smate-setup/
+ssh user@server
+```
+
+In the SSH session, run the following commands.
+
+```sh
+cd ~/smate-setup
+sh ./install.sh --from-dir .
+"$HOME/.local/bin/smate"
+```
+
+### Install a published release
+
+Once a [GitHub release](https://github.com/slymanmrcan/shmate/releases) includes `install.sh`, `SHA256SUMS` and both Linux archives, download and review its installer. Use `sh ./install.sh --release` for the latest stable release or `sh ./install.sh --release TAG` for a specific tag starting with `v`, including prereleases. These modes use `curl` over HTTPS. If no release exists yet, use the checkout or transfer your own build above.
+
+## Panels
+
+| Key after Ctrl+G | Panel | What it shows |
+| --- | --- | --- |
+| `1` | Files | Metadata for up to 256 entries in the shell directory. Folders come first and end in `/`. A `256+` badge marks a partial listing. Change density to see permissions and numeric owner IDs. |
+| `2` | System | Host, OS, architecture, logical CPUs, terminal colors, shell, PTY size and PID. Linux also shows estimated RAM used / total, 1/5/15-minute load averages and uptime. |
+| `3` | Ports | On Linux, local IPv4 and IPv6 TCP listeners and unconnected UDP sockets. Addresses describe local bindings. Reachability from another machine depends on network and firewall configuration. |
+| `4` | Disk | Used, available and total space on the filesystem containing the shell directory. No recursive disk scan. |
+| `5` | Commands | A static Linux command reference. Selecting an entry never inserts or runs it. Review commands and risk markers before typing anything. |
+
+**Refresh.** Panels take snapshots on open. Press **Ctrl+G** then **r** to refresh visible data, or **r** in panel focus. Files and Disk also refresh shortly after Enter in the shell. Refresh manually after long-running commands. Hidden panels do not poll.
+
+**Data limits.** Files and Disk resolve the shell directory via `/proc/<pid>/cwd` on Linux or `/usr/sbin/lsof` on macOS. Linux metrics come from `/proc` and can reflect the host's resources in a container. Missing metrics show `-`. Ports reads up to 1 MiB per socket table and shows at most 256 rows in the current network namespace. `Partial list` indicates a limit, missing table or unreadable row. `Socket data unavailable` means no table could be read. Ports requires Linux. Process ownership and continuous monitoring are outside this preview.
+
+## Keyboard
+
+Use **Control**, including on macOS. Each shortcut starts with Ctrl+G followed by a separate key.
+
+| Next key | Action |
 | --- | --- |
-| `Ctrl+G`, arrows, Enter | Pick a panel in the footer. The menu keeps the current shell size. |
-| `Ctrl+G 1` through `5` | Show Files, Sys, Ports, Disk or Cmds. Keep the current keyboard focus. |
-| `Ctrl+G v`, `h` or `s` | Use a right pane, bottom drawer or two stacked panes. The last layout needs 120 columns. |
-| `Ctrl+G Tab` | Switch between terminal and panel input. The footer identifies the active input. |
-| `Ctrl+G z` | Hide or restore the panels. |
-| `Ctrl+G x`, `+` or `d` | Close the active tab, pick a tab or cycle density. |
-| `Ctrl+G r` | Refresh visible Files and Disk data. |
-| `Ctrl+G [` | Read earlier terminal output. Use arrows, j/k or Page Up/Down, then Esc to return. |
-| `Ctrl+G Ctrl+G` | Send Ctrl+G to the shell. |
-| `Ctrl+G q` then `y` | Close SMate and its shell. Enter or Esc cancels. |
+| Arrows, then Enter | Choose a panel in the footer. Esc cancels. |
+| `1`–`5` | Open or focus a tab without changing keyboard focus. |
+| `v`, `h`, `s` | Dock right, dock below, or toggle two stacked panes at 120+ columns. |
+| Tab | Move keyboard focus between terminal and panel. |
+| `z` | Hide or restore the panels. |
+| `x`, `+`, `d` | Close the active tab, pick a tab, or cycle detail levels. |
+| `r` | Refresh visible data. |
+| `[` | Browse earlier terminal output with arrows, j/k or Page Up/Down. Esc returns. |
+| Ctrl+G | Send a literal Ctrl+G to the shell. |
+| `q`, then `y` | Close SMate and its shell. Enter or Esc cancels. |
 
-With a panel focused, use `1`–`5` or `+` to add tabs, `[` and `]` to switch tabs, and `x` to close one. Tab cycles tabs in a single pane or switches panes in a double split. Navigate lists with `j/k`, arrows or `g/G`. Below 80×24 cells, panels hide and input returns to the terminal. Enlarging the window restores the tabs.
+In panel focus, use `1`–`5` or `+` to add tabs, `[` and `]` to switch tabs and `x` to close one. Tab cycles tabs in one pane or switches panes in a double split. Navigate lists with j/k, arrows or g/G. Below 80×24 cells, panels hide and the keyboard returns to the shell. Enlarging the window restores the tabs.
 
-## Current panels
+## Troubleshooting
 
-- **Files** lists up to 256 directory entries with folders first. Folders have a leading arrow, a trailing slash and a `DIR` label. Files show their size. Panes under 44 columns default to compact file rows. Use `Ctrl+G d` to cycle through permissions and numeric owner IDs when space permits. The `256+` marker indicates a partial listing.
-- **Sys** shows the host, OS, architecture, logical CPU count, color profile, shell, process ID and terminal size.
-- **Ports** shows example data marked `DEMO`.
-- **Disk** shows usage for the filesystem containing the shell directory.
-- **Cmds** is a static reference. Selecting a command never runs it.
+- **No interactive terminal** — Open an interactive SSH session. If launching SMate directly with an SSH command, allocate a PTY with `ssh -t user@server '~/.local/bin/smate'`.
+- **Already running** — Exit the nested shell first or open another terminal tab. SMate sets `SMATE_ACTIVE=1` in its child shell to prevent accidental nesting.
+- **Colors or borders** — Check the System panel's COLORS row. Before starting SMate, inspect `TERM`, `NO_COLOR` and `tput colors`. The inner shell uses `TERM=xterm-256color`. Try `NO_COLOR=1` for monochrome or `LC_ALL=C` for ASCII interface glyphs. These variables are inherited by the shell.
+- **No data** — Check the panel's platform requirements and your current namespace. Restricted environments can hide process or filesystem metadata. Keep existing permissions in place.
 
-Files and Disk look up the shell directory through `/usr/sbin/lsof` on macOS or `/proc/<pid>/cwd` on Linux. They refresh when opened and shortly after Enter in the shell. After a long-running command, use `Ctrl+G r` to refresh again. An SSH command inside a local shell leaves these panels attached to the local machine. Start SMate on the remote host for remote data.
-
-## Terminal colors
-
-Press `Ctrl+G`, then `2`. The **COLORS** row shows the outer terminal profile detected by SMate. On a color terminal the five dots sample the palette used for folders (bright blue), shortcuts (cyan), healthy status (green), warnings (yellow) and errors (red). The terminal theme controls the exact shades. The interface uses the same 16-color palette on ANSI 16, ANSI 256 and TrueColor profiles.
-
-If the profile is **Monochrome**, check these values in the SSH shell **before starting SMate**. The shell inside SMate has its own `TERM=xterm-256color`.
-
-```sh
-printf 'TERM=%s  NO_COLOR=%s\n' "$TERM" "${NO_COLOR-}"
-tput colors
-```
-
-`NO_COLOR=1` requests a monochrome interface. If that was unintentional, try `env -u NO_COLOR ./bin/smate` for one session. A missing or dumb `TERM` can also disable colors. Use an interactive SSH terminal with a terminal type that matches your client.
-
-## Verify and build
+## Development
 
 ```sh
 make test
 go vet ./...
+go test -race ./...
 make build          # bin/smate
 make build-linux    # bin/smate-linux-amd64 and bin/smate-linux-arm64
+make package-linux  # Linux tarballs, installer, notices and bin/SHA256SUMS
 ```
 
-Cross-compilation checks the build. Use the [acceptance checks](docs/ROADMAP.md) to track Linux runtime and SSH testing separately.
+See the [contributor guide](CONTRIBUTING.md) for the code map and checks. The [roadmap](docs/ROADMAP.md) separates implemented behavior from planned work. The [brief](docs/BRIEF.md) and [design specification](DESIGN.md) describe the target experience.
 
-## Project guides
-
-- [Product brief](docs/BRIEF.md) defines scope and constraints.
-- [Design specification](DESIGN.md) describes the target layouts, key bindings and panel behavior.
-- [Roadmap](docs/ROADMAP.md) separates working features from planned work and lists checks for each stage.
+SMate is distributed under the [MIT license](LICENSE). Keep the copyright and permission notice with copies or substantial portions. Linux archives include third-party licenses and notices.
