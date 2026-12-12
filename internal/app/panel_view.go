@@ -22,76 +22,36 @@ var commandReference = []struct {
 	{"rm -rf <path>", "[IRREVERSIBLE]", true},
 }
 
-func (m Model) renderSplitPane(pane *SplitPane, r Rect, focused bool) string {
-	if r.W <= 0 || r.H <= 0 {
-		return ""
+func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
+	innerW := r.W - 2
+	title := m.theme.Bold.Render(kind.Label())
+	if focused {
+		title = m.theme.AccentBld.Render(m.theme.Glyphs.Active + " " + kind.Label())
 	}
-	innerW := max(r.W-2, 1) // Padding(0, 1)
+	key := m.menuLabel() + " " + m.shortcuts[panelNames[kind].action]
+	state := "RO"
+	if (kind == PanelFiles || kind == PanelDisk) && m.dirLoading ||
+		kind == PanelPorts && m.portsLoading || kind == PanelSys && m.sysLoading {
+		state = "..."
+	}
+	action := m.hint(key, "Close")
+	if lipgloss.Width(title)+lipgloss.Width(action)+len(state)+3 <= innerW {
+		action = m.theme.Muted.Render(state+"  ") + action
+	}
+	header := m.justifyLine(title, action, innerW)
 
-	// Keep the active name and shorten only inactive tabs when space is tight.
-	labels := make([]string, len(pane.Tabs))
-	for i, kind := range pane.Tabs {
-		label := fmt.Sprintf("%d:%s", kind, kind.Label())
-		switch {
-		case i != pane.ActiveIdx:
-			labels[i] = m.theme.Muted.Render(label)
-		case focused:
-			labels[i] = m.theme.AccentBld.Render(m.theme.Glyphs.Active + " " + label)
-		default:
-			labels[i] = m.theme.Bold.Render("[" + label + "]")
-		}
+	density := ResolveDensity(m.density, r.W)
+	if m.density == DensityAuto && (kind == m.bottom || kind == PanelFiles && r.W < 44) {
+		density = DensityCompact
 	}
-	tabs := strings.Join(labels, "  ")
-	if lipgloss.Width(tabs)+5 > innerW {
-		for i, kind := range pane.Tabs {
-			if i != pane.ActiveIdx {
-				labels[i] = m.theme.Muted.Render(fmt.Sprint(kind))
-			}
-		}
-		tabs = strings.Join(labels, " ")
-	}
-	activeKind, ok := pane.Active()
-	if !ok {
-		return clipBox("", r.W, r.H)
-	}
-	actions := ""
-	switch activeKind {
-	case PanelPorts, PanelSys:
-		if runtime.GOOS == "linux" {
-			actions = "RO"
-			if activeKind == PanelPorts && m.portsLoading || activeKind == PanelSys && m.sysLoading {
-				actions = "..."
-			}
-		}
-	case PanelFiles, PanelDisk:
-		actions = "RO"
-		if m.dirLoading {
-			actions = "..."
-		}
-	}
-	if focused && lipgloss.Width(tabs)+len(actions)+7 <= innerW {
-		actions += "  +  x"
-	}
-	header := m.justifyLine(tabs, m.theme.Muted.Render(actions), innerW)
-
-	effDensity := ResolveDensity(m.density, r.W)
-	if m.density == DensityAuto && (m.layout == LayoutBottom || activeKind == PanelFiles && r.W < 44) {
-		effDensity = DensityCompact
-	}
-	contentLines := m.renderPanelBody(activeKind, effDensity, innerW, max(r.H-1, 0), focused)
-
-	all := make([]string, 0, len(contentLines)+1)
-	all = append(all, header)
-	all = append(all, contentLines...)
-
-	padded := lipgloss.NewStyle().
+	content := m.renderPanelBody(kind, density, innerW, r.H-1, focused)
+	return lipgloss.NewStyle().
 		Padding(0, 1).
 		Width(r.W).
 		Height(r.H).
 		MaxWidth(r.W).
 		MaxHeight(r.H).
-		Render(strings.Join(all, "\n"))
-	return padded
+		Render(header + "\n" + strings.Join(content, "\n"))
 }
 
 func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool) []string {
@@ -186,7 +146,7 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 				prefix = m.theme.Warn.Render(m.theme.Glyphs.Warn) + " "
 			}
 			line := m.truncate(prefix+c.cmd, w)
-			if space := w - lipgloss.Width(line) - 2; d != DensityCompact && space >= 5 {
+			if space := w - lipgloss.Width(line) - 2; (d != DensityCompact || w >= 50) && space >= 5 {
 				desc := m.truncate(c.desc, space)
 				if c.risk && space < lipgloss.Width(c.desc) {
 					desc = "!RISK"

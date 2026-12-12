@@ -1,163 +1,108 @@
 package app
 
-// SplitPane holds dynamically opened panel tabs inside a single split region.
-// When Tabs is empty, the split is hidden and consumes zero viewport cells.
-type SplitPane struct {
-	Tabs      []PanelKind
-	ActiveIdx int
+import "runtime"
+
+// Files and System share the right column. The drawer has a single owner,
+// so closing it cannot reveal an older panel underneath.
+type panelLayout struct {
+	filesOpen, systemOpen bool
+	bottom                PanelKind // zero when the drawer is closed
 }
 
-// IsEmpty reports whether no tabs are currently open in this split.
-func (s *SplitPane) IsEmpty() bool {
-	return len(s.Tabs) == 0
-}
-
-// Active returns the currently selected panel tab and ok=true, or ok=false if empty.
-func (s *SplitPane) Active() (PanelKind, bool) {
-	if len(s.Tabs) == 0 {
-		return 0, false
+func defaultDrawer() PanelKind {
+	if runtime.GOOS == "linux" {
+		return PanelPorts
 	}
-	if s.ActiveIdx < 0 || s.ActiveIdx >= len(s.Tabs) {
-		s.ActiveIdx = 0
-	}
-	return s.Tabs[s.ActiveIdx], true
+	return PanelDisk
 }
 
-// OpenOrFocus focuses the tab if already open, or appends it dynamically as a new tab.
-func (s *SplitPane) OpenOrFocus(kind PanelKind) {
-	for i, t := range s.Tabs {
-		if t == kind {
-			s.ActiveIdx = i
+func (m *Model) openPanel(kind PanelKind) {
+	m.zen = false
+	switch kind {
+	case PanelFiles:
+		m.filesOpen = true
+	case PanelSys:
+		m.systemOpen = true
+	case PanelPorts, PanelDisk, PanelCmds:
+		m.bottom = kind
+	}
+	m.activePanel = kind
+}
+
+func (m *Model) closePanel(kind PanelKind) {
+	switch kind {
+	case PanelFiles:
+		m.filesOpen = false
+	case PanelSys:
+		m.systemOpen = false
+	case m.bottom:
+		m.bottom = 0
+	}
+	if kind == m.activePanel {
+		m.nextPanel(1)
+	}
+}
+
+func (m *Model) nextPanel(step int) {
+	visible := m.visiblePanels()
+	kind := m.activePanel
+	for range PanelCmds {
+		kind += PanelKind(step)
+		if kind > PanelCmds {
+			kind = PanelFiles
+		} else if kind < PanelFiles {
+			kind = PanelCmds
+		}
+		if visible[kind] {
+			m.activePanel = kind
 			return
 		}
 	}
-	s.Tabs = append(s.Tabs, kind)
-	s.ActiveIdx = len(s.Tabs) - 1
-}
-
-// CloseActive removes the active tab and adjusts ActiveIdx.
-// Returns true if the split is now completely empty (ready to collapse).
-func (s *SplitPane) CloseActive() bool {
-	if len(s.Tabs) == 0 {
-		return true
-	}
-	s.Tabs = append(s.Tabs[:s.ActiveIdx], s.Tabs[s.ActiveIdx+1:]...)
-	if len(s.Tabs) == 0 {
-		s.ActiveIdx = 0
-		return true
-	}
-	if s.ActiveIdx >= len(s.Tabs) {
-		s.ActiveIdx = len(s.Tabs) - 1
-	}
-	return false
-}
-
-// NextTab cycles forward through dynamically opened tabs.
-func (s *SplitPane) NextTab() {
-	if len(s.Tabs) <= 1 {
-		return
-	}
-	s.ActiveIdx = (s.ActiveIdx + 1) % len(s.Tabs)
-}
-
-// PrevTab cycles backward through dynamically opened tabs.
-func (s *SplitPane) PrevTab() {
-	if len(s.Tabs) <= 1 {
-		return
-	}
-	s.ActiveIdx = (s.ActiveIdx - 1 + len(s.Tabs)) % len(s.Tabs)
-}
-
-func (m *Model) currentSplit() *SplitPane {
-	if m.activePane == PaneSecondary && m.rects().Effective == LayoutDual {
-		return &m.secondary
-	}
-	return &m.primary
-}
-
-func (m *Model) openTabInActiveSplit(kind PanelKind) {
-	m.zen = false
-	if m.layout == LayoutPure {
-		if m.prevLayout == LayoutPure {
-			m.prevLayout = LayoutRight
-		}
-		m.layout = m.prevLayout
-	}
-	pane := m.currentSplit()
-	pane.OpenOrFocus(kind)
-}
-
-func (m *Model) setSplitLayout(mode LayoutMode) {
-	m.zen = false
-	if m.primary.IsEmpty() {
-		m.primary.OpenOrFocus(PanelFiles)
-	}
-	m.layout = mode
-	m.prevLayout = mode
-	m.activePane = PanePrimary
-}
-
-func (m *Model) toggleDualSplit() {
-	if m.layout == LayoutDual || m.width < dualMinCols {
-		m.setSplitLayout(LayoutRight)
-		return
-	}
-	m.zen = false
-	if m.primary.IsEmpty() {
-		m.primary.OpenOrFocus(PanelFiles)
-	}
-	if m.secondary.IsEmpty() {
-		// Pick a sensible complementary second pane.
-		second := PanelSys
-		if active, ok := m.primary.Active(); ok && active == PanelSys {
-			second = PanelFiles
-		}
-		m.secondary.OpenOrFocus(second)
-	}
-	m.layout = LayoutDual
-	m.prevLayout = LayoutDual
-	m.activePane = PaneSecondary
-}
-
-func (m *Model) toggleZen() {
-	if m.zen || m.layout == LayoutPure {
-		if !m.primary.IsEmpty() {
-			m.zen = false
-			if m.prevLayout == LayoutPure {
-				m.prevLayout = LayoutRight
-			}
-			m.layout = m.prevLayout
-		}
-		m.focus = FocusTerm
-		return
-	}
-	m.prevLayout = m.layout
-	m.zen = true
+	m.activePanel = 0
 	m.focus = FocusTerm
 }
 
-func (m *Model) closeActiveTab() {
-	if m.layout == LayoutDual && m.activePane == PaneSecondary {
-		if m.secondary.CloseActive() {
-			m.layout = LayoutRight
-			m.prevLayout = LayoutRight
-			m.activePane = PanePrimary
-		}
-		return
-	}
-
-	if m.primary.CloseActive() {
-		if m.layout == LayoutDual && !m.secondary.IsEmpty() {
-			// Promote secondary split into primary cleanly.
-			m.primary = m.secondary
-			m.secondary = SplitPane{}
-			m.layout = LayoutRight
-			m.prevLayout = LayoutRight
-			m.activePane = PanePrimary
-			return
-		}
-		m.layout = LayoutPure
-		m.zen = false
+func (m *Model) toggleFocus() {
+	if m.focus == FocusPanel {
 		m.focus = FocusTerm
+	} else if m.visiblePanels()[m.activePanel] {
+		m.focus = FocusPanel
+	}
+}
+
+func (m *Model) toggleZen() {
+	if m.filesOpen || m.systemOpen || m.bottom != 0 {
+		m.zen = !m.zen
+	}
+	m.focus = FocusTerm
+}
+
+func (m *Model) togglePanel(kind PanelKind) {
+	if m.visiblePanels()[kind] {
+		m.closePanel(kind)
+	} else {
+		m.openPanel(kind)
+	}
+}
+
+// The original right, bottom and stacked layouts remain available as presets.
+func (m *Model) setLayout(key string) {
+	m.zen = false
+	m.activePanel = PanelFiles
+	switch key {
+	case m.shortcuts["right"]:
+		m.filesOpen, m.systemOpen, m.bottom = true, false, 0
+	case m.shortcuts["stacked"]:
+		m.filesOpen, m.systemOpen, m.bottom = true, true, 0
+	case m.shortcuts["bottom"]:
+		m.filesOpen, m.systemOpen = false, false
+		if m.bottom == 0 {
+			m.bottom = defaultDrawer()
+		}
+		m.activePanel = m.bottom
+	case m.shortcuts["reset"]:
+		m.panelLayout = m.startup
+		m.activePanel = 0
+		m.nextPanel(1)
 	}
 }

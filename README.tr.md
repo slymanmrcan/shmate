@@ -21,10 +21,13 @@ Betik bu dizindeki kaynak kodu derler ve `~/.local/bin` altındaki yalnızca `sh
 
 ## İlk oturum
 
-1. **Ctrl+G** tuşlarına basıp bırak, ardından **1** tuşuna bas. Files paneli açılır. Terminale yazmaya devam edebilirsin.
-2. `cd internal/app` komutunu çalıştır. Dosya listesi yeni dizini gösterir. Terminalin en az 120 sütunsa **Ctrl+G** ardından **s** ile ikinci paneli aç.
-3. **Ctrl+G** ardından **Tab** ile panele geç. **Esc** ile terminale dön.
-4. Çıkmak için `exit` yaz veya boş komut satırında **Ctrl+D** tuşlarına bas.
+Varsayılan ayarlarla en az 80×24 boyutunda bir terminalde dört bölme açık gelir. Sol üstte komut yazmaya başlayabilirsin. Sağda Dosyalar ve Sistem, terminalin altında Linux’ta Portlar, macOS’ta Disk görünür.
+
+1. `cd internal/app` komutunu çalıştır. Dosya listesi yeni dizini gösterir.
+2. **Ctrl+G** tuşlarına basıp bırak. Menüde oklarla bir panel seç ve **Enter** ile aç veya kapat. **Esc** menüden çıkar.
+3. **Ctrl+G** ardından **Tab** ile panele geç. **Tab** ile sonraki açık panele git, **Esc** ile terminale dön.
+4. **Ctrl+G** ardından **z** ile terminali büyüt. Aynı kısayol açık bıraktığın panelleri geri getirir.
+5. Çıkmak için **Ctrl+G** ardından **q** ve **Y** tuşlarına bas. **Esc** veya **Enter** ile iptal edebilirsin.
 
 shmate, `$SHELL` ile belirlenen kabuğu etkileşimli giriş modunda açar. Değişken boşsa `/bin/sh` kullanır. Kabuğun başlangıç dosyaları çalışır. **Yalnızca paneller salt okunurdur.** Terminale yazdığın ya da yapıştırdığın komutlar kendi hesabının yetkileriyle çalışır. İlk denemeyi normal kullanıcıyla ayrı bir oturumda yap. shmate ağ portu açmaz, arka plan servisi veya SSH anahtarı yapılandırması gerektirmez.
 
@@ -59,11 +62,11 @@ sh ./install.sh --from-dir .
 
 | Ctrl+G sonrası | Panel | Gösterilen bilgiler |
 | --- | --- | --- |
-| `1` | Files | Çalışma dizinindeki en fazla 256 girdinin adı ve üst verileri. Klasörler önce gelir ve `/` ile biter. `256+` işareti listenin eksik olduğunu gösterir. Ayrıntı düzeyini değiştirerek izinleri ve sayısal kullanıcı kimliklerini görebilirsin. |
-| `2` | System | Makine adı, işletim sistemi, mimari, mantıksal işlemci sayısı, renk profili, kabuk, terminal boyutu ve işlem kimliği. Linux’ta ayrıca tahmini kullanılan/toplam RAM, 1/5/15 dakikalık yük ortalamaları ve çalışma süresi. |
-| `3` | Ports | Linux’ta IPv4 ve IPv6 üzerinde dinleyen yerel TCP soketleri ve bir uzak uca bağlı olmayan UDP soketleri. Bir adresin listelenmesi o porta internetten erişilebildiğini göstermez. |
-| `4` | Disk | Çalışma dizininin bulunduğu dosya sisteminde kullanılan, kullanılabilir ve toplam alan. Alt dizinler taranmaz. |
-| `5` | Commands | Sabit Linux komut rehberi. Bir satır seçmek komutu terminale göndermez veya çalıştırmaz. Komutu yazmadan önce risk işaretlerini incele. |
+| **1** | Files | Çalışma dizinindeki en fazla 256 girdinin adı ve üst verileri. Klasörler önce gelir ve `/` ile biter. `256+` işareti listenin eksik olduğunu gösterir. Ayrıntı düzeyini değiştirerek izinleri ve sayısal kullanıcı kimliklerini görebilirsin. |
+| **2** | System | Makine adı, işletim sistemi, mimari, mantıksal işlemci sayısı, renk profili, kabuk, terminal boyutu ve işlem kimliği. Linux’ta ayrıca tahmini kullanılan/toplam RAM, 1/5/15 dakikalık yük ortalamaları ve çalışma süresi. |
+| **3** | Ports | Linux’ta IPv4 ve IPv6 üzerinde dinleyen yerel TCP soketleri ve bir uzak uca bağlı olmayan UDP soketleri. Bir adresin listelenmesi o porta internetten erişilebildiğini göstermez. |
+| **4** | Disk | Çalışma dizininin bulunduğu dosya sisteminde kullanılan, kullanılabilir ve toplam alan. Alt dizinler taranmaz. |
+| **5** | Commands | Sabit Linux komut rehberi. Bir satır seçmek komutu terminale göndermez veya çalıştırmaz. Komutu yazmadan önce risk işaretlerini incele. |
 
 **Yenileme.** Veriler panel açıldığında okunur. Görünen panelleri **Ctrl+G** ardından **r** ile yenile. Panel odaktaysa doğrudan **r** yeterli. Files ve Disk, terminalde Enter’a bastıktan kısa süre sonra da güncellenir. Uzun süren bir komuttan sonra elle yenile. Gizli paneller düzenli sorgu yapmaz.
 
@@ -71,22 +74,23 @@ sh ./install.sh --from-dir .
 
 ## Kısayollar
 
-macOS’ta da Control tuşunu kullan. Her kısayolda önce Ctrl+G tuşlarına basıp bırak.
+**Ctrl+G** tuşlarına basıp bırak, sonra menüden seçim yap veya aşağıdaki tuşlardan birine bas. Terminal odaktayken F tuşları doğrudan kabuğa gider.
 
-| Sonraki tuş | İşlem |
+| Ctrl+G sonrası | İşlem |
 | --- | --- |
-| Ok tuşları ve Enter | Alt menüden panel seç. Esc ile iptal et. |
-| `1`–`5` | Klavye odağını değiştirmeden sekme aç. |
-| `v`, `h`, `s` | Sağ panel, alt panel veya en az 120 sütunda üst üste iki panel. |
-| Tab | Terminalle panel arasında geçiş yap. |
-| `z` | Panelleri gizle veya geri getir. |
-| `x`, `+`, `d` | Sekmeyi kapat, yeni sekme seç veya ayrıntı düzeyini değiştir. |
-| `r` | Görünen verileri yenile. |
-| `[` | Önceki terminal çıktısında oklar, j/k veya Page Up/Down ile gezin. Esc ile dön. |
-| Ctrl+G | Kabuğa doğrudan Ctrl+G gönder. |
-| `q` ardından `y` | shmate’i ve içindeki kabuğu kapat. Enter veya Esc ile iptal et. |
+| **1–5** | İlgili paneli aç veya kapat. Portlar, Disk ve Komutlar aynı alt bölmeyi kullanır. |
+| **Tab** | Terminal ile panel arasında geçiş yap. |
+| **z** | Açık panelleri gizle veya geri getir. |
+| **0** | Bu oturumun açılış düzenini geri yükle. |
+| **v**, **h**, **s** | Yalnızca Dosyalar’ı, alt paneli veya sağdaki iki paneli göster. |
+| **x**, **d**, **r** | Etkin paneli kapat, ayrıntı düzeyini değiştir veya verileri yenile. |
+| **[** | Terminal geçmişini aç. Oklarla veya Page Up/Down ile gez, Esc ile dön. |
+| **Ctrl+G** | Kabuğa Ctrl+G gönder. |
+| **q** | Çıkış onayını aç. **Y** shmate’i ve kabuğu kapatır. **Esc** veya **Enter** iptal eder. |
 
-Panel odaktayken `1`–`5` veya `+` ile sekme ekleyebilir, `[` ve `]` ile sekmeler arasında geçebilir, `x` ile sekmeyi kapatabilirsin. Tab tek panelde sekmeyi, çift panelde odağı değiştirir. Listelerde j/k, oklar veya g/G kullan. 80×24 hücrenin altında paneller gizlenir ve klavye terminale döner. Pencere büyüdüğünde sekmeler geri gelir.
+**Panelde** Tab ve Shift+Tab ile açık paneller arasında gez. 1–5 ile istediğin paneli aç ve seç. Listelerde oklar veya j/k ile gez, g/G ile başa veya sona git. **x** paneli kapatır, **Esc** veya **Ctrl+C** terminale döner. **q** çıkış onayını açar.
+
+80 sütun veya 24 satırın altında paneller gizlenir. Pencereyi büyüttüğünde yalnızca açık bıraktıkların geri gelir. Kabukta `exit` yazarak veya boş komut satırında **Ctrl+D** ile de çıkabilirsin.
 
 ## Sorun giderme
 

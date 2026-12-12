@@ -4,7 +4,7 @@ The [design specification](../DESIGN.md) describes the target product. The [quic
 
 | Step | Status | Deliverable | Acceptance checks |
 | --- | --- | --- | --- |
-| 0 | Done | Scope and design | The [brief](BRIEF.md) and layouts A–C define the default experience. The [right split reference](references/layout-a-right-split.png) illustrates visual styling. |
+| 0 | Done | Scope and design | The [brief](BRIEF.md) and [four-pane layout](../DESIGN.md) define the default experience. The [right split reference](references/layout-a-right-split.png) illustrates visual styling. |
 | 1 | Done | Interactive UI preview | Pass the keyboard and size checks below with sample data. Run unit tests, vet and native and Linux builds. |
 | 2 | Implemented locally | Interactive terminal | Validate shell input, scrollback, full-screen apps, resizing and exit on macOS. Linux runtime checks remain in step 6. |
 | 3 | In progress | Read-only Files | The first 256 entries follow the shell directory. Add pinning, browsing, sorting, filtering and a sanitized 64 KiB preview. Verify empty directories, denied access, symlinks and binary files. |
@@ -20,22 +20,21 @@ Start with `make run`. Each `^G` means Ctrl+G followed by one key.
 
 | Check | Expected result |
 | --- | --- |
-| Press `^G`, Right, then Enter | System opens. The COLORS row shows the detected profile. Press `^G x` to close the tab. |
-| Press `^G +`, then `1` and run `pwd` | The picker opens, Files appears and the shell still receives input. |
-| Start at 120×36, press `^G 1`, `^G Tab`, `3`, `1` | A right split shows Files and Ports. Files has keyboard focus and compact rows. |
-| Press `^G Tab` twice, then `^G Esc` | Focus goes to the terminal and back. Canceling a chord preserves panel focus. |
-| Press `^G x` then `G` | Files closes. Ports selects the last available entry on Linux if the list has any rows. On macOS the panel explains its Linux requirement. |
-| Open Cmds with `5`, press `G` | The final command stays selected and its risk marker remains visible. |
-| Switch to `^G h` at 80×24, open Files, press `G` then `g` | The compact drawer keeps the selected row visible and preserves its heading. |
-| At 120×36 press `^G s` in panel focus, shrink to 100×32 then 79×24 | Focus follows the visible pane, then returns to the terminal. Hidden panes ignore navigation. |
-| Expand to 160×45, toggle Zen twice | The two panes and their tabs return. The terminal keeps focus. |
-| Press `^G q` then Enter, repeat with `n` and Esc, finally confirm with `y` | Only the last sequence exits. |
+| Start at 120×36 and run `pwd` | Input goes to the 84×24 shell. Files and System share the right side. Linux shows Ports underneath the shell and macOS shows Disk. |
+| Press `^G 1`, `^G 2`, then `^G 1` again | System fills the right side, the left column widens, then Files alone returns at right. |
+| Press `^G 5`, `^G 4` and `^G 4` again | Commands and Disk each replace the drawer. Closing Disk gives its space back to the terminal. |
+| Press `^G z` twice | Only Files returns. A closed panel stays closed. |
+| Press `^G 0`, `^G Tab`, Tab, Shift+Tab and Esc | Restore all panes, enter Files, move to System, return to Files, then return to the shell. |
+| Press `^G`, Right, then Enter | The menu offers to close System. Enter applies the change and keeps shell focus. |
+| Press `^G Tab`, then 5 and G | Commands focuses the last entry. Its risk marker remains visible. |
+| Shrink to 80×24, then 79×24 and expand to 160×45 | Four regions fit at the minimum size. A smaller window hides panels. Enlarging preserves closed panels and the shell keeps focus. |
+| Press `^G q` while typing, then Esc. Repeat in a panel with q then Enter. Finally press `^G q` then Y. | Canceling preserves the command or panel focus. Only the last sequence exits. |
 
 Repeat with `NO_COLOR=1 make run` and `LC_ALL=C make run`. Check that headings, the selected row and warnings remain distinguishable. At 80×24 and above, check that a thin frame surrounds one shortcut row. Below that size the footer uses one unframed row. Press Ctrl+G to see the five panels. Check that the arrow keys only move the highlight and Esc cancels. Verify the folder arrow, slash and DIR label with colors disabled.
 
 ## Step 2 · Terminal checks
 
-In terminal focus Enter, `q` and Ctrl+C go to the shell. Opening a panel or changing the layout preserves input focus.
+In terminal focus the function keys, Enter, `q` and Ctrl+C go to the shell. Opening a panel or changing the layout preserves input focus.
 
 Local checks on macOS arm64 with zsh covered Unicode input, Ctrl+C, Ctrl+D, a partial command across a layout change, scrollback, `stty size`, `less`, `vim`, window resizing and exit. A separate test used redirected stdin and an interactive controlling terminal.
 
@@ -47,9 +46,9 @@ Local checks on macOS arm64 with zsh covered Unicode input, Ctrl+C, Ctrl+D, a pa
 
 ## Steps 3 and 4 · Current panel checks
 
-- Use `^G s` at 120×36 on a new session. Files and Sys show the local directory and shell details.
+- Start a new session at 120×36. Files and Sys show the local directory and shell details.
 - Run `cd internal/app` from the project root. Compare Files with `ls -a`. Verify that changing focus or the layout keeps the same shell PID.
-- Open Disk with `^G 4`. Compare the current filesystem totals with `df -h .`. Use `^G r` to refresh.
+- If Disk is closed, open it with `^G 4`. Compare the current filesystem totals with `df -h .`. Use `^G r` to refresh.
 - On Linux, compare Sys with `/proc/loadavg`, `/proc/meminfo` and `/proc/uptime`. Refresh with `^G r`. Verify that values reflect the current namespace and host configuration.
 - Compare Ports with `ss -lntu` in the same Linux network namespace. Check the partial and unavailable states with fixtures. On macOS, check the Linux requirement message.
 - Confirm that Cmds is labeled as a reference and that Enter with panel focus never sends a command to the PTY.

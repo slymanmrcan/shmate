@@ -2,7 +2,7 @@
 
 [Türkçe](README.tr.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
-shmate puts read-only server information beside your interactive shell. Change directories and the file list follows you. Open a second pane to check memory, listening sockets or disk space while keeping the same prompt, history and running shell.
+shmate puts read-only server information beside your interactive shell. Change directories and the file list follows you. Check memory, listening sockets or disk space without losing your prompt or shell history.
 
 **Early preview.** shmate runs inside a terminal on Linux or macOS. For a remote server, start it **on the server after connecting over SSH**. Running `ssh` inside a local shmate session keeps the panels on the local machine. Linux over SSH still needs end-to-end validation.
 
@@ -21,10 +21,13 @@ The installer builds the checkout and replaces only the `shmate` executable in `
 
 ## First session
 
-1. Press **Ctrl+G**, release both keys, then press **1**. Files opens beside your prompt. You can keep typing.
-2. Run `cd internal/app`. Files now lists the Go sources. At 120 columns or more, press **Ctrl+G** then **s** to add System below Files.
-3. Press **Ctrl+G** then **Tab** to navigate the panels. Press **Esc** to return to your shell.
-4. Type `exit` or press **Ctrl+D** at an empty prompt to leave shmate.
+By default, all four regions open at 80×24 or larger. You can start typing immediately. Files and System appear on the right. Below the shell you get Ports on Linux and Disk on macOS.
+
+1. Run `cd internal/app` and watch Files follow the shell.
+2. Press and release **Ctrl+G**. Select a panel with the arrows and press **Enter** to open or close it. **Esc** cancels.
+3. Press **Ctrl+G** then **Tab** to navigate panels. **Tab** moves to the next visible panel and **Esc** returns to the shell.
+4. Press **Ctrl+G** then **z** for a full-size terminal. Repeat to restore just the panels you left open.
+5. Press **Ctrl+G**, then **q** and **Y** to close shmate and its shell. **Esc** or **Enter** cancels.
 
 shmate starts an interactive login shell using `$SHELL` or `/bin/sh`. Your startup files run as usual. **Only the panels are read-only.** Shell commands and pasted text run with your account's permissions. Use a regular account and try a disposable session first. shmate opens no network listener and requires no agent, service or SSH key configuration.
 
@@ -57,13 +60,13 @@ Once a [GitHub release](https://github.com/slymanmrcan/shmate/releases) includes
 
 ## Panels
 
-| Key after Ctrl+G | Panel | What it shows |
+| After Ctrl+G | Panel | What it shows |
 | --- | --- | --- |
-| `1` | Files | Metadata for up to 256 entries in the shell directory. Folders come first and end in `/`. A `256+` badge marks a partial listing. Change density to see permissions and numeric owner IDs. |
-| `2` | System | Host, OS, architecture, logical CPUs, terminal colors, shell, PTY size and PID. Linux also shows estimated RAM used / total, 1/5/15-minute load averages and uptime. |
-| `3` | Ports | On Linux, local IPv4 and IPv6 TCP listeners and unconnected UDP sockets. Addresses describe local bindings. Reachability from another machine depends on network and firewall configuration. |
-| `4` | Disk | Used, available and total space on the filesystem containing the shell directory. No recursive disk scan. |
-| `5` | Commands | A static Linux command reference. Selecting an entry never inserts or runs it. Review commands and risk markers before typing anything. |
+| **1** | Files | Metadata for up to 256 entries in the shell directory. Folders come first and end in `/`. A `256+` badge marks a partial listing. Change density to see permissions and numeric owner IDs. |
+| **2** | System | Host, OS, architecture, logical CPUs, terminal colors, shell, PTY size and PID. Linux also shows estimated RAM used / total, 1/5/15-minute load averages and uptime. |
+| **3** | Ports | On Linux, local IPv4 and IPv6 TCP listeners and unconnected UDP sockets. Addresses describe local bindings. Reachability from another machine depends on network and firewall configuration. |
+| **4** | Disk | Used, available and total space on the filesystem containing the shell directory. No recursive disk scan. |
+| **5** | Commands | A static Linux command reference. Selecting an entry never inserts or runs it. Review commands and risk markers before typing anything. |
 
 **Refresh.** Panels take snapshots on open. Press **Ctrl+G** then **r** to refresh visible data, or **r** in panel focus. Files and Disk also refresh shortly after Enter in the shell. Refresh manually after long-running commands. Hidden panels do not poll.
 
@@ -71,22 +74,23 @@ Once a [GitHub release](https://github.com/slymanmrcan/shmate/releases) includes
 
 ## Keyboard
 
-Use **Control**, including on macOS. Each shortcut starts with Ctrl+G followed by a separate key.
+Press and release **Ctrl+G**, then choose a panel in the menu or use a key below. With terminal focus, function keys go directly to the shell.
 
-| Next key | Action |
+| After Ctrl+G | Action |
 | --- | --- |
-| Arrows, then Enter | Choose a panel in the footer. Esc cancels. |
-| `1`–`5` | Open or focus a tab without changing keyboard focus. |
-| `v`, `h`, `s` | Dock right, dock below, or toggle two stacked panes at 120+ columns. |
-| Tab | Move keyboard focus between terminal and panel. |
-| `z` | Hide or restore the panels. |
-| `x`, `+`, `d` | Close the active tab, pick a tab, or cycle detail levels. |
-| `r` | Refresh visible data. |
-| `[` | Browse earlier terminal output with arrows, j/k or Page Up/Down. Esc returns. |
-| Ctrl+G | Send a literal Ctrl+G to the shell. |
-| `q`, then `y` | Close shmate and its shell. Enter or Esc cancels. |
+| **1–5** | Open or close a panel. Ports, Disk and Commands share the space below the shell. |
+| **Tab** | Switch between shell and panel input. |
+| **z** | Hide or restore the open panels. |
+| **0** | Restore this session’s startup layout. |
+| **v**, **h**, **s** | Show Files alone, the bottom panel alone or both right panels. |
+| **x**, **d**, **r** | Close the active panel, change detail or refresh visible data. |
+| **[** | Browse terminal history with arrows or Page Up/Down. Esc returns. |
+| **Ctrl+G** | Send a literal Ctrl+G to the shell. |
+| **q** | Request exit. **Y** closes shmate and its shell. **Esc** or **Enter** cancels. |
 
-In panel focus, use `1`–`5` or `+` to add tabs, `[` and `]` to switch tabs and `x` to close one. Tab cycles tabs in one pane or switches panes in a double split. Navigate lists with j/k, arrows or g/G. Below 80×24 cells, panels hide and the keyboard returns to the shell. Enlarging the window restores the tabs.
+**In a panel**, Tab and Shift+Tab cycle visible panels. Press 1–5 to select a panel and open it if needed. Use arrows or j/k in lists and g/G for the ends. **x** closes the panel, **Esc** or **Ctrl+C** returns to the shell and **q** requests exit.
+
+Below 80 columns or 24 rows the shell takes over. Resizing back restores only the open panels. Ending the shell with `exit` or **Ctrl+D** at an empty prompt also ends shmate.
 
 ## Troubleshooting
 

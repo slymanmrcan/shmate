@@ -34,7 +34,7 @@ func TestDirectoryInfo(t *testing.T) {
 }
 
 func TestDirectoryRefreshOnlyWhileVisible(t *testing.T) {
-	m := resize(testShell(t), 120, 36)
+	m := press(resize(testShell(t), 120, 36), "^G", "z")
 	if m.refreshDirectory() != nil {
 		t.Fatal("directory query with panels hidden")
 	}
@@ -49,7 +49,7 @@ func TestDirectoryRefreshOnlyWhileVisible(t *testing.T) {
 }
 
 func TestDirectorySelectionAfterRefresh(t *testing.T) {
-	m := press(modelWithFiles(), "^G", "1", "^G", "Tab", "G")
+	m := press(modelWithFiles(), "^G", "Tab", "G")
 	next, _ := m.Update(directoryInfo{path: "/other", files: []fileRow{{name: "item"}}})
 	m = next.(Model)
 	if m.selectedRow[PanelFiles] != 0 || !strings.Contains(m.View().Content, "item") {

@@ -66,7 +66,7 @@ func TestPortSelectionAndWarnings(t *testing.T) {
 	m.ports = fixturePorts()
 	m.ports.partial = true
 	m.ports.rows[1].local = netip.MustParseAddrPort("[2001:db8:aaaa:bbbb:cccc:dddd:eeee:ffff]:65432")
-	m = press(m, "^G", "3", "^G", "Tab", "G")
+	m = press(m, "^G", "Tab", "3", "G")
 	lines := m.renderPorts(24, 2, true)
 	if len(lines) != 2 || !strings.Contains(lines[0], "Partial list") ||
 		!strings.HasSuffix(ansi.Strip(lines[1]), ":65432") || lipgloss.Width(lines[1]) != 24 {

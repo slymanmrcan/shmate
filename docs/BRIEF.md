@@ -20,7 +20,7 @@
 ### Main Area
 - Dominant real terminal pane (always primary, expandable to full focus).
 
-### Optional Collapsible Panels
+### Collapsible Panels
 1. **Files** — directory/file navigation & quick inspection
 2. **System Information** — CPU, memory, uptime, load, host basics
 3. **Ports** — listening sockets / active ports
@@ -28,7 +28,7 @@
 5. **Command References** — quick searchable/selectable command cheat-sheet
 
 ### Required Layout & Density Coverage
-- **3 distinct layout alternatives** with different panel placements
+- **Four-pane startup layout** with right, bottom and stacked presets
 - **3 information density states:** `normal`, `compact`, `expanded`
 - **Active panel indicators** & **concise keyboard shortcuts**
 

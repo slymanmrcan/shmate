@@ -9,10 +9,10 @@
 ## 1. Design Principles & Guardrails
 
 ### Core Tenets
-1. **Shell First (`>= 65%` Default Viewport Budget):** The real interactive terminal is always the primary anchor. Panels assist the shell and never crowd it out.
+1. **Shell First:** The real interactive terminal is always the primary anchor. Panels assist the shell and never crowd it out.
 2. **Monospace Grid Honesty:** Every element aligns strictly to integer character cells (`cols × rows`). No fractional spacing, no fake shadows, no simulated GUI cards.
 3. **Minimal Chrome:** Use whitespace, 1-cell shared hairlines (`│`, `─`), and text attributes (`Bold`, `Faint`, `Reverse`) instead of 4-sided boxes around every widget. Never nest borders.
-4. **Zero-Friction Pass-Through:** Keystrokes go directly to the terminal when it has focus. Switching to or toggling panels uses explicit, non-conflicting shortcuts (detailed in Section 6).
+4. **Zero-Friction Pass-Through:** Keystrokes go directly to the terminal when it has focus. Switching to or toggling panels uses explicit shortcuts (detailed in Section 6).
 5. **SSH Resilience:** Minimize full-screen repaints, avoid idle animations, keep layouts usable over high-latency connections, and provide clean ASCII fallbacks (`|`, `-`, `+`) when UTF-8 box drawing is unavailable.
 
 ### Explicit Anti-Patterns (Do Not Use)
@@ -25,9 +25,9 @@
 | Tier | Dimensions | Behavior |
 | :--- | :--- | :--- |
 | **Narrow (Fallback)** | `< 80×24` | Auto-collapse all panels; keep 100% terminal + 1-line bottom bar with `narrow` flag. |
-| **Baseline (Minimum)** | `80×24` | A right panel or bottom drawer opens in compact mode with one framed row of shortcuts. |
-| **Standard (Target)** | `120×36` | Terminal (`~68–75%`) + 1 docked panel in `normal` density. |
-| **Wide** | `>= 160×45` | Supports stacked secondary panels or `expanded` inspection views while preserving `>= 60%` terminal area. |
+| **Baseline (Minimum)** | `80×24` | All four regions fit. The terminal has 53 columns and 13 rows. |
+| **Standard (Target)** | `120×36` | The 84×24 terminal has a drawer below and two stacked panels at right. |
+| **Wide** | `>= 160×45` | Wider panels allow more file metadata. |
 
 ---
 
@@ -47,14 +47,14 @@
 | `fg.muted` | ANSI `8` | `#7A828E` | Default | Labels, timestamps, inactive hints |
 | `border.inactive` | ANSI `8` | `#3A414E` | Visible rule | Inactive shared hairline divider |
 | `border.active` | ANSI `6` (Cyan) | `#5FD7D7` | `Bold(true)` | Active panel divider / indicator |
-| `accent.primary` | ANSI `6` (Cyan) | `#5FD7D7` | `Bold + Underline` | Active panel badge, key hints, active tab |
+| `accent.primary` | ANSI `6` (Cyan) | `#5FD7D7` | `Bold + Underline` | Active panel badge and key hints |
 | `status.ok` | ANSI `2` (Green) | `#6CCF7F` | `•` / `OK` | Healthy services, listening ports, low usage |
 | `status.warn` | ANSI `3` (Yellow) | `#E5C07B` | `!` / `WARN` | High disk/CPU (`>= 75%`), caution states |
 | `status.err` | ANSI `1` (Red) | `#E06C75` | `×` / `ERR` | Critical thresholds (`>= 90%`), failed ops |
 | `status.info` | ANSI `12` (Bright blue) | `#61AFEF` | Arrow and `DIR` | Folders |
 
 ### Monospace Text Hierarchy
-- **Panel Header (1 line max):** `Bold`, concise title + shortcut index (e.g. `▸ [1] FILES` when active, `  [1] FILES` when inactive).
+- **Panel Header (1 line max):** `Bold`, panel title, read-only indicator and close shortcut, e.g. `▸ FILES    RO  Ctrl+G 1 Close`.
 - **Primary Data / Names:** Default weight, default foreground.
 - **Secondary Metadata (sizes, PIDs, paths, key descriptions):** `fg.muted` with normal intensity.
 - **Focused / Selected Row:** Left accent bar `▎` + `bg.select` (or `Reverse`).
@@ -71,114 +71,39 @@
 
 ---
 
-## 3. Layout Architecture (Opt-In Splits — 3 Alternatives)
+## 3. Four-pane layout
 
-### Split-First & Dynamic Tab Philosophy
-- **Default Startup (Zero Split / Pure Terminal):** The shell uses the full width. At 80×24 and above the footer reserves three rows, including its two border lines. Smaller windows use a single unframed row.
-- **Dynamic On-Demand Panel Tabs (Inside the Split):** Auxiliary panels (`Files`, `Sys`, `Ports`, `Disk`, `Cmds`) are **not** all permanently stacked in a static 5-tab bar. The terminal stays fixed as the dominant main pane (left or top), while the split starts empty (hidden):
-  - Opening your first panel (e.g. `^G 1` for `FILES`, or `^G +` quick picker) opens the split containing **only that 1 tab** (`▸ FILES  +`).
-  - Opening additional panels (`^G 3` for `PORTS`, `^G 2` for `SYS`, etc.) **appends them dynamically as new tabs** inside the split (`FILES  ▸ PORTS  SYS  +`). Opening an existing panel selects its tab. Opening a tab or changing the layout preserves keyboard focus. Use `^G Tab` to move input to the panel.
-  - Closing a tab (`x` inside panel or `^G x`) removes only that tab. **Closing the last remaining tab automatically collapses the split** and returns immediately to 100% pure terminal.
-- **Chrome Budget:** One framed shortcut row spans the bottom. Each open pane has one tab header. No double borders, no row divider lines, no redundant headers inside the terminal pane.
+Start every session with the shell focused. By default, Files and System occupy the right column. The panel below the terminal shows Ports on Linux or Disk on macOS. Each region shows one panel. Ports, Disk and Commands replace each other directly, with no hidden stack.
 
 ```text
-DEFAULT STATE — PURE TERMINAL (0 Splits Open, 100% Shell)
-ubuntu@prod-eu-01:/etc/nginx$ nginx -t
-nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
-nginx: configuration file /etc/nginx/nginx.conf test is successful
-ubuntu@prod-eu-01:/etc/nginx$ ▌
-┌────────┬─────────────────────────────────────────────────────────────────────┐
-│ ▸ TERM │           Press Ctrl+G for the menu, then  1 Files  q Quit          │
-└────────┴─────────────────────────────────────────────────────────────────────┘
+                                              │ FILES        RO  Ctrl+G 1 Close
+  user@server ~$                              │ /etc/nginx
+                                              │   ▸ conf.d/                DIR
+                                              │     nginx.conf            2.4K
+                                              ├──────────────────────────────
+                                              │ SYS          RO  Ctrl+G 2 Close
+                                              │ HOST                    server
+──────────────────────────────────────────────┤ OS               linux / amd64
+ PORTS                      RO  Ctrl+G 3 Close │ CPU                  8 logical
+   tcp                              0.0.0.0:22│ RAM                2.1G / 7.8G
 ```
 
----
+Closing either right panel expands its neighbor. Closing both widens the shell and drawer. Closing the drawer expands the shell vertically. Each divider occupies exactly one cell and disappears with its panel. `^G z` hides or restores the open set. Closing the final panel leaves the full terminal and footer. Use `^G 0` to restore the session’s startup layout.
 
-### Layout A — Right Vertical Split (`^G v` · Default Split)
-- **Placement:** Dominant real terminal on the left (`70%`), single collapsible inspector split on the right (`30%`), separated by one shared hairline `│`.
-- **Best For:** Day-to-day SSH work — browsing files, checking ports, or reading command references while running shell commands side by side.
-- **Anti-Clutter Rule:** Right pane shows **only currently opened dynamic tabs** on one single header line (e.g. `▸ FILES   PORTS   +`), never cluttering the bar with unopened panels. Plain tabular rows with zero horizontal row rules.
+| Preset | Shortcut | Panels |
+| --- | --- | --- |
+| Startup | `^G 0` | Files, System and the platform default drawer |
+| A | `^G v` | Files at right |
+| B | `^G h` | Current or default drawer at full width |
+| C | `^G s` | Files above System at right |
 
-```text
-LAYOUT A — RIGHT VERTICAL SPLIT (70% Terminal │ 30% Dynamic Tab Split)
-  ubuntu@prod-eu-01:/etc/nginx$ nginx -t            │ ▸ FILES   PORTS   +
-  nginx: /etc/nginx/nginx.conf syntax is ok         │ /etc/nginx                      4d 9f RO
-  ubuntu@prod-eu-01:/etc/nginx$ ss -tulnp | grep 44 │   conf.d/                     4.0K   rwxr-x
-  tcp LISTEN 0 511 0.0.0.0:443 0.0.0.0:*            │   sites-available/            4.0K   rwxr-x
-  ubuntu@prod-eu-01:/etc/nginx$ ▯                   │   sites-enabled/              4.0K   rwxr-x
-                                                    │ ! ssl/                        -      rwx---
-                                                    │   fastcgi_params              1.1K   rw-r--
-                                                    │   mime.types                  5.2K   rw-r--
-                                                    │ ▎ nginx.conf                  2.4K   rw-r--
-                                                    │   proxy_params                180B   rw-r--
-┌─────────────────────┬────────────────────────────────────────────────────────────────────────────┐
-│ ▸ FILES  prod-eu-01 │      Esc Terminal  Tab Next  Up/Down Move  r Refresh  + Add  x Close       │
-└─────────────────────┴────────────────────────────────────────────────────────────────────────────┘
-```
+| Window | Terminal | Files | System | Drawer |
+| --- | --- | --- | --- | --- |
+| 80×24 | 53×13 | 26×10 | 26×10 | 53×7 |
+| 120×36 | 84×24 | 35×16 | 35×16 | 84×8 |
+| 160×45 | 112×30 | 47×20 | 47×21 | 112×11 |
 
----
-
-### Layout B — Bottom Horizontal Split (`^G h` · Wide-Output / Log Friendly)
-- **Placement:** Full-width terminal above a compact drawer. Reserve a 1-row divider, then allocate 28% of remaining body rows to the drawer, clamped to 7–12 rows.
-- **Best For:** Reading wide logs (`journalctl`, `tail -f`, `docker ps`, `ss -tulnp`) without line wrapping, while keeping live telemetry or quick lists visible underneath.
-- **Drawer Modes:** The current drawer shows a single full-width panel. The 3-column overview below is a future option at widths of at least 120 columns.
-
-```text
-LAYOUT B — BOTTOM HORIZONTAL SPLIT (100%×72% Terminal ─ 100%×28% Compact Split)
-  ubuntu@prod-eu-01:/var/log/nginx$ tail -n 4 error.log
-  2026/12/12 18:38:01 [notice] 1408#1408: signal process started
-  2026/12/12 18:39:14 [warn]   1409#1409: *8412 upstream response buffered to /var/cache/nginx/proxy_temp/4/01
-  2026/12/12 18:40:02 [notice] 1409#1409: *8419 client closed connection, client: 172.16.4.22
-  ubuntu@prod-eu-01:/var/log/nginx$ ▌
-────────────────────────────────────────────────────────────────────────────────────────────────────
-  ▸ SYS (/proc)           4vCPU │   PORTS (LISTEN)       4 open │   FILES [RO] /var/log/nginx
-  CPU  ▓▓▓░░░░░  38%  0.42      │ tcp 0.0.0.0:22       912/sshd │   access.log             42.1M
-  RAM  ▓▓░░░░░░  4.2/16G (26%)  │ tcp 0.0.0.0:80     1408/nginx │ ▎ error.log               1.8M
-  DISK ▓▓▓▓▓▓░░  199/256G (78%) │ tcp 0.0.0.0:443    1408/nginx │   access.log.1          128.0M
-  NET  eth0 ↓1.4M/s ↑420K/s     │ tcp 127.0.0.1:5432 1190/pg    │   error.log.1             412K
-┌───────────────────┬──────────────────────────────────────────────────────────────────────────────┐
-│ ▸ SYS  prod-eu-01 │                    Esc Terminal  Tab Next  + Add  x Close                    │
-└───────────────────┴──────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-### Layout C — Dual Stacked Split (`^G s` · Wide Terminal Workbench)
-- **Placement:** Dominant real terminal on the left (`60%` width), right column (`40%` width) split horizontally into **two independent stacked panes** (Top `50%` ─ Bottom `50%`).
-- **Best For:** Deep debugging or inspection on wide screens (`>= 140–160 cols`) — e.g., `FILES` or `CMDS` on top + read-only file `PREVIEW` or `PORTS`/`SYS` on bottom.
-- **Independent Collapse:** Closing either right pane (`^G x`) automatically degrades Layout C back into Layout A; closing the remaining pane returns to Pure Terminal.
-- **Single-Column Guardrail:** Neither stacked pane may sub-split into nested left/right sub-columns below `180 cols`, preventing unreadable narrow text strips.
-
-```text
-LAYOUT C — DUAL STACKED SPLIT (60% Terminal │ 40% Top Split ─ Bottom Split)
-  ubuntu@prod-eu-01:~$ systemctl status postgresql  │ ▸ 5:CMDS  [/sock]             INFO ONLY
-  ● postgresql.service - PostgreSQL RDBMS           │ ▎ ss -tulnp               listening + PIDs
-     Loaded: loaded (enabled)                       │   ss -s                   socket summary
-     Active: active (running) since 42d ago         │   lsof -i :5432           port owner lookup
-  ubuntu@prod-eu-01:~$ ▌                            │   ─ -t -u TCP/UDP · -l listen · -n numeric
-                                                    ├──────────────────────────────────────────
-                                                    │   1:PREVIEW  /etc/nginx/nginx.conf   1-6/64
-                                                    │   1 │ user www-data;
-                                                    │   2 │ worker_processes auto;
-                                                    │   3 │ pid /run/nginx.pid;
-                                                    │   4 │ error_log /var/log/nginx/error.log;
-                                                    │   5 │ events { worker_connections 1024; }
-┌────────────────────┬─────────────────────────────────────────────────────────────────────────────┐
-│ ▸ CMDS  prod-eu-01 │    Esc Terminal  Tab Switch pane  [ ] Tabs  Up/Down Move  + Add  x Close    │
-└────────────────────┴─────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-### Breakpoints & Terminal-Dominance Ratios
-| Terminal Size | Default (0 Split) | Layout A (Right) | Layout B (Bottom) | Layout C (Dual Stacked) |
-| :--- | :--- | :--- | :--- | :--- |
-| **`< 80×24`** | `100%` Term | Disabled (auto-collapse) | Disabled (auto-collapse) | Disabled (auto-collapse) |
-| **`80×24` (Min)** | `80×21` | 53 + 1 + 26 columns, compact | 13 + 1 + 7 rows | Falls back to A |
-| **`120×36` (Target)** | `120×33` | 84 + 1 + 35 columns, compact Files | 24 + 1 + 8 rows | 74 + 1 + 45 columns, two 16-row panes |
-| **`160×45` (Wide)** | `160×42` | 112 + 1 + 47 columns | 30 + 1 + 11 rows | 101 + 1 + 58 columns, expanded |
-
-> **Hard Ratio Rule:** After reserving the footer, keep at least 60% of the remaining area and at least 50 columns × 12 rows for the terminal in split modes. Below 120 columns, C falls back to A and input follows the visible pane. Below 80 columns or 24 rows, hide all panels and return focus to the terminal. Retain tabs across resize. Restoring space alone never steals terminal focus.
+Below 80 columns or 24 rows, hide all panels, reduce the footer to one row and return focus to the terminal. Restore only the open panels when space permits. Resizing never moves input from the shell to a panel.
 
 ---
 
@@ -277,7 +202,7 @@ NORMAL (36c)
 - **Views by Density:**
   - `compact`: `command` + 3–4 word summary.
   - `normal`: `command` + concise purpose + risk tag (`RO` vs `!RISK`).
-  - `expanded`: Selected command expands inline (or in bottom split in `Layout C`) to show flag-by-flag breakdown + safe example.
+  - `expanded`: Selected command expands inline (or in the drawer) to show flag-by-flag breakdown + safe example.
 
 ```text
 NORMAL (42c)
@@ -294,55 +219,32 @@ NORMAL (42c)
 
 ## 6. Focus, Active Indicators & Keyboard Navigation
 
-### Focus State Machine (Zero Shell Conflicts)
-shmate has two input destinations, terminal and visible panel. The prefix, tab picker and quit prompt temporarily capture keys. Canceling restores the previous destination if it is still visible.
+### Focus and shortcuts
 
-1. **`TERM_FOCUS` (Default):** All keystrokes pass directly to the PTY stdin untouched — **except** the configurable prefix key (`Ctrl+G`, abbreviated `^G`). Pressing `^G ^G` sends a literal `0x07` to the shell.
-2. **`PREFIX_ARMED` (Panel menu)** opens in the existing footer when Ctrl+G is pressed. Arrow keys move the highlight. Enter opens the highlighted panel, digits 1–5 select directly and Esc cancels. Global shortcuts remain available. The shell retains its size and previous input focus.
-3. **`PANEL_FOCUS`:** Ergonomic single-key navigation inside the active auxiliary panel (`j/k`, `/`, `Enter`, `Tab`, `1–5`). Pressing **`Esc`** always returns focus to `TERM_FOCUS` in one keystroke.
+The shell starts with keyboard focus. The footer shows the Ctrl+G menu and quit shortcut. A focused panel has an accent divider and a `▸` title marker. Its selected row uses reverse video and a `▎` marker. The shell cursor is visible only when the shell owns input and the running program requests a cursor.
 
----
+| After Ctrl+G | Action |
+| --- | --- |
+| 1–5 | Toggle Files, System, Ports, Disk or Commands. Preserve shell focus. |
+| Tab | Switch between terminal and panel input. |
+| z | Hide or restore open panels. |
+| Arrow keys, Enter | Highlight a panel and apply the displayed Open or Close action. Esc cancels. |
+| 0, v, h, s | Apply the corresponding layout from section 3. |
+| x | Close the active visible panel. |
+| d | Cycle detail level. |
+| r | Refresh visible panels. |
+| [ | Browse terminal history with arrows, j/k and Page Up/Down. Esc returns. |
+| Ctrl+G | Pass a literal Ctrl+G to the shell. |
+| q | Close shmate and its shell after confirmation. Y confirms. Esc or Enter cancels. |
 
-### Active / Inactive / Collapsed Visual Indicators
-Every state is distinguishable with **both** ANSI color and monochrome (`NO_COLOR`) structure:
+With terminal focus, function keys, Tab and ordinary text go to the shell. With panel focus, Tab and Shift+Tab move between visible panels, 1–5 select a panel, x closes it, r refreshes visible data and q requests exit. Esc or Ctrl+C returns to the terminal. Use arrows or j/k in lists and g/G to jump to the ends. Closing a focused panel moves focus to the next visible one, or to the terminal if none remain.
 
-| State | Shared Divider (`│` / `─`) | Panel Header | Cursor / Row | Bottom Status Bar |
-| :--- | :--- | :--- | :--- | :--- |
-| **`TERM_FOCUS`** | `border.inactive` (dim) | `[1:FILES]` (selected tab) | Shell cursor follows the active program | `▸ TERM` (`accent.primary`, Bold) |
-| **`PANEL_FOCUS`** | `border.active` (cyan / bold) | `▸ 1:FILES` (`accent.primary`, Bold) | Hide shell cursor and use `▎` + `bg.select` on row | `▸ FILES` (`accent.primary`, Bold) |
-| **`PREFIX_ARMED`** | Unchanged | Unchanged | Unchanged | `Ctrl+G  Panels` with the selection in brackets and reverse video |
-| **Collapsed Split** | Removed (`0` cells) | Removed (`0` rows) | Full terminal width | `▸ TERM` and a Ctrl+G menu hint |
+The Ctrl+G menu uses the existing three footer rows. The top shows navigation and the selected action, the middle lists panels and the bottom shows shortcuts. Neither entering nor canceling the menu resizes the shell.
 
----
+### Planned panel actions
 
-### Global Keybindings (Prefix `^G` — Configurable)
-| Chord | Action | Notes |
-| :--- | :--- | :--- |
-| `^G v` | Select **Layout A** (Right Vertical Split) | Show the right split and retain keyboard focus |
-| `^G h` | Select **Layout B** (Bottom Horizontal Split) | Show the bottom drawer and retain keyboard focus |
-| `^G s` | Toggle **Layout C** (Dual Stacked Split) | Splits right dock into Top + Bottom (requires `>= 120 cols`) |
-| `^G 1`..`5` | Open or select panel tab (`1:FILES`, `2:SYS`, `3:PORTS`, `4:DISK`, `5:CMDS`) | Reveal the split and retain keyboard focus |
-| `^G +` (or `a`) | Quick inline tab picker (`[1]files [2]sys [3]ports [4]disk [5]cmds`) | Lets user add any panel tab without memorizing numbers |
-| `^G Tab` | Toggle focus between Terminal and active split | Works seamlessly from both sides |
-| `^G x` | Close active panel tab (auto-collapses split when last tab closes) | `Last tab closed → Pure Terminal` automatically |
-| `^G z` | Toggle **Zen Mode** (Pure Terminal `100%`) | Remembers previous split layout for instant restore |
-| `^G d` | Cycle panel density (`compact` → `normal` → `expanded`) | Overrides auto-density for current session |
-| `^G [` | Browse terminal scrollback | Use arrows or j/k for lines, Page Up/Down for pages and Esc to return |
-| `^G r` | Refresh Files and Disk | Only visible panels request data |
-| `^G ^G` | Pass literal `Ctrl+G` to terminal | Standard prefix escape |
-| `^G q` | Quit shmate (inline `[y/N]` prompt in bottom bar) | Only `y` or `Y` exits. Enter, Esc and other keys cancel. |
-
-### Panel-Scoped Keybindings (Active Only in `PANEL_FOCUS`)
 | Key | Scope | Action |
-| :--- | :--- | :--- |
-| `Esc` | All panels | Return focus immediately to `TERM_FOCUS` |
-| `Tab` | All panels | Cycle tabs in A/B. Switch between visible panes in C. |
-| `[` / `]` | All panels | Previous / next tab in the current pane. Shift+Tab also selects the previous tab. |
-| `+` (or `a`) | All panels | Add another panel as a new tab inside the current split |
-| `x` | All panels | Close current tab (collapses split to Pure Terminal if last tab) |
-| `1`..`5` | All panels | Open/add or jump directly to that panel tab |
-| `↑/↓` or `j/k` | Lists / tables | Move selection row |
-| `g` / `G` | Lists / tables | Jump to top / bottom |
+| --- | --- | --- |
 | `Enter` | `FILES` / `DISK` / `CMDS` | Open dir or RO preview (`FILES`), bounded scan (`DISK`), expand detail (`CMDS`) |
 | `Backspace` / `h` | `FILES` | Parent directory (or close RO preview) |
 | `/` | `FILES` / `PORTS` / `CMDS` | Inline 1-line live filter (`Esc` clears) |
@@ -350,11 +252,6 @@ Every state is distinguishable with **both** ANSI color and monochrome (`NO_COLO
 | `.` | `FILES` | Toggle hidden dotfiles |
 | `p` | `FILES` | Pin/unpin directory from shell CWD sync |
 | `c` / `i` | `FILES` / `CMDS` | Insert selected path (`c`) or command (`i`) into shell prompt **without Enter** |
-| `r` | `SYS` / `PORTS` / `DISK` | Manual immediate refresh |
-
-### Bottom Bar Shortcut Hint Rule
-- Use one row of text with a thin frame and vertical separators for the focus, shortcuts and optional layout details. Keep the frame outside the shell grid.
-- Keep the default footer to a menu hint and two common actions. In the panel menu, place navigation on the top rule, the five options on the center row and layout shortcuts on the bottom rule. Preserve these three rows throughout navigation.
 
 ---
 
@@ -369,42 +266,15 @@ Every state is distinguishable with **both** ANSI color and monochrome (`NO_COLO
 | Interactive shell PTY | `github.com/creack/pty` | Spawns `$SHELL` with proper `TERM=xterm-256color` and synced `pty.Winsize` |
 | Terminal Emulation Cell Buffer | `charm.land/cvt` | Translates PTY ANSI streams into a fixed `(w × h)` grid safe to compose in `View()` |
 
-### Root `tea.Model` Structure
-```go
-type LayoutMode int // LayoutPure, LayoutRight, LayoutBottom, LayoutDual
-type FocusMode  int // FocusTerm, FocusPrefix, FocusPanel
-type Density    int // DensityAuto, DensityCompact, DensityNormal, DensityExpanded
+### Panel state
 
-type SplitPane struct {
-    tabs      []PanelKind // dynamically appended as user opens panels (empty = hidden)
-    activeIdx int
-}
-
-type AppModel struct {
-    width, height int
-    layout        LayoutMode
-    prevLayout    LayoutMode // restored on ^G z exit
-    focus         FocusMode
-    activePane    PaneID     // PanePrimarySplit | PaneSecondarySplit
-    density       Density
-
-    primarySplit   SplitPane // Right split (A/C) or Bottom drawer (B)
-    secondarySplit SplitPane // Optional stacked bottom split in Layout C
-
-    term   TermModel   // PTY + VT cell grid (always fixed dominant pane)
-    files  FilesModel  // 1:FILES
-    sys    SysModel    // 2:SYS
-    ports  PortsModel  // 3:PORTS
-    disk   DiskModel   // 4:DISK
-    cmds   CmdsModel   // 5:CMDS
-}
-```
+The model records whether Files and System are open, the panel occupying the drawer, the active panel and keyboard focus. The drawer uses zero for a closed panel. Hiding panels or shrinking the window preserves these choices. Startup requests an asynchronous snapshot of visible data alongside the first shell read.
 
 ### Deterministic Cell Layout & Resize (`tea.WindowSizeMsg`)
 1. **Reserve the footer** with `bodyH = height - status.H`. Its height is 3 at 80×24 or larger and 1 in narrow mode.
-2. **Compute exact pane rectangles** (`computeRects(width, bodyH, layout)`):
+2. **Compute exact pane rectangles** (`ComputeLayout(width, height, files, system, bottom)`):
    - Always subtract `1` column for a vertical hairline `│` or `1` row for a horizontal hairline `─` so `sum(widths) + dividers == width` (zero wrapping overflow!).
-   - Enforce the **Hard Terminal Floor (`>= 60%` area, `>= 50×12`)**: if `width < 80 || height < 24`, force `LayoutPure`. If `LayoutDual` violates the floor, demote to `LayoutRight`.
+   - Keep at least 60% of the body width and 60% of its height for the shell, with a minimum of 50×12 cells when panels are visible.
 3. **Sync PTY Size:** Call `pty.Setsize(ptmx, &pty.Winsize{Cols: uint16(termRect.W), Rows: uint16(termRect.H)})` whenever `termRect` changes (debounce ~`30–50ms` during rapid window drag).
 4. **Hard Clipping in `View()`:** Every pane render passes through `lipgloss.NewStyle().Width(r.W).Height(r.H).MaxWidth(r.W).MaxHeight(r.H)` before `lipgloss.JoinHorizontal` / `lipgloss.JoinVertical` so a stray long filename or log line can never corrupt the split alignment.
 
@@ -416,4 +286,4 @@ type AppModel struct {
 ---
 
 ## 8. Visual References
-- [Layout A · right split](docs/references/layout-a-right-split.png) illustrates the shared divider, compact rows, ANSI accents and reversed selection. Use the dynamic tab rules in section 3, even though the reference shows every tab open. Use the framed footer from section 6.
+- [Layout A · right split](docs/references/layout-a-right-split.png) illustrates the shared divider, compact rows, ANSI accents and reversed selection. Use the layout in section 3 and the shortcuts in section 6 for the current interface.

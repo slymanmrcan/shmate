@@ -16,7 +16,7 @@ func (m Model) View() tea.View {
 	if m.height <= 1 {
 		return view
 	}
-	if m.focus == FocusPrefix || m.focus == FocusPicker {
+	if m.focus == FocusPrefix {
 		m.focus = m.returnFocus
 	}
 	view.Content = lipgloss.JoinVertical(lipgloss.Left, m.renderBody(rects), status)
@@ -30,39 +30,40 @@ func (m Model) View() tea.View {
 	return view
 }
 
-func (m Model) renderBody(rects LayoutRects) string {
-	termView := m.renderTerminal(rects.Term)
-
-	var body string
-	switch rects.Effective {
-	case LayoutPure:
-		body = termView
-
-	case LayoutRight:
-		panelActive := m.focus == FocusPanel
-		divider := m.theme.RepeatV(rects.Term.H, panelActive)
-		splitView := m.renderSplitPane(&m.primary, rects.Primary, panelActive)
-		body = lipgloss.JoinHorizontal(lipgloss.Top, termView, divider, splitView)
-
-	case LayoutBottom:
-		panelActive := m.focus == FocusPanel
-		divider := m.theme.RepeatH(rects.Term.W, panelActive)
-		splitView := m.renderSplitPane(&m.primary, rects.Primary, panelActive)
-		body = lipgloss.JoinVertical(lipgloss.Left, termView, divider, splitView)
-
-	case LayoutDual:
-		topActive := m.focus == FocusPanel && m.activePane == PanePrimary
-		botActive := m.focus == FocusPanel && m.activePane == PaneSecondary
-		joint := m.theme.DividerInactive.Render(m.theme.Glyphs.TeeLeft)
-		vDiv := strings.Join([]string{m.theme.RepeatV(rects.Primary.H, topActive), joint, m.theme.RepeatV(rects.Secondary.H, botActive)}, "\n")
-		hDiv := m.theme.RepeatH(rects.Primary.W, false)
-		topView := m.renderSplitPane(&m.primary, rects.Primary, topActive)
-		botView := m.renderSplitPane(&m.secondary, rects.Secondary, botActive)
-		rightCol := lipgloss.JoinVertical(lipgloss.Left, topView, hDiv, botView)
-		body = lipgloss.JoinHorizontal(lipgloss.Top, termView, vDiv, rightCol)
+func (m Model) renderBody(r LayoutRects) string {
+	left := m.renderTerminal(r.Term)
+	active := func(kind PanelKind) bool {
+		return m.focus == FocusPanel && m.activePanel == kind
+	}
+	if r.Bottom.H > 0 {
+		focused := active(m.bottom)
+		left = lipgloss.JoinVertical(lipgloss.Left, left, m.theme.RepeatH(r.Term.W, focused),
+			m.renderSplitPane(m.bottom, r.Bottom, focused))
 	}
 
-	return body
+	if r.Files.H == 0 && r.System.H == 0 {
+		return left
+	}
+	var right, divider []string
+	if r.Files.H > 0 {
+		right = append(right, m.renderSplitPane(PanelFiles, r.Files, active(PanelFiles)))
+		divider = append(divider, m.theme.RepeatV(r.Files.H, active(PanelFiles)))
+	}
+	if r.Files.H > 0 && r.System.H > 0 {
+		right = append(right, m.theme.RepeatH(r.Files.W, active(PanelSys) || active(PanelFiles)))
+		divider = append(divider, m.theme.DividerInactive.Render(m.theme.Glyphs.TeeLeft))
+	}
+	if r.System.H > 0 {
+		right = append(right, m.renderSplitPane(PanelSys, r.System, active(PanelSys)))
+		divider = append(divider, m.theme.RepeatV(r.System.H, active(PanelSys)))
+	}
+	rule := strings.Join(divider, "\n")
+	if r.Bottom.H > 0 {
+		lines := strings.Split(rule, "\n")
+		lines[r.Term.H] = m.theme.DividerInactive.Render(m.theme.Glyphs.TeeRight)
+		rule = strings.Join(lines, "\n")
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top, left, rule, strings.Join(right, "\n"))
 }
 
 func (m Model) renderTerminal(r Rect) string {

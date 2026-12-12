@@ -45,8 +45,15 @@ func (m *Model) refreshDirectory() tea.Cmd {
 	}
 	m.dirLoading = true
 	pid := m.shell.cmd.Process.Pid
+	firstLookup := m.directory.path == ""
 	return func() tea.Msg {
-		return readDirectory(shellDirectory(pid), files)
+		path := shellDirectory(pid)
+		if runtime.GOOS == "darwin" && firstLookup && path == "" {
+			// A cold lsof can time out as the login shell starts. Retry once.
+			time.Sleep(250 * time.Millisecond)
+			path = shellDirectory(pid)
+		}
+		return readDirectory(path, files)
 	}
 }
 

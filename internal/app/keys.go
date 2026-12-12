@@ -8,28 +8,12 @@ import (
 
 func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	key := msg.String()
-	if (m.focus == FocusPrefix || m.focus == FocusPicker) && !m.rects().Narrow {
-		switch key {
-		case "left", "up":
-			m.menuPanel--
-			if m.menuPanel < PanelFiles {
-				m.menuPanel = PanelCmds
-			}
-			return nil
-		case "right", "down":
-			m.menuPanel++
-			if m.menuPanel > PanelCmds {
-				m.menuPanel = PanelFiles
-			}
-			return nil
-		case "enter":
-			m.focus = m.returnFocus
-			m.openTabInActiveSplit(m.menuPanel)
-			return nil
-		}
-	}
 	switch m.focus {
 	case FocusHistory:
+		if key == m.shortcuts["menu"] {
+			m.openMenu()
+			return nil
+		}
 		page := max(1, m.rects().Term.H-1)
 		switch key {
 		case "k", "up":
@@ -48,41 +32,24 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.scroll, m.focus = 0, FocusTerm
 		}
 	case FocusQuitConfirm:
-		if key == "y" || key == "Y" {
+		if !msg.IsRepeat && (key == "y" || key == "Y") {
 			return tea.Quit
 		}
 		m.focus = m.returnFocus
-	case FocusPicker:
-		if key == "esc" || key == "ctrl+c" {
-			m.focus = m.returnFocus
-		} else if kind, ok := panelShortcut(key); ok {
-			m.focus = m.returnFocus
-			m.openTabInActiveSplit(kind)
-		}
 	case FocusPrefix:
-		// Consume the prefix even when a command leaves the destination unchanged.
-		m.focus = m.returnFocus
-		if key == "r" {
-			return m.refreshPanels(panelSet{})
-		}
-		if key == "ctrl+g" && m.shell != nil {
-			m.shell.screen.SendText("\x07")
-		} else {
-			m.handlePrefixKey(key)
-		}
+		return m.handlePrefixKey(msg)
 	case FocusTerm, FocusPanel:
 		switch {
-		case key == "ctrl+g":
-			m.openMenu(FocusPrefix)
+		case key == m.shortcuts["menu"]:
+			m.openMenu()
 		case m.focus == FocusPanel:
-			if key == "r" {
+			if key == m.shortcuts["refresh"] {
 				return m.refreshPanels(panelSet{})
 			}
-			if key == "q" || key == "ctrl+c" {
-				m.returnFocus, m.focus = FocusPanel, FocusQuitConfirm
-			} else {
-				m.handlePanelKey(key)
+			if key == m.shortcuts["quit"] {
+				return m.requestQuit()
 			}
+			m.handlePanelKey(key)
 		case m.shell != nil:
 			m.shell.sendKey(msg)
 			if msg.Code == tea.KeyEnter && !m.shell.screen.IsAltScreen() {
@@ -96,97 +63,101 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-func (m *Model) openMenu(focus FocusMode) {
-	m.returnFocus, m.focus = m.focus, focus
-	m.menuPanel = PanelFiles
-	if kind, ok := m.currentSplit().Active(); ok {
-		m.menuPanel = kind
+func (m *Model) openMenu() {
+	m.returnFocus, m.focus = m.focus, FocusPrefix
+	m.menuPanel = m.activePanel
+	if m.menuPanel == 0 {
+		m.menuPanel = PanelFiles
 	}
 }
 
-func panelShortcut(key string) (PanelKind, bool) {
-	if len(key) == 1 {
-		kind := PanelKind(key[0]) - '0'
-		if kind >= PanelFiles && kind <= PanelCmds {
+func (m *Model) requestQuit() tea.Cmd {
+	m.returnFocus, m.focus = m.focus, FocusQuitConfirm
+	return nil
+}
+
+func (m Model) panelShortcut(key string) (PanelKind, bool) {
+	for _, kind := range AllPanels() {
+		if key == m.shortcuts[panelNames[kind].action] {
 			return kind, true
 		}
 	}
 	return 0, false
 }
 
-func (m *Model) handlePrefixKey(key string) {
-	if key == "q" {
-		m.focus = FocusQuitConfirm
-		return
-	}
-	rects := m.rects()
-	if key == "[" && m.focus == FocusTerm && m.shell != nil && !m.shell.screen.IsAltScreen() {
-		m.scroll = min(m.shell.screen.ScrollbackLen(), max(1, rects.Term.H-1))
+func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
+	key := msg.String()
+	m.focus = m.returnFocus
+	switch {
+	case key == m.shortcuts["quit"]:
+		return m.requestQuit()
+	case m.focus == FocusHistory:
+		return nil
+	case key == m.shortcuts["refresh"]:
+		return m.refreshPanels(panelSet{})
+	case key == m.shortcuts["menu"] && m.shell != nil:
+		m.shell.sendKey(msg)
+		return nil
+	case key == m.shortcuts["history"] && m.focus == FocusTerm && m.shell != nil && !m.shell.screen.IsAltScreen():
+		m.scroll = min(m.shell.screen.ScrollbackLen(), max(1, m.rects().Term.H-1))
 		if m.scroll > 0 {
 			m.focus = FocusHistory
 		}
-		return
+		return nil
+	case m.rects().Narrow:
+		return nil
 	}
-	if rects.Narrow {
-		return
-	}
-	if kind, ok := panelShortcut(key); ok {
-		m.openTabInActiveSplit(kind)
-		return
+	if kind, ok := m.panelShortcut(key); ok {
+		m.togglePanel(kind)
+		return nil
 	}
 	switch key {
-	case "+", "a":
-		m.openMenu(FocusPicker)
-	case "v":
-		m.setSplitLayout(LayoutRight)
-	case "h":
-		m.setSplitLayout(LayoutBottom)
-	case "s":
-		m.toggleDualSplit()
-	case "z":
+	case "left", "up":
+		m.focus = FocusPrefix
+		m.menuPanel--
+		if m.menuPanel < PanelFiles {
+			m.menuPanel = PanelCmds
+		}
+	case "right", "down":
+		m.focus = FocusPrefix
+		m.menuPanel++
+		if m.menuPanel > PanelCmds {
+			m.menuPanel = PanelFiles
+		}
+	case "enter":
+		m.togglePanel(m.menuPanel)
+	case m.shortcuts["right"], m.shortcuts["bottom"], m.shortcuts["stacked"], m.shortcuts["reset"]:
+		m.setLayout(key)
+	case m.shortcuts["hide"]:
 		m.toggleZen()
-	case "x":
-		if rects.Effective != LayoutPure {
-			m.closeActiveTab()
+	case m.shortcuts["close"]:
+		if !m.zen && m.activePanel != 0 {
+			m.closePanel(m.activePanel)
 		}
-	case "d":
+	case m.shortcuts["density"]:
 		m.density = (m.density + 1) % 4
-	case "tab":
-		if m.focus == FocusPanel {
-			m.focus = FocusTerm
-		} else if rects.Effective != LayoutPure {
-			m.focus = FocusPanel
-		}
+	case m.shortcuts["focus"]:
+		m.toggleFocus()
 	}
+	return nil
 }
 
 func (m *Model) handlePanelKey(key string) {
-	pane := m.currentSplit()
-	if kind, ok := panelShortcut(key); ok {
-		pane.OpenOrFocus(kind)
+	if kind, ok := m.panelShortcut(key); ok {
+		m.openPanel(kind)
 		return
 	}
 	switch key {
-	case "esc":
+	case "esc", "ctrl+c":
 		m.focus = FocusTerm
-	case "+", "a":
-		m.openMenu(FocusPicker)
-	case "x":
-		m.closeActiveTab()
+	case m.shortcuts["close"]:
+		m.closePanel(m.activePanel)
 	case "tab":
-		if m.rects().Effective != LayoutDual {
-			pane.NextTab()
-		} else if m.activePane == PanePrimary {
-			m.activePane = PaneSecondary
-		} else {
-			m.activePane = PanePrimary
-		}
-	case "shift+tab", "[":
-		pane.PrevTab()
-	case "]":
-		pane.NextTab()
+		m.nextPanel(1)
+	case "shift+tab":
+		m.nextPanel(-1)
 	case "j", "down", "k", "up", "g", "G":
-		kind, _ := pane.Active()
+		kind := m.activePanel
 		last := m.rowCount(kind) - 1
 		if last < 0 {
 			return

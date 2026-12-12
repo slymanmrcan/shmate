@@ -3,6 +3,7 @@ package app
 import (
 	"io"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -34,14 +35,16 @@ func TestShellInputRouting(t *testing.T) {
 		next, _ := m.Update(msg)
 		m = next.(Model)
 	}
-	m = press(m, "^G", "^G", "^G", "+")
+	m = press(m, "^G", "^G", "^G")
 	next, _ := m.Update(tea.PasteMsg{Content: "ignored"})
 	m = press(next.(Model), "Esc")
 	if m.focus != FocusTerm {
 		t.Fatal("cancel should restore the shell")
 	}
+	m.shortcuts["menu"] = "ctrl+o"
+	m = press(m, "^G", "^O", "^O")
 	screen.Close()
-	if data := <-got; data != "qş\t\x1b\r\x03\x1b[Atest paste\x07" {
+	if data := <-got; data != "qş\t\x1b\r\x03\x1b[Atest paste\x07\x07\x0f" {
 		t.Fatalf("unexpected PTY input %q", data)
 	}
 }
@@ -75,7 +78,7 @@ func TestShellCommandAndExit(t *testing.T) {
 	m.shell.screen.SendText("printf 'result=%s active=%s\\n' 42 \"$SHMATE_ACTIVE\"; exit\r")
 	deadline := time.After(5 * time.Second)
 	out := make(chan tea.Msg, 1)
-	read := m.Init()
+	read := m.shell.read
 	for {
 		go func(read tea.Cmd) { out <- read() }(read)
 		select {
@@ -100,7 +103,7 @@ func TestShellCommandAndExit(t *testing.T) {
 
 func TestShellResize(t *testing.T) {
 	m := resize(testShell(t), 120, 36)
-	for _, mode := range []string{"v", "h", "s", "z", "z"} {
+	for _, mode := range []string{"v", "h", "s", "0", "z", "z"} {
 		m = press(m, "^G", mode)
 		want := m.rects().Term
 		rows, cols, err := pty.Getsize(m.shell.master)
@@ -148,10 +151,14 @@ func TestScrollback(t *testing.T) {
 	screen := cvt.NewEmulator(m.rects().Term.W, m.rects().Term.H)
 	defer screen.Close()
 	m.shell = &shellSession{screen: screen}
-	_, _ = screen.WriteString("oldest\r\n" + strings.Repeat("output\r\n", 24) + "$ editing")
+	_, _ = screen.WriteString("oldest\r\n" + strings.Repeat("output\r\n", m.rects().Term.H+2) + "$ editing")
 	m = press(m, "^G", "[")
 	if view := m.View(); view.Cursor != nil || !strings.Contains(view.Content, "oldest") {
 		t.Fatal("scrollback should expose earlier output")
+	}
+	m = press(m, "^G", "q", "Esc")
+	if m.focus != FocusHistory || !strings.Contains(m.View().Content, "oldest") {
+		t.Fatal("canceling exit should preserve the scrollback position")
 	}
 	m = press(m, "Esc")
 	if view := m.View(); view.Cursor == nil || !strings.Contains(view.Content, "$ editing") {
@@ -175,5 +182,69 @@ func TestPanelCommandsNeverSendInput(t *testing.T) {
 	screen.Close()
 	if got := <-sent; got != "k" {
 		t.Fatalf("panel leaked data into the shell: %q", got)
+	}
+}
+
+func TestInitialPanelRefresh(t *testing.T) {
+	m := resize(testShell(t), 120, 36)
+	batch, ok := m.Init()().(tea.BatchMsg)
+	if !ok || len(batch) != 2 {
+		t.Fatal("expected independent shell read and startup refresh")
+	}
+	next, cmd := m.Update(batch[1]())
+	m = next.(Model)
+	if cmd == nil || !m.dirLoading || m.dirRefreshPending {
+		t.Fatal("startup should request directory data once")
+	}
+	if runtime.GOOS == "linux" && (!m.sysLoading || !m.portsLoading) {
+		t.Fatal("startup should request Linux system and socket data")
+	}
+	m = press(m, "^G", "z")
+	if _, cmd := m.Update(refreshPanelsMsg{}); cmd != nil {
+		t.Fatal("startup must not read hidden panels")
+	}
+}
+
+func TestFunctionKeyRouting(t *testing.T) {
+	m := NewModel()
+	screen := cvt.NewEmulator(m.rects().Term.W, m.rects().Term.H)
+	m.shell = &shellSession{screen: screen}
+	defer screen.Close()
+	output := make(chan string, 1)
+	go func() {
+		data, _ := io.ReadAll(screen)
+		output <- string(data)
+	}()
+	// All function keys belong to the shell, including on the alternate screen.
+	before := m.visiblePanels()
+	for _, mode := range []string{"", "\x1b[?1049h"} {
+		_, _ = screen.WriteString(mode)
+		for code := rune(tea.KeyF1); code <= tea.KeyF8; code++ {
+			next, _ := m.Update(tea.KeyPressMsg{Code: code})
+			m = next.(Model)
+			if m.visiblePanels() != before || m.focus != FocusTerm {
+				t.Fatalf("function key %d changed the panels or focus", code-tea.KeyF1+1)
+			}
+		}
+	}
+	screen.Close()
+	keys := "\x1bOP\x1bOQ\x1bOR\x1bOS\x1b[15~\x1b[17~\x1b[18~\x1b[19~"
+	if got := <-output; got != keys+keys {
+		t.Fatalf("unexpected PTY function keys: %q", got)
+	}
+}
+
+func TestPanelTogglesKeepShell(t *testing.T) {
+	m := resize(testShell(t), 120, 36)
+	shell := m.shell
+	_, _ = shell.screen.WriteString("$ echo unfinished")
+	for _, key := range []string{"1", "2", "5", "5", "4", "1", "2", "z", "z"} {
+		m = press(m, "^G", key)
+		rows, cols, err := pty.Getsize(shell.master)
+		want := m.rects().Term
+		if err != nil || rows != want.H || cols != want.W || m.shell != shell || m.Err != nil ||
+			m.focus != FocusTerm || m.View().Cursor == nil || !strings.Contains(m.View().Content, "$ echo unfinished") {
+			t.Fatalf("shell or prompt lost on %s, PTY %dx%d want %+v: %v", key, cols, rows, want, err)
+		}
 	}
 }

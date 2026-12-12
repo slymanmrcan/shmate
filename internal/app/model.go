@@ -14,19 +14,10 @@ type FocusMode int
 
 const (
 	FocusTerm        FocusMode = iota // Interactive terminal
-	FocusPrefix                       // Armed after ^G; awaiting single chord key
+	FocusPrefix                       // Waiting for a menu shortcut
 	FocusPanel                        // Single-key ergonomic panel navigation
-	FocusPicker                       // Inline bottom-bar picker to add a tab
 	FocusQuitConfirm                  // Inline bottom-bar [y/N] quit confirmation
 	FocusHistory                      // Read-only terminal scrollback
-)
-
-// PaneTarget tracks which split pane is currently focused when FocusPanel is active.
-type PaneTarget int
-
-const (
-	PanePrimary PaneTarget = iota
-	PaneSecondary
 )
 
 // Model is the root Bubble Tea model for shmate.
@@ -34,18 +25,16 @@ type Model struct {
 	width  int
 	height int
 
-	layout      LayoutMode
-	prevLayout  LayoutMode // restored on ^G z exit
+	panelLayout
+	startup     panelLayout
+	shortcuts   map[string]string
 	zen         bool
 	focus       FocusMode
-	returnFocus FocusMode // destination before a prefix, picker or confirmation
-	menuPanel   PanelKind // highlighted panel until Enter or a number confirms
-	activePane  PaneTarget
+	returnFocus FocusMode // destination before a prefix or confirmation
+	menuPanel   PanelKind
+	activePanel PanelKind
 	density     Density
 	scroll      int // rows above live output
-
-	primary   SplitPane
-	secondary SplitPane
 
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int
@@ -65,19 +54,21 @@ type Model struct {
 	colors colorprofile.Profile
 }
 
-// NewModel initializes shmate in Pure Terminal mode (0 open splits).
+// NewModel opens three panels with input in the shell.
 func NewModel() Model {
 	host, _ := os.Hostname()
 	if host == "" {
 		host = "localhost"
 	}
+	startup := panelLayout{filesOpen: true, systemOpen: true, bottom: defaultDrawer()}
 	return Model{
 		width:       120,
 		height:      36,
-		layout:      LayoutPure,
-		prevLayout:  LayoutRight,
+		panelLayout: startup,
+		startup:     startup,
+		shortcuts:   defaultShortcuts(),
 		focus:       FocusTerm,
-		activePane:  PanePrimary,
+		activePanel: PanelFiles,
 		density:     DensityAuto,
 		selectedRow: map[PanelKind]int{PanelFiles: 0, PanelPorts: 0, PanelCmds: 0},
 		host:        displayText(host),
@@ -87,19 +78,16 @@ func NewModel() Model {
 
 func (m Model) Init() tea.Cmd {
 	if m.shell != nil {
-		return m.shell.read
+		return tea.Batch(m.shell.read, func() tea.Msg { return refreshPanelsMsg{} })
 	}
 	return nil
 }
 
 func (m Model) rects() LayoutRects {
-	layout := m.layout
-	if m.zen {
-		layout = LayoutPure
-	}
-	return ComputeLayout(m.width, m.height, layout, !m.primary.IsEmpty(), !m.secondary.IsEmpty())
+	return ComputeLayout(m.width, m.height, !m.zen && m.filesOpen, !m.zen && m.systemOpen, !m.zen && m.bottom != 0)
 }
 
+type refreshPanelsMsg struct{}
 type refreshDirectoryMsg struct{}
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -109,6 +97,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.ColorProfileMsg:
 		m.colors = msg.Profile
 		return m, nil
+	case refreshPanelsMsg:
+		cmd = m.refreshPanels(panelSet{})
+		return m, cmd
 	case refreshDirectoryMsg:
 		cmd = m.refreshDirectory()
 		return m, cmd
@@ -140,10 +131,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.Err = err
 				return m, tea.Quit
 			}
-			if m.focus == FocusHistory {
+			if m.scroll > 0 {
 				m.scroll += m.shell.screen.ScrollbackLen() - before
 				if m.scroll <= 0 || m.shell.screen.IsAltScreen() {
-					m.scroll, m.focus = 0, FocusTerm
+					m.scroll = 0
+					if m.focus == FocusHistory {
+						m.focus = FocusTerm
+					} else {
+						m.returnFocus = FocusTerm
+					}
 				}
 			}
 		}
@@ -160,14 +156,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	// Keep the requested layout for later resizes, but route keys only to visible panes.
+	// Preserve panel choices across resizes without routing keys to hidden panes.
 	rects := m.rects()
-	if rects.Effective == LayoutRight || rects.Effective == LayoutBottom {
-		m.activePane = PanePrimary
-	}
-	if rects.Effective == LayoutPure {
-		m.returnFocus = FocusTerm
-		if m.focus == FocusPanel || (m.focus == FocusPicker && rects.Narrow) {
+	if rects.Narrow || m.zen || m.activePanel == 0 {
+		if m.returnFocus == FocusPanel {
+			m.returnFocus = FocusTerm
+		}
+		if m.focus == FocusPanel {
 			m.focus = FocusTerm
 		}
 	}

@@ -18,23 +18,23 @@ const (
 	PanelCmds
 )
 
-var panelNames = [...]struct{ tab, menu string }{
-	PanelFiles: {"FILES", "Files"},
-	PanelSys:   {"SYS", "System"},
-	PanelPorts: {"PORTS", "Ports"},
-	PanelDisk:  {"DISK", "Disk"},
-	PanelCmds:  {"CMDS", "Commands"},
+var panelNames = [...]struct{ title, menu, action string }{
+	PanelFiles: {"FILES", "Files", "files"},
+	PanelSys:   {"SYS", "System", "system"},
+	PanelPorts: {"PORTS", "Ports", "ports"},
+	PanelDisk:  {"DISK", "Disk", "disk"},
+	PanelCmds:  {"CMDS", "Commands", "commands"},
 }
 
-// Label returns the short uppercase tab title.
+// Label returns the short uppercase panel title.
 func (p PanelKind) Label() string {
 	if p < PanelFiles || p > PanelCmds {
 		return "PANEL"
 	}
-	return panelNames[p].tab
+	return panelNames[p].title
 }
 
-// AllPanels returns panels in numeric shortcut order (1..5).
+// AllPanels returns panels in menu order.
 func AllPanels() []PanelKind {
 	return []PanelKind{PanelFiles, PanelSys, PanelPorts, PanelDisk, PanelCmds}
 }
@@ -42,15 +42,11 @@ func AllPanels() []PanelKind {
 type panelSet [len(panelNames)]bool
 
 func (m Model) visiblePanels() (visible panelSet) {
-	layout := m.rects().Effective
-	if layout == LayoutPure {
-		return visible
-	}
-	if kind, ok := m.primary.Active(); ok {
-		visible[kind] = true
-	}
-	if kind, ok := m.secondary.Active(); layout == LayoutDual && ok {
-		visible[kind] = true
+	r := m.rects()
+	visible[PanelFiles] = r.Files.W > 0
+	visible[PanelSys] = r.System.W > 0
+	if r.Bottom.W > 0 {
+		visible[m.bottom] = true
 	}
 	return visible
 }

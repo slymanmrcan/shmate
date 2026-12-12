@@ -12,7 +12,8 @@ type Glyphs struct {
 	VRule      string // Vertical hairline divider
 	HRule      string // Horizontal hairline divider
 	TeeLeft    string // Vertical-to-horizontal junction
-	Active     string // Active pane / tab marker
+	TeeRight   string // Bottom drawer junction
+	Active     string // Active pane marker
 	Arrows     string // Horizontal menu navigation
 	SelectBar  string // Selected list row left accent bar
 	BarFill    string // Compact progress filled cell
@@ -84,6 +85,7 @@ func detectGlyphs() Glyphs {
 			VRule:      "│",
 			HRule:      "─",
 			TeeLeft:    "├",
+			TeeRight:   "┤",
 			Active:     "▸",
 			Arrows:     "← →",
 			SelectBar:  "▎",
@@ -102,6 +104,7 @@ func detectGlyphs() Glyphs {
 		VRule:      "|",
 		HRule:      "-",
 		TeeLeft:    "+",
+		TeeRight:   "+",
 		Active:     ">",
 		Arrows:     "Left/Right",
 		SelectBar:  "|",

@@ -31,6 +31,7 @@ func TestLinuxSocketSnapshot(t *testing.T) {
 
 func TestLinuxPanelRefresh(t *testing.T) {
 	m := resize(testShell(t), 120, 36)
+	m = press(m, "^G", "1", "^G", "2", "^G", "3")
 	if m.refreshPanels(panelSet{}) != nil {
 		t.Fatal("hidden panels should not read procfs")
 	}
@@ -45,7 +46,7 @@ func TestLinuxPanelRefresh(t *testing.T) {
 	if cmd != nil || m.portsLoading {
 		t.Fatal("snapshot should complete without polling")
 	}
-	m = press(m, "^G", "s")
+	m = press(m, "^G", "2")
 	if !m.sysLoading || m.portsLoading {
 		t.Fatal("only the newly visible panel should refresh")
 	}
