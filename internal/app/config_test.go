@@ -1,10 +1,14 @@
 package app
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestMissingConfigKeepsDefaultsWithoutWriting(t *testing.T) {
@@ -78,6 +82,10 @@ func TestInvalidStartupConfig(t *testing.T) {
 	path := filepath.Join(dir, "config.json")
 	for _, data := range []string{
 		"", "null", "[]", "{} {}", `{"files":"false"}`, `{"system":null}`, `{"bottom":"files"}`, `{"system":false,"other":true}`,
+		`{"confirm_quit": "false"}`, `{"shortcuts":null}`, `{"shortcuts":{"unknown":"a"}}`,
+		`{"shortcuts":{"quit":"x"}}`, `{"shortcuts":{"quit":""}}`, `{"shortcuts":{"system":"j"}}`,
+		`{"shortcuts":{"menu":"q"}}`, `{"shortcuts":{"menu":"ctrl+i"}}`, `{"shortcuts":{"quit":"F8"}}`,
+		`{"confirm_quit":true,"shortcuts":{"menu":"ctrl+o","quit":2}}`,
 	} {
 		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 			t.Fatal(err)
@@ -87,8 +95,85 @@ func TestInvalidStartupConfig(t *testing.T) {
 		if err := m.LoadConfig(); err == nil || !strings.Contains(err.Error(), path) {
 			t.Errorf("%q should report a config error with its path, got %v", data, err)
 		}
-		if m.panelLayout != before || m.startup != before {
+		if m.panelLayout != before || m.startup != before || m.confirmQuit || !maps.Equal(m.shortcuts, defaultShortcuts()) {
 			t.Errorf("partially applied invalid config: %s", data)
 		}
+	}
+}
+
+func TestConfiguredShortcuts(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".config", "shmate")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "config.json")
+	config := `{"bottom":"none","shortcuts":{
+		"menu":"Ctrl+O", "quit":"e", "files":"f", "system":"p", "focus":"t",
+		"hide":"a", "close":"c", "refresh":"u", "density":"b", "history":"]",
+		"reset":"9", "right":"h", "bottom":"v", "stacked":"w"
+	}}`
+	if err := os.WriteFile(path, []byte(config), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := resize(NewModel(), 80, 24)
+	if err := m.LoadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want ...string) {
+		t.Helper()
+		view := ansi.Strip(m.View().Content)
+		if strings.Contains(view, "Ctrl+G") {
+			t.Errorf("stale menu key: %s", view)
+		}
+		for _, label := range want {
+			if !strings.Contains(view, label) {
+				t.Errorf("missing %q in %s", label, view)
+			}
+		}
+	}
+	check("Ctrl+O f Close", "Ctrl+O e Quit", "Ctrl+O t Focus", "Ctrl+O a Hide")
+	m = press(m, "^G", "^O")
+	check("Ctrl+O  Panels", "[f Files]", "p System", "e Quit", "9 Reset", "t Focus", "u Refresh", "b Density", "] History")
+	m = press(m, "f", "^O", "t")
+	if m.filesOpen || m.focus != FocusPanel || m.activePanel != PanelSys {
+		t.Fatal("custom Files or focus key did not apply")
+	}
+	m = press(m, "f")
+	check("u Refresh", "c Close panel")
+	m = press(m, "c", "Esc", "^O", "a")
+	if m.filesOpen || !m.zen {
+		t.Fatal("custom close or hide key did not apply")
+	}
+	m = press(m, "^O", "v")
+	if m.bottom == 0 || m.systemOpen || m.filesOpen {
+		t.Fatal("swapping layout shortcuts did not work")
+	}
+	m = press(m, "^O", "h", "^O", "b")
+	if m.bottom != 0 || m.systemOpen || !m.filesOpen || m.density != DensityCompact {
+		t.Fatal("right or density shortcut did not apply")
+	}
+	m = press(m, "^O", "9")
+	if m.panelLayout != m.startup {
+		t.Fatal("custom reset key did not restore the startup layout")
+	}
+	for _, origin := range []Model{press(m, "^O"), press(m, "^O", "t")} {
+		if _, cmd := origin.Update(tea.KeyPressMsg{Code: 'q', Text: "q"}); cmd != nil {
+			t.Error("old quit key still active")
+		}
+		if _, cmd := origin.Update(tea.KeyPressMsg{Code: 'e', Text: "e"}); cmd == nil || cmd() != tea.Quit() {
+			t.Error("custom quit key should exit directly")
+		}
+	}
+	if err := os.WriteFile(path, []byte(`{"confirm_quit":true,"shortcuts":{"quit":"e"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m = NewModel()
+	if err := m.LoadConfig(); err != nil {
+		t.Fatal(err)
+	}
+	if press(m, "^G", "e").focus != FocusQuitConfirm || press(m, "^G", "Tab", "e").focus != FocusQuitConfirm {
+		t.Fatal("opt-in confirmation should apply to both menu and panel exit")
 	}
 }

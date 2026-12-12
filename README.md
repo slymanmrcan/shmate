@@ -27,7 +27,7 @@ By default, all four regions open at 80×24 or larger. You can start typing imme
 2. Press and release **Ctrl+G**. Select a panel with the arrows and press **Enter** to open or close it. **Esc** cancels.
 3. Press **Ctrl+G** then **Tab** to navigate panels. **Tab** moves to the next visible panel and **Esc** returns to the shell.
 4. Press **Ctrl+G** then **z** for a full-size terminal. Repeat to restore just the panels you left open.
-5. Press **Ctrl+G**, then **q** and **Y** to close shmate and its shell. **Esc** or **Enter** cancels.
+5. Press **Ctrl+G** then **q** to close shmate and its shell immediately.
 
 shmate starts an interactive login shell using `$SHELL` or `/bin/sh`. Your startup files run as usual. **Only the panels are read-only.** Shell commands and pasted text run with your account's permissions. Use a regular account and try a disposable session first. shmate opens no network listener and requires no agent, service or SSH key configuration.
 
@@ -77,6 +77,26 @@ cp -n config.example.json "$HOME/.config/shmate/config.json"
 
 Omitted fields keep their defaults. For a shell-only start, set both switches to `false` and `bottom` to `"none"`. Invalid settings produce an error with the file path before shell startup. Restart shmate to apply edits.
 
+## Exit and shortcut settings
+
+Set `confirm_quit` and `shortcuts` in the same JSON file. This example changes the menu key to **Ctrl+O**, quit to **e** and Files to **f**.
+
+```json
+{
+  "confirm_quit": false,
+  "shortcuts": {
+    "menu": "ctrl+o",
+    "quit": "e",
+    "files": "f"
+  }
+}
+```
+
+- `confirm_quit` defaults to `false`. In the menu or a focused panel, the quit key ends the session immediately. At the shell prompt, ordinary letters go to the shell. Set this option to `true` to require **Y** to quit. **Esc** or **Enter** cancels the prompt.
+- Use `ctrl+letter` for `menu`. H, I, J and M can overlap with terminal editing keys and are unavailable. Press the menu shortcut twice to send it to the shell.
+- Other bindings use one visible ASCII character. `focus` also accepts `"tab"`. Panel selection, quit, refresh and close also work directly inside panels, where `j`, `k`, `g` and `G` are reserved for navigation.
+- The [example file](config.example.json) lists every binding. Override only the ones you need. shmate reports duplicate keys at startup. The tables below show defaults and the interface shows your current bindings.
+
 ## Panels
 
 | After Ctrl+G | Panel | What it shows |
@@ -105,9 +125,9 @@ Press and release **Ctrl+G**, then choose a panel in the menu or use a key below
 | **x**, **d**, **r** | Close the active panel, change detail or refresh visible data. |
 | **[** | Browse terminal history with arrows or Page Up/Down. Esc returns. |
 | **Ctrl+G** | Send a literal Ctrl+G to the shell. |
-| **q** | Request exit. **Y** closes shmate and its shell. **Esc** or **Enter** cancels. |
+| **q** | Close shmate and its shell immediately. |
 
-**In a panel**, Tab and Shift+Tab cycle visible panels. Press 1–5 to select a panel and open it if needed. Use arrows or j/k in lists and g/G for the ends. **x** closes the panel, **Esc** or **Ctrl+C** returns to the shell and **q** requests exit.
+**In a panel**, Tab and Shift+Tab cycle visible panels. Press 1–5 to select a panel and open it if needed. Use arrows or j/k in lists and g/G for the ends. **x** closes the panel, **Esc** or **Ctrl+C** returns to the shell and **q** quits shmate.
 
 Below 80 columns or 24 rows the shell takes over. Resizing back restores only the open panels. Ending the shell with `exit` or **Ctrl+D** at an empty prompt also ends shmate.
 

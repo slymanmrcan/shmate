@@ -156,6 +156,7 @@ func TestScrollback(t *testing.T) {
 	if view := m.View(); view.Cursor != nil || !strings.Contains(view.Content, "oldest") {
 		t.Fatal("scrollback should expose earlier output")
 	}
+	m.confirmQuit = true
 	m = press(m, "^G", "q", "Esc")
 	if m.focus != FocusHistory || !strings.Contains(m.View().Content, "oldest") {
 		t.Fatal("canceling exit should preserve the scrollback position")

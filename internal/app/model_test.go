@@ -121,8 +121,24 @@ func TestPrefixFocus(t *testing.T) {
 	}
 }
 
-func TestQuitRequiresExplicitYes(t *testing.T) {
+func TestQuitWithoutConfirmation(t *testing.T) {
+	term := NewModel()
+	panel := press(term, "^G", "Tab")
+	for _, m := range []Model{press(term, "^G"), press(panel, "^G"), panel, press(resize(term, 40, 15), "^G")} {
+		next, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
+		if cmd == nil || cmd() != tea.Quit() || next.(Model).focus == FocusQuitConfirm {
+			t.Errorf("q should quit immediately from focus %d", m.focus)
+		}
+	}
+	next, cmd := panel.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	if cmd != nil || next.(Model).focus != FocusTerm {
+		t.Fatal("Ctrl+C in a panel must return to the shell without quitting")
+	}
+}
+
+func TestOptionalQuitConfirmation(t *testing.T) {
 	for _, origin := range []Model{NewModel(), press(NewModel(), "^G", "Tab", "Tab"), press(NewModel(), "^G", "z"), resize(NewModel(), 40, 15)} {
+		origin.confirmQuit = true
 		m := press(origin, "^G", "q")
 		if m.focus != FocusQuitConfirm || m.rects() != origin.rects() {
 			t.Fatal("expected confirmation without resizing")
@@ -148,6 +164,7 @@ func TestQuitRequiresExplicitYes(t *testing.T) {
 
 func TestQuitWhileResizing(t *testing.T) {
 	m := press(NewModel(), "^G", "Tab")
+	m.confirmQuit = true
 	m = press(m, "^G", "q")
 	if m.focus != FocusQuitConfirm || m.returnFocus != FocusPanel {
 		t.Fatal("the quit prompt must preserve the return destination")
@@ -340,6 +357,7 @@ func TestStatusShortcuts(t *testing.T) {
 		check("Enter Open", "z Hide", "Esc Cancel")
 		m = press(m, "Enter", "^G", "Tab")
 		check("Esc Terminal", "Tab Next pane", "r Refresh", "x Close panel", "Ctrl+G q Quit")
+		m.confirmQuit = true
 		m = press(m, "^G", "q")
 		check("Quit shmate and close its shell?", "Y Quit", "Enter/Esc Cancel")
 	}

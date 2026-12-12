@@ -28,6 +28,7 @@ type Model struct {
 	panelLayout
 	startup     panelLayout
 	shortcuts   map[string]string
+	confirmQuit bool
 	zen         bool
 	focus       FocusMode
 	returnFocus FocusMode // destination before a prefix or confirmation

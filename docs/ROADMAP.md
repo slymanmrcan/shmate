@@ -28,7 +28,9 @@ Use the default configuration for these checks and start with `make run`. Each `
 | Press `^G`, Right, then Enter | The menu offers to close System. Enter applies the change and keeps shell focus. |
 | Press `^G Tab`, then 5 and G | Commands focuses the last entry. Its risk marker remains visible. |
 | Shrink to 80×24, then 79×24 and expand to 160×45 | Four regions fit at the minimum size. A smaller window hides panels. Enlarging preserves closed panels and the shell keeps focus. |
-| Press `^G q` while typing, then Esc. Repeat in a panel with q then Enter. Finally press `^G q` then Y. | Canceling preserves the command or panel focus. Only the last sequence exits. |
+| Type `echo query` and press Enter. Then press `^G q`. | The shell receives the entire word. The menu shortcut exits immediately. |
+| Set `confirm_quit` to true and restart. Press `^G q`, then Esc. Repeat in a panel with q then Y. | Canceling preserves the command or panel focus. Y closes the session. |
+| Try a custom menu key and remap Files and Quit. | The footer, menu and panel headings show the new keys. Pressing the new menu key twice passes it to the shell. |
 
 Repeat with `NO_COLOR=1 make run` and `LC_ALL=C make run`. Check that headings, the selected row and warnings remain distinguishable. At 80×24 and above, check that a thin frame surrounds one shortcut row. Below that size the footer uses one unframed row. Press Ctrl+G to see the five panels. Check that the arrow keys only move the highlight and Esc cancels. Verify the folder arrow, slash and DIR label with colors disabled.
 

@@ -27,7 +27,7 @@ Varsayılan ayarlarla en az 80×24 boyutunda bir terminalde dört bölme açık 
 2. **Ctrl+G** tuşlarına basıp bırak. Menüde oklarla bir panel seç ve **Enter** ile aç veya kapat. **Esc** menüden çıkar.
 3. **Ctrl+G** ardından **Tab** ile panele geç. **Tab** ile sonraki açık panele git, **Esc** ile terminale dön.
 4. **Ctrl+G** ardından **z** ile terminali büyüt. Aynı kısayol açık bıraktığın panelleri geri getirir.
-5. Çıkmak için **Ctrl+G** ardından **q** ve **Y** tuşlarına bas. **Esc** veya **Enter** ile iptal edebilirsin.
+5. **Ctrl+G** ardından **q** tuşuna bas. shmate ve içindeki kabuk doğrudan kapanır.
 
 shmate, `$SHELL` ile belirlenen kabuğu etkileşimli giriş modunda açar. Değişken boşsa `/bin/sh` kullanır. Kabuğun başlangıç dosyaları çalışır. **Yalnızca paneller salt okunurdur.** Terminale yazdığın ya da yapıştırdığın komutlar kendi hesabının yetkileriyle çalışır. İlk denemeyi normal kullanıcıyla ayrı bir oturumda yap. shmate ağ portu açmaz, arka plan servisi veya SSH anahtarı yapılandırması gerektirmez.
 
@@ -77,6 +77,26 @@ cp -n config.example.json "$HOME/.config/shmate/config.json"
 
 Belirtmediğin alanlar varsayılan değerlerini korur. Sadece terminalle başlamak için iki alanı da `false`, `bottom` alanını `"none"` yap. Geçersiz ayarlar varsa shmate kabuğu başlatmadan önce hatayı ve dosyanın yolunu gösterir. Değişiklikleri uygulamak için shmate’i yeniden başlat.
 
+## Çıkış ve kısayol ayarları
+
+Aynı JSON dosyasında `confirm_quit` ve `shortcuts` alanlarını kullanabilirsin. Örneğin menüyü **Ctrl+O**, çıkışı **e**, Dosyalar’ı **f** yapmak için şu ayarlar yeterli.
+
+```json
+{
+  "confirm_quit": false,
+  "shortcuts": {
+    "menu": "ctrl+o",
+    "quit": "e",
+    "files": "f"
+  }
+}
+```
+
+- Varsayılan `confirm_quit` değeri `false`. Menüde veya panel odaktayken çıkış tuşu oturumu hemen kapatır. Terminalde tek başına yazdığın harfler kabuğa gider. Onay istersen `true` kullan. Bu durumda **Y** ile çıkabilir, **Esc** veya **Enter** ile vazgeçebilirsin.
+- `menu` için `ctrl+harf` kullan. Terminalde başka tuşlarla karışabilen H, I, J ve M desteklenmez. Menü tuşuna iki kez basarsan tuş kabuğa iletilir.
+- Diğer kısayollar tek bir görünür ASCII karakteri alır. `focus` için ayrıca `"tab"` geçerlidir. Panel seçimi, çıkış, yenileme ve kapatma tuşları panelde doğrudan da çalıştığından gezinmeye ayrılan `j`, `k`, `g`, `G` ile çakışamaz.
+- [Örnek dosyada](config.example.json) tüm kısayollar yer alır. Yalnızca değiştirdiklerini yazabilirsin. Aynı tuşu iki işleme atarsan shmate çakışmayı bildirir. Aşağıdaki tablolar varsayılanları, ekran ise seçtiğin tuşları gösterir.
+
 ## Paneller
 
 | Ctrl+G sonrası | Panel | Gösterilen bilgiler |
@@ -105,9 +125,9 @@ Belirtmediğin alanlar varsayılan değerlerini korur. Sadece terminalle başlam
 | **x**, **d**, **r** | Etkin paneli kapat, ayrıntı düzeyini değiştir veya verileri yenile. |
 | **[** | Terminal geçmişini aç. Oklarla veya Page Up/Down ile gez, Esc ile dön. |
 | **Ctrl+G** | Kabuğa Ctrl+G gönder. |
-| **q** | Çıkış onayını aç. **Y** shmate’i ve kabuğu kapatır. **Esc** veya **Enter** iptal eder. |
+| **q** | shmate’i ve kabuğu hemen kapat. |
 
-**Panelde** Tab ve Shift+Tab ile açık paneller arasında gez. 1–5 ile istediğin paneli aç ve seç. Listelerde oklar veya j/k ile gez, g/G ile başa veya sona git. **x** paneli kapatır, **Esc** veya **Ctrl+C** terminale döner. **q** çıkış onayını açar.
+**Panelde** Tab ve Shift+Tab ile açık paneller arasında gez. 1–5 ile istediğin paneli aç ve seç. Listelerde oklar veya j/k ile gez, g/G ile başa veya sona git. **x** paneli kapatır, **Esc** veya **Ctrl+C** terminale döner. **q** uygulamadan çıkar.
 
 80 sütun veya 24 satırın altında paneller gizlenir. Pencereyi büyüttüğünde yalnızca açık bıraktıkların geri gelir. Kabukta `exit` yazarak veya boş komut satırında **Ctrl+D** ile de çıkabilirsin.
 

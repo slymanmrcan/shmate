@@ -221,7 +221,7 @@ NORMAL (42c)
 
 ### Focus and shortcuts
 
-The shell starts with keyboard focus. The footer shows the Ctrl+G menu and quit shortcut. A focused panel has an accent divider and a `▸` title marker. Its selected row uses reverse video and a `▎` marker. The shell cursor is visible only when the shell owns input and the running program requests a cursor.
+The shell starts with keyboard focus. The footer shows the configured menu and exit keys. The table lists defaults. A focused panel has an accent divider and a `▸` title marker. Its selected row uses reverse video and a `▎` marker. The shell cursor is visible only when the shell owns input and the running program requests a cursor.
 
 | After Ctrl+G | Action |
 | --- | --- |
@@ -235,9 +235,9 @@ The shell starts with keyboard focus. The footer shows the Ctrl+G menu and quit 
 | r | Refresh visible panels. |
 | [ | Browse terminal history with arrows, j/k and Page Up/Down. Esc returns. |
 | Ctrl+G | Pass a literal Ctrl+G to the shell. |
-| q | Close shmate and its shell after confirmation. Y confirms. Esc or Enter cancels. |
+| q | Close shmate and its shell immediately. With `confirm_quit` enabled, Y confirms and Esc or Enter cancels. |
 
-With terminal focus, function keys, Tab and ordinary text go to the shell. With panel focus, Tab and Shift+Tab move between visible panels, 1–5 select a panel, x closes it, r refreshes visible data and q requests exit. Esc or Ctrl+C returns to the terminal. Use arrows or j/k in lists and g/G to jump to the ends. Closing a focused panel moves focus to the next visible one, or to the terminal if none remain.
+With terminal focus, function keys, Tab and ordinary text go to the shell. With panel focus, Tab and Shift+Tab move between visible panels, 1–5 select a panel, x closes it, r refreshes visible data and q exits shmate. Esc or Ctrl+C returns to the terminal. Use arrows or j/k in lists and g/G to jump to the ends. Closing a focused panel moves focus to the next visible one, or to the terminal if none remain.
 
 The Ctrl+G menu uses the existing three footer rows. The top shows navigation and the selected action, the middle lists panels and the bottom shows shortcuts. Neither entering nor canceling the menu resizes the shell.
 

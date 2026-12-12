@@ -72,6 +72,9 @@ func (m *Model) openMenu() {
 }
 
 func (m *Model) requestQuit() tea.Cmd {
+	if !m.confirmQuit {
+		return tea.Quit
+	}
 	m.returnFocus, m.focus = m.focus, FocusQuitConfirm
 	return nil
 }

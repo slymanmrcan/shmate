@@ -1,5 +1,25 @@
 {
   "files": true,
   "system": true,
-  "bottom": "auto"
+  "bottom": "auto",
+  "confirm_quit": false,
+  "shortcuts": {
+    "menu": "ctrl+g",
+    "quit": "q",
+    "files": "1",
+    "system": "2",
+    "ports": "3",
+    "disk": "4",
+    "commands": "5",
+    "focus": "tab",
+    "hide": "z",
+    "reset": "0",
+    "right": "v",
+    "bottom": "h",
+    "stacked": "s",
+    "close": "x",
+    "density": "d",
+    "refresh": "r",
+    "history": "["
+  }
 }
