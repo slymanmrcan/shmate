@@ -58,6 +58,25 @@ sh ./install.sh --from-dir .
 
 Once a [GitHub release](https://github.com/slymanmrcan/shmate/releases) includes `install.sh`, `SHA256SUMS` and both Linux archives, download and review its installer. Use `sh ./install.sh --release` for the latest stable release or `sh ./install.sh --release TAG` for a specific tag starting with `v`, including prereleases. These modes use `curl` over HTTPS. If no release exists yet, use the checkout or transfer your own build above.
 
+## Startup layout
+
+shmate reads `~/.config/shmate/config.json` once on the machine where it runs. Without this file it starts with four panes. It never creates or edits your settings.
+
+To customize the layout, copy the [example](config.example.json) from the project directory. These commands preserve an existing file.
+
+```sh
+mkdir -p "$HOME/.config/shmate"
+cp -n config.example.json "$HOME/.config/shmate/config.json"
+```
+
+| Field | Values |
+| --- | --- |
+| `files` | Show Files on the right with `true` (default) or hide it with `false`. |
+| `system` | Show System on the right with `true` (default) or hide it with `false`. |
+| `bottom` | Choose `"ports"`, `"disk"`, `"commands"` or `"none"`. The default `"auto"` selects Ports on Linux and Disk on macOS. |
+
+Omitted fields keep their defaults. For a shell-only start, set both switches to `false` and `bottom` to `"none"`. Invalid settings produce an error with the file path before shell startup. Restart shmate to apply edits.
+
 ## Panels
 
 | After Ctrl+G | Panel | What it shows |

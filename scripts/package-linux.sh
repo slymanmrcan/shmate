@@ -11,7 +11,7 @@ for arch in amd64 arm64; do
     dir=$stage/$name
     mkdir -p "$dir/docs/references"
     cp "$out/$name" "$dir/shmate"
-    cp LICENSE README.md README.tr.md SECURITY.md CONTRIBUTING.md DESIGN.md "$dir/"
+    cp LICENSE README.md README.tr.md SECURITY.md CONTRIBUTING.md DESIGN.md config.example.json "$dir/"
     cp docs/BRIEF.md docs/ROADMAP.md "$dir/docs/"
     cp docs/references/layout-a-right-split.png "$dir/docs/references/"
 

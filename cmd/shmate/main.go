@@ -41,6 +41,9 @@ func run() error {
 		}
 	}
 	model := app.NewModel()
+	if err := model.LoadConfig(); err != nil {
+		return err
+	}
 	if err := model.StartShell(); err != nil {
 		return err
 	}

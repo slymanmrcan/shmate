@@ -73,7 +73,7 @@
 
 ## 3. Four-pane layout
 
-Start every session with the shell focused. By default, Files and System occupy the right column. The panel below the terminal shows Ports on Linux or Disk on macOS. Each region shows one panel. Ports, Disk and Commands replace each other directly, with no hidden stack.
+Start every session with the shell focused. Read the optional [startup layout](README.md#startup-layout) once before sizing the shell. By default, Files and System occupy the right column. The panel below the terminal shows Ports on Linux or Disk on macOS. Each region shows one panel. Ports, Disk and Commands replace each other directly, with no hidden stack.
 
 ```text
                                               │ FILES        RO  Ctrl+G 1 Close
@@ -92,7 +92,7 @@ Closing either right panel expands its neighbor. Closing both widens the shell a
 
 | Preset | Shortcut | Panels |
 | --- | --- | --- |
-| Startup | `^G 0` | Files, System and the platform default drawer |
+| Startup | `^G 0` | Configured panels or the four-pane default |
 | A | `^G v` | Files at right |
 | B | `^G h` | Current or default drawer at full width |
 | C | `^G s` | Files above System at right |

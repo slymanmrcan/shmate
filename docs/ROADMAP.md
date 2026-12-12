@@ -16,7 +16,7 @@ The [design specification](../DESIGN.md) describes the target product. The [quic
 
 Verified on macOS arm64 with Go 1.27.3. Unit tests, `go vet ./...`, `go test -race ./...`, module verification and native build passed. Local tmux sessions exercised the preview in color, monochrome and ASCII modes. Both Linux targets cross-compiled. See step 6 for current Linux and SSH coverage.
 
-Start with `make run`. Each `^G` means Ctrl+G followed by one key.
+Use the default configuration for these checks and start with `make run`. Each `^G` means Ctrl+G followed by one key.
 
 | Check | Expected result |
 | --- | --- |

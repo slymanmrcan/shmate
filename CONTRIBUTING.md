@@ -26,6 +26,7 @@ On Linux, run `sh scripts/test-install.sh bin` after packaging to check offline 
 | Location | Responsibility |
 | --- | --- |
 | `cmd/shmate` | Terminal checks, nested-session guard, process startup and cleanup |
+| `internal/app/config.go`, `config.example.json` | Optional startup layout and its defaults |
 | `internal/app/model.go`, `keys.go` | Bubble Tea state, event handling and keyboard routing |
 | `internal/app/shell.go` | PTY lifetime, terminal emulation, resize and output |
 | `internal/app/layout.go`, `split.go` | Panel geometry, shortcuts, focus and layout changes |

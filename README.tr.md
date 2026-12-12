@@ -58,6 +58,25 @@ sh ./install.sh --from-dir .
 
 [GitHub Releases](https://github.com/slymanmrcan/shmate/releases) sayfasında `install.sh`, `SHA256SUMS` ve iki Linux arşivini içeren bir sürüm yayımlandığında o sürümün kurulum betiğini indirip incele. En son kararlı sürüm için `sh ./install.sh --release` kullan. Ön sürümler dahil belirli bir sürüm için `sh ./install.sh --release ETİKET` komutunda `ETİKET` yerine `v` ile başlayan sürüm etiketini yaz. Bu yöntemler HTTPS üzerinden `curl` kullanır. Henüz sürüm yoksa kaynak koddan kurabilir veya kendi paketini gönderebilirsin.
 
+## Açılış düzeni
+
+shmate, çalıştığı makinedeki `~/.config/shmate/config.json` dosyasını açılışta bir kez okur. Dosya yoksa dört bölmeli düzeni kullanır. Ayar dosyasını kendiliğinden oluşturmaz veya değiştirmez.
+
+Düzeni özelleştirmek için [örnek dosyayı](config.example.json) proje dizininden kopyalayabilirsin. Aşağıdaki komutlar mevcut ayarlarını korur.
+
+```sh
+mkdir -p "$HOME/.config/shmate"
+cp -n config.example.json "$HOME/.config/shmate/config.json"
+```
+
+| Alan | Değerler |
+| --- | --- |
+| `files` | Sağdaki Dosyalar paneli için `true` veya `false`. Varsayılan `true`. |
+| `system` | Sağdaki Sistem paneli için `true` veya `false`. Varsayılan `true`. |
+| `bottom` | Alt panel için `"ports"`, `"disk"`, `"commands"` veya kapatmak için `"none"`. Varsayılan `"auto"` Linux’ta Portlar’ı, macOS’ta Disk’i açar. |
+
+Belirtmediğin alanlar varsayılan değerlerini korur. Sadece terminalle başlamak için iki alanı da `false`, `bottom` alanını `"none"` yap. Geçersiz ayarlar varsa shmate kabuğu başlatmadan önce hatayı ve dosyanın yolunu gösterir. Değişiklikleri uygulamak için shmate’i yeniden başlat.
+
 ## Paneller
 
 | Ctrl+G sonrası | Panel | Gösterilen bilgiler |
