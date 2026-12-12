@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Glyphs holds strictly single-width UI glyphs with an ASCII fallback.
@@ -38,6 +40,7 @@ type Theme struct {
 	Accent    lipgloss.Style
 	AccentBld lipgloss.Style
 	Info      lipgloss.Style
+	Label     lipgloss.Style
 	OK        lipgloss.Style
 	Warn      lipgloss.Style
 	Err       lipgloss.Style
@@ -50,32 +53,40 @@ type Theme struct {
 	KeyHint         lipgloss.Style
 }
 
-// DefaultTheme builds the 16-color ANSI baseline theme respecting NO_COLOR and locale.
-func DefaultTheme() Theme {
+// DefaultTheme keeps the terminal's own palette on 16-color displays.
+func DefaultTheme(profile colorprofile.Profile, dark bool) Theme {
 	g := detectGlyphs()
 	border := lipgloss.NormalBorder()
 	if g.VRule == "|" {
 		border = lipgloss.ASCIIBorder()
 	}
 
+	complete := lipgloss.Complete(profile)
+	shade := lipgloss.LightDark(dark)
+	tone := func(base ansi.BasicColor, lightHex, darkHex string) lipgloss.Style {
+		rgb := shade(lipgloss.Color(lightHex), lipgloss.Color(darkHex))
+		return lipgloss.NewStyle().Foreground(complete(base, colorprofile.ANSI256.Convert(rgb), rgb))
+	}
+	accent := tone(lipgloss.Cyan, "#00767D", "#5FD7D7")
 	return Theme{
 		Glyphs: g,
 
 		Primary:   lipgloss.NewStyle(),
-		Muted:     lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
+		Muted:     tone(lipgloss.BrightBlack, "#596779", "#94A3B8"),
 		Bold:      lipgloss.NewStyle().Bold(true),
-		Accent:    lipgloss.NewStyle().Foreground(lipgloss.Color("6")),
-		AccentBld: lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true),
-		Info:      lipgloss.NewStyle().Foreground(lipgloss.Color("12")).Bold(true),
-		OK:        lipgloss.NewStyle().Foreground(lipgloss.Color("2")),
-		Warn:      lipgloss.NewStyle().Foreground(lipgloss.Color("3")),
-		Err:       lipgloss.NewStyle().Foreground(lipgloss.Color("1")),
+		Accent:    accent,
+		AccentBld: accent.Bold(true),
+		Info:      tone(lipgloss.BrightBlue, "#195DB7", "#69B4FF").Bold(true),
+		Label:     tone(lipgloss.Magenta, "#793BB7", "#C4A1FF"),
+		OK:        tone(lipgloss.Green, "#10734C", "#62D6A1"),
+		Warn:      tone(lipgloss.Yellow, "#965600", "#FFC56B"),
+		Err:       tone(lipgloss.Red, "#B4213C", "#FF7889"),
 
-		DividerInactive: lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
-		DividerActive:   lipgloss.NewStyle().Foreground(lipgloss.Color("6")),
-		SelectedRow:     lipgloss.NewStyle().Reverse(true).Bold(true),
+		DividerInactive: tone(lipgloss.BrightBlack, "#8D9EB5", "#506480"),
+		DividerActive:   accent,
+		SelectedRow:     accent.Reverse(true).Bold(true),
 		StatusBorder:    border,
-		KeyHint:         lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Bold(true),
+		KeyHint:         accent.Bold(true),
 	}
 }
 

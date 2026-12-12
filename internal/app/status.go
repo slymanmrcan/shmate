@@ -60,7 +60,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		if w < 90 {
 			gap = " "
 		}
-		label = m.theme.AccentBld.Render(m.theme.Glyphs.Active + " " + kind.Label())
+		label = m.panelTitle(kind).Reverse(true).Render(m.theme.Glyphs.Active + " " + kind.Label())
 		hints = []string{hint("Esc", "Terminal"), hint("Tab", "Next pane")}
 		if m.rowCount(kind) > 0 {
 			hints = append(hints, hint("Up/Down", "Move"))
@@ -107,7 +107,7 @@ func (m Model) renderTerminalBar(w int, quit string) string {
 	if m.ctrlDigits {
 		help = "Ctrl + number"
 	}
-	top := line(b.TopLeft+b.Top) + " " + m.theme.AccentBld.Render(m.theme.Glyphs.Active+" TERM") +
+	top := line(b.TopLeft+b.Top) + " " + m.theme.SelectedRow.Render(m.theme.Glyphs.Active+" TERM") +
 		"  " + m.theme.Muted.Render(m.truncate(m.host, 20)) + "  " + m.theme.Bold.Render(help) + " "
 	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(quit)-5)) + " " + quit + " " + line(b.Top+b.Top+b.TopRight)
 	return top + "\n" + m.renderPanelRow(w) + "\n" + line(b.BottomLeft+strings.Repeat(b.Bottom, w-2)+b.BottomRight)
@@ -136,7 +136,7 @@ func (m Model) panelControls(w int) []panelControl {
 			text = m.theme.SelectedRow.Render("[" + key + " " + label + "]")
 		} else {
 			if visible[kind] {
-				text = m.theme.Bold.Underline(true).Render(label)
+				text = m.panelTitle(kind).Underline(true).Render(label)
 			}
 			if key != "" {
 				text = m.hint(key, text)

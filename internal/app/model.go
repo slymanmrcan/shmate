@@ -54,8 +54,9 @@ type Model struct {
 	shell *shellSession
 	Err   error
 
-	theme  ui.Theme
-	colors colorprofile.Profile
+	theme          ui.Theme
+	colors         colorprofile.Profile
+	darkBackground bool
 }
 
 // NewModel opens three panels with input in the shell.
@@ -78,7 +79,8 @@ func NewModel() Model {
 		density:         DensityAuto,
 		selectedRow:     map[PanelKind]int{PanelFiles: 0, PanelPorts: 0, PanelCmds: 0},
 		host:            displayText(host),
-		theme:           ui.DefaultTheme(),
+		theme:           ui.DefaultTheme(colorprofile.Unknown, true),
+		darkBackground:  true,
 	}
 }
 
@@ -105,6 +107,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.ColorProfileMsg:
 		m.colors = msg.Profile
+		m.theme = ui.DefaultTheme(m.colors, m.darkBackground)
+		if m.colors >= colorprofile.ANSI256 {
+			return m, tea.RequestBackgroundColor
+		}
+		return m, nil
+	case tea.BackgroundColorMsg:
+		m.darkBackground = msg.IsDark()
+		m.theme = ui.DefaultTheme(m.colors, m.darkBackground)
 		return m, nil
 	case refreshPanelsMsg:
 		cmd = m.refreshPanels(panelSet{})

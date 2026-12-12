@@ -139,7 +139,7 @@ Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5** ile ilgili paneli açı
 
 - Doğrudan SSH komutuyla başlatıyorsan `ssh -t user@server '~/.local/bin/shmate'` ile etkileşimli terminal ayır.
 - shmate’in zaten çalıştığı uyarısını alırsan önce `exit` ile çık veya yeni bir terminal sekmesi aç. İç kabukta `SHMATE_ACTIVE=1` ayarlanır.
-- Renkler için System panelindeki COLORS satırına bak. Başlatmadan önce `TERM`, `NO_COLOR` ve `tput colors` değerlerini kontrol et. Tek renkli arayüz için `NO_COLOR=1`, ASCII çizgiler için `LC_ALL=C` kullanabilirsin. İç kabuk bu değişkenleri devralır ve `TERM=xterm-256color` kullanır.
+- **Renkler görünmüyorsa** System panelindeki `COLORS` satırına bak. `Monochrome` yazıyorsa shmate’i açtığın terminalde `NO_COLOR=1` veya `TERM=dumb` ayarlı olabilir. 256 renk destekleyen bir terminalde proje dizininden `env -u NO_COLOR TERM=xterm-256color ./bin/shmate` ile tek oturumluk deneme yapabilirsin. İç kabuk her zaman `TERM=xterm-256color` kullanır. ASCII çizgiler için `LC_ALL=C` kullan.
 - Bir panel veri okuyamıyorsa platformu ve erişim kısıtlarını kontrol et. Paneli doldurmak için yetkileri genişletme.
 
 [Katkı rehberi](CONTRIBUTING.md) test ve derleme adımlarını, [yol haritası](docs/ROADMAP.md) tamamlanan ve planlanan özellikleri açıklar.

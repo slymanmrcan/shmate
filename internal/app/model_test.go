@@ -1,7 +1,9 @@
 package app
 
 import (
+	"image/color"
 	"net/netip"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -562,21 +564,71 @@ func TestFilesWithoutColor(t *testing.T) {
 
 func TestSystemColorProfile(t *testing.T) {
 	m := resize(NewModel(), 80, 24)
+	colorCode := regexp.MustCompile(`\x1b\[(?:[0-9]+;)*(?:[349][0-7]|10[0-7]|[34]8;[25];[0-9;]+)m`)
 	for _, test := range []struct {
 		profile colorprofile.Profile
 		want    string
+		code    string
 	}{
-		{colorprofile.ANSI, "ANSI 16"},
-		{colorprofile.ANSI256, "ANSI 256"},
-		{colorprofile.TrueColor, "TrueColor"},
-		{colorprofile.ASCII, "Monochrome"},
-		{colorprofile.NoTTY, "Monochrome"},
+		{colorprofile.ANSI, "ANSI 16", "\x1b[35mHOST"},
+		{colorprofile.ANSI256, "ANSI 256", "\x1b[38;5;"},
+		{colorprofile.TrueColor, "TrueColor", "\x1b[38;2;"},
+		{colorprofile.ASCII, "Monochrome", ""},
+		{colorprofile.NoTTY, "Monochrome", ""},
 	} {
 		next, _ := m.Update(tea.ColorProfileMsg{Profile: test.profile})
 		m = next.(Model)
-		frame := ansi.Strip(m.View().Content)
+		content := m.View().Content
+		if test.code == "" {
+			if colorCode.MatchString(content) {
+				t.Errorf("%s emitted a color sequence", test.profile)
+			}
+		} else if !strings.Contains(content, test.code) {
+			t.Errorf("%s missing color sequence %q", test.profile, test.code)
+		}
+		frame := ansi.Strip(content)
 		if !strings.Contains(frame, "COLORS") || !strings.Contains(frame, test.want) {
 			t.Errorf("missing profile %s in compact system panel", test.want)
+		}
+	}
+}
+
+func TestPanelPalette(t *testing.T) {
+	m := resize(modelWithFiles(), 80, 24)
+	next, cmd := m.Update(tea.ColorProfileMsg{Profile: colorprofile.TrueColor})
+	if cmd == nil {
+		t.Fatal("expected a terminal background query")
+	}
+	m = next.(Model)
+	dark := m.View().Content
+	next, _ = m.Update(tea.BackgroundColorMsg{Color: color.White})
+	m = next.(Model)
+	light := m.View().Content
+	if dark == light || ansi.Strip(dark) != ansi.Strip(light) {
+		t.Fatal("background changes should only change the palette")
+	}
+	for _, kind := range []PanelKind{PanelFiles, PanelSys, m.bottom} {
+		style := m.panelTitle(kind)
+		if !strings.Contains(light, style.Render(kind.Label())) ||
+			!strings.Contains(light, style.Underline(true).Render(panelNames[kind].menu)) {
+			t.Errorf("%s heading and footer should share a color", kind.Label())
+		}
+	}
+}
+
+func TestDiskUsageColors(t *testing.T) {
+	next, _ := NewModel().Update(tea.ColorProfileMsg{Profile: colorprofile.ANSI})
+	m := next.(Model)
+	for _, test := range []struct {
+		pct   int
+		style lipgloss.Style
+	}{
+		{74, m.theme.OK}, {75, m.theme.Warn}, {89, m.theme.Warn}, {90, m.theme.Err}, {100, m.theme.Err},
+	} {
+		line := m.diskUsage(test.pct, 24)
+		if !strings.Contains(line, test.style.Render(strings.Repeat(m.theme.Glyphs.BarFill, test.pct*8/100))) ||
+			lipgloss.Width(line) != 24 {
+			t.Errorf("unexpected usage bar at %d%%: %q", test.pct, line)
 		}
 	}
 }

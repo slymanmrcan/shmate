@@ -139,7 +139,7 @@ Below 80 columns or 24 rows the shell takes over. Resizing back restores only th
 
 - **No interactive terminal** — Open an interactive SSH session. If launching shmate directly with an SSH command, allocate a PTY with `ssh -t user@server '~/.local/bin/shmate'`.
 - **Already running** — Exit the nested shell first or open another terminal tab. shmate sets `SHMATE_ACTIVE=1` in its child shell to prevent accidental nesting.
-- **Colors or borders** — Check the System panel's COLORS row. Before starting shmate, inspect `TERM`, `NO_COLOR` and `tput colors`. The inner shell uses `TERM=xterm-256color`. Try `NO_COLOR=1` for monochrome or `LC_ALL=C` for ASCII interface glyphs. These variables are inherited by the shell.
+- **Colors or borders** — Check the System panel's `COLORS` row. If it shows `Monochrome`, check for `NO_COLOR=1` or `TERM=dumb` in the terminal that launched shmate. On a 256-color terminal, try `env -u NO_COLOR TERM=xterm-256color ./bin/shmate` from the project directory for one session. The inner shell always uses `TERM=xterm-256color`. Use `LC_ALL=C` for ASCII interface glyphs.
 - **No data** — Check the panel's platform requirements and your current namespace. Restricted environments can hide process or filesystem metadata. Keep existing permissions in place.
 
 ## Development

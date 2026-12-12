@@ -35,23 +35,25 @@
 
 ### Color Strategy
 - **Baseline:** 16-color ANSI palette (`0–15`) with `lipgloss.NoColor{}` on default surfaces so shmate inherits the user's SSH terminal theme seamlessly.
-- **Optional TrueColor Enhancement:** Soft hex fallbacks may be enabled when `COLORTERM=truecolor` is detected, strictly for subtle selection highlight and accent tuning.
+- **ANSI 256 and TrueColor** use the dark palette until the terminal reports a light background. ANSI 256 uses the nearest indexed colors. The shell and panel backgrounds stay transparent.
+- Open panels share their heading color with their underlined footer entry. Files uses blue, System purple, Ports green, Disk cyan and Commands amber.
 - **`NO_COLOR` / Monochrome Rule:** Every semantic state (active pane, selected row, warning, error) must also have a structural or attribute cue (`▸`, `▎`, `Bold`, `Reverse`, `!`).
 
 ### Semantic Color Tokens
-| Token | 16-Color ANSI | TrueColor (Optional) | `NO_COLOR` Fallback | Usage |
+| Token | 16-Color ANSI | TrueColor (light / dark) | `NO_COLOR` Fallback | Usage |
 | :--- | :--- | :--- | :--- | :--- |
 | `bg.terminal` | `NoColor` (inherit) | `NoColor` (inherit) | `NoColor` | Main terminal & panel canvas |
-| `bg.select` | `Reverse(true)` | `#242933` (bg) | `Reverse(true)` | Selected list row / active item |
+| `bg.select` | Reverse accent | Reverse accent | `Reverse(true)` | Selected list row / active item |
 | `fg.primary` | `NoColor` (inherit) | `NoColor` (inherit) | Default | Primary text & values |
-| `fg.muted` | ANSI `8` | `#7A828E` | Default | Labels, timestamps, inactive hints |
-| `border.inactive` | ANSI `8` | `#3A414E` | Visible rule | Inactive shared hairline divider |
-| `border.active` | ANSI `6` (Cyan) | `#5FD7D7` | `Bold(true)` | Active panel divider / indicator |
-| `accent.primary` | ANSI `6` (Cyan) | `#5FD7D7` | `Bold + Underline` | Active panel badge and key hints |
-| `status.ok` | ANSI `2` (Green) | `#6CCF7F` | `•` / `OK` | Healthy services, listening ports, low usage |
-| `status.warn` | ANSI `3` (Yellow) | `#E5C07B` | `!` / `WARN` | High disk/CPU (`>= 75%`), caution states |
-| `status.err` | ANSI `1` (Red) | `#E06C75` | `×` / `ERR` | Critical thresholds (`>= 90%`), failed ops |
-| `status.info` | ANSI `12` (Bright blue) | `#61AFEF` | Arrow and `DIR` | Folders |
+| `fg.muted` | ANSI `8` | `#596779` / `#94A3B8` | Default | Metadata and descriptions |
+| `fg.label` | ANSI `5` | `#793BB7` / `#C4A1FF` | Uppercase | System fields |
+| `border.inactive` | ANSI `8` | `#8D9EB5` / `#506480` | Visible rule | Shared hairline divider |
+| `border.active` | ANSI `6` | `#00767D` / `#5FD7D7` | Focus marker in heading | Active panel divider |
+| `accent.primary` | ANSI `6` | `#00767D` / `#5FD7D7` | Bold keys | Shortcuts and selections |
+| `status.ok` | ANSI `2` | `#10734C` / `#62D6A1` | Protocol or percentage | Listening ports, low disk usage |
+| `status.warn` | ANSI `3` | `#965600` / `#FFC56B` | Percentage or warning text | Disk usage from 75% to 89%, caution states |
+| `status.err` | ANSI `1` | `#B4213C` / `#FF7889` | Percentage or `!` | Disk usage at 90% or more, risky commands and errors |
+| `status.info` | ANSI `12` | `#195DB7` / `#69B4FF` | Arrow and `DIR` | Folders |
 
 ### Monospace Text Hierarchy
 - **Panel header** uses one line for the title, read-only indicator and close button, e.g. `▸ FILES    RO  [×]`. With mouse controls disabled, show the menu shortcut in place of the button.

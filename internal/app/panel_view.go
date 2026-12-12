@@ -22,12 +22,30 @@ var commandReference = []struct {
 	{"rm -rf <path>", "[IRREVERSIBLE]", true},
 }
 
+// Match the open panel names in the footer to their headings.
+func (m Model) panelTitle(kind PanelKind) lipgloss.Style {
+	switch kind {
+	case PanelFiles:
+		return m.theme.Info
+	case PanelSys:
+		return m.theme.Label.Bold(true)
+	case PanelPorts:
+		return m.theme.OK.Bold(true)
+	case PanelCmds:
+		return m.theme.Warn.Bold(true)
+	default: // Disk
+		return m.theme.AccentBld
+	}
+}
+
 func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 	innerW := r.W - 2
-	title := m.theme.Bold.Render(kind.Label())
+	titleStyle, label := m.panelTitle(kind), kind.Label()
 	if focused {
-		title = m.theme.AccentBld.Render(m.theme.Glyphs.Active + " " + kind.Label())
+		titleStyle = titleStyle.Reverse(true)
+		label = m.theme.Glyphs.Active + " " + label
 	}
+	title := titleStyle.Render(label)
 	state := "RO"
 	if (kind == PanelFiles || kind == PanelDisk) && m.dirLoading ||
 		kind == PanelPorts && m.portsLoading || kind == PanelSys && m.sysLoading {
@@ -98,23 +116,26 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 		}
 
 	case PanelSys:
+		field := func(label, value string) string {
+			return m.justifyLine(m.theme.Label.Render(label), value, w)
+		}
 		rows = append(rows,
-			m.justifyLine("HOST", m.truncate(m.host, w-6), w),
-			m.justifyLine("OS", runtime.GOOS+" / "+runtime.GOARCH, w),
-			m.justifyLine("CPU", fmt.Sprintf("%d logical", runtime.NumCPU()), w),
+			field("HOST", m.truncate(m.host, w-6)),
+			field("OS", runtime.GOOS+" / "+runtime.GOARCH),
+			field("CPU", fmt.Sprintf("%d logical", runtime.NumCPU())),
 		)
 		if runtime.GOOS == "linux" {
 			rows = append(rows,
-				m.justifyLine("RAM", m.system.memory, w),
-				m.justifyLine("LOAD", m.truncate(m.system.load, w-5), w),
-				m.justifyLine("UP", m.system.uptime, w),
+				field("RAM", m.system.memory),
+				field("LOAD", m.truncate(m.system.load, w-5)),
+				field("UP", m.system.uptime),
 			)
 		}
-		rows = append(rows, m.justifyLine("COLORS", m.colorSummary(), w))
+		rows = append(rows, field("COLORS", m.colorSummary()))
 		if m.shell != nil && m.shell.cmd != nil {
-			rows = append(rows, m.justifyLine("SHELL", displayText(filepath.Base(m.shell.cmd.Path)), w),
-				m.justifyLine("PTY", fmt.Sprintf("%d x %d", m.shell.screen.Width(), m.shell.screen.Height()), w),
-				m.justifyLine("PID", fmt.Sprint(m.shell.cmd.Process.Pid), w))
+			rows = append(rows, field("SHELL", displayText(filepath.Base(m.shell.cmd.Path))),
+				field("PTY", fmt.Sprintf("%d x %d", m.shell.screen.Width(), m.shell.screen.Height())),
+				field("PID", fmt.Sprint(m.shell.cmd.Process.Pid)))
 		}
 
 	case PanelPorts:
@@ -128,38 +149,44 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 		}
 		pct := int(float64(info.used) * 100 / float64(info.total))
 		rows = append(rows,
-			m.justifyLine(m.bar(pct, pct >= 75), fmt.Sprintf("%d%% used", pct), w),
-			m.justifyLine("Used", formatBytes(info.used), w),
-			m.justifyLine("Available", formatBytes(info.available), w),
-			m.justifyLine("Total", formatBytes(info.total), w),
+			m.diskUsage(pct, w),
+			m.justifyLine(m.theme.Accent.Render("Used"), formatBytes(info.used), w),
+			m.justifyLine(m.theme.Accent.Render("Available"), formatBytes(info.available), w),
+			m.justifyLine(m.theme.Accent.Render("Total"), formatBytes(info.total), w),
 		)
 
 	case PanelCmds:
 		rows = append(rows, m.theme.Muted.Render("REFERENCE ONLY"))
 		for i, c := range commandReference {
 			selected := focused && i == sel
+			command, description := m.theme.Accent, m.theme.Muted
 			prefix := "  "
-			switch {
-			case selected && c.risk:
-				prefix = m.theme.Glyphs.SelectBar + m.theme.Glyphs.Warn + " "
-			case selected:
+			if selected {
 				prefix = m.theme.Glyphs.SelectBar + " "
-			case c.risk:
-				prefix = m.theme.Warn.Render(m.theme.Glyphs.Warn) + " "
+			}
+			if c.risk {
+				command, description = m.theme.Err, m.theme.Err.Bold(true)
+				prefix = m.theme.Glyphs.Warn + " "
+				if selected {
+					prefix = m.theme.Glyphs.SelectBar + prefix
+				}
 			}
 			line := m.truncate(prefix+c.cmd, w)
+			if !selected {
+				line = command.Render(line)
+			}
 			if space := w - lipgloss.Width(line) - 2; (d != DensityCompact || w >= 50) && space >= 5 {
 				desc := m.truncate(c.desc, space)
 				if c.risk && space < lipgloss.Width(c.desc) {
 					desc = "!RISK"
 				}
 				if !selected {
-					desc = m.theme.Muted.Render(desc)
+					desc = description.Render(desc)
 				}
 				line = m.justifyLine(line, desc, w)
 			}
 			if selected {
-				line = m.theme.SelectedRow.Render(line)
+				line = command.Bold(true).Reverse(true).Render(line)
 			}
 			rows = append(rows, line)
 		}
@@ -235,17 +262,19 @@ func (m Model) formatFileRow(f fileRow, d Density, w int, selected bool) string 
 	return m.justifyLine(style.Render(" "+marker+" "+name), m.theme.Muted.Render(meta), w)
 }
 
-func (m Model) bar(pct int, warn bool) string {
+func (m Model) diskUsage(pct, w int) string {
 	const width = 8
-	filled := pct * width / 100
-	if filled > width {
-		filled = width
+	filled := min(width, pct*width/100)
+	style := m.theme.OK
+	switch {
+	case pct >= 90:
+		style = m.theme.Err
+	case pct >= 75:
+		style = m.theme.Warn
 	}
-	s := strings.Repeat(m.theme.Glyphs.BarFill, filled) + strings.Repeat(m.theme.Glyphs.BarEmpty, width-filled)
-	if warn {
-		return m.theme.Warn.Render(s)
-	}
-	return m.theme.Accent.Render(s)
+	bar := style.Render(strings.Repeat(m.theme.Glyphs.BarFill, filled)) +
+		m.theme.Muted.Render(strings.Repeat(m.theme.Glyphs.BarEmpty, width-filled))
+	return m.justifyLine(bar, style.Bold(true).Render(fmt.Sprintf("%d%% used", pct)), w)
 }
 
 func (m Model) renderPorts(w, h int, focused bool) []string {
@@ -278,9 +307,11 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 			// Clip the address, keeping the port number readable.
 			local = m.theme.Glyphs.Ellipsis + local[len(local)-width+1:]
 		}
-		line := m.justifyLine("  "+row.proto, local, w)
+		var line string
 		if focused && i == sel {
-			line = m.theme.SelectedRow.Render(m.theme.Glyphs.SelectBar + line[1:])
+			line = m.theme.SelectedRow.Render(m.justifyLine(m.theme.Glyphs.SelectBar+" "+row.proto, local, w))
+		} else {
+			line = m.justifyLine("  "+m.theme.OK.Bold(true).Render(row.proto), local, w)
 		}
 		lines = append(lines, line)
 	}
