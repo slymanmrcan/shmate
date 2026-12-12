@@ -14,12 +14,13 @@ Type `pwd` and press Enter. SMate starts `$SHELL` in a pseudo-terminal, falling 
 
 Running `make run` or `smate` inside SMate prints a reminder and keeps the current session open. To restart, type `exit` first. For a second session, open another terminal tab.
 
-Press **Ctrl+G** using Control (⌃ on Mac), then release both keys. When the bottom bar shows **Next key**, press **1** to open Files or **Esc** to cancel. In the shell, type `cd internal/app` and press Enter. Files follows the shell directory and you can keep typing. Press **Ctrl+G Tab** to navigate the panel and **Esc** to return to the shell.
+Press **Ctrl+G** using Control (⌃ on Mac), then release both keys. Choose a panel with **Left/Right** and press **Enter**. **Esc** cancels. On a fresh session, Files is already highlighted. In the shell, type `cd internal/app` and press Enter. Files follows the shell directory and you can keep typing. Press **Ctrl+G Tab** to navigate the panel and **Esc** to return to the shell.
 
 ## Shortcuts
 
 | Keys | Action |
 | --- | --- |
+| `Ctrl+G`, arrows, Enter | Pick a panel in the footer. The menu keeps the current shell size. |
 | `Ctrl+G 1` through `5` | Show Files, Sys, Ports, Disk or Cmds. Keep the current keyboard focus. |
 | `Ctrl+G v`, `h` or `s` | Use a right pane, bottom drawer or two stacked panes. The last layout needs 120 columns. |
 | `Ctrl+G Tab` | Switch between terminal and panel input. The footer identifies the active input. |
@@ -34,13 +35,26 @@ With a panel focused, use `1`–`5` or `+` to add tabs, `[` and `]` to switch ta
 
 ## Current panels
 
-- **Files** lists up to 256 directory entries with folders first. It reads metadata only. An expanded row shows the numeric owner ID. The `256+` marker indicates a partial listing.
-- **Sys** shows the host, OS, architecture, logical CPU count, shell, process ID and terminal size.
+- **Files** lists up to 256 directory entries with folders first. Folders have a leading arrow, a trailing slash and a `DIR` label. Files show their size. Panes under 44 columns default to compact file rows. Use `Ctrl+G d` to cycle through permissions and numeric owner IDs when space permits. The `256+` marker indicates a partial listing.
+- **Sys** shows the host, OS, architecture, logical CPU count, color profile, shell, process ID and terminal size.
 - **Ports** shows example data marked `DEMO`.
 - **Disk** shows usage for the filesystem containing the shell directory.
 - **Cmds** is a static reference. Selecting a command never runs it.
 
 Files and Disk look up the shell directory through `/usr/sbin/lsof` on macOS or `/proc/<pid>/cwd` on Linux. They refresh when opened and shortly after Enter in the shell. After a long-running command, use `Ctrl+G r` to refresh again. An SSH command inside a local shell leaves these panels attached to the local machine. Start SMate on the remote host for remote data.
+
+## Terminal colors
+
+Press `Ctrl+G`, then `2`. The **COLORS** row shows the outer terminal profile detected by SMate. On a color terminal the five dots sample the palette used for folders (bright blue), shortcuts (cyan), healthy status (green), warnings (yellow) and errors (red). The terminal theme controls the exact shades. The interface uses the same 16-color palette on ANSI 16, ANSI 256 and TrueColor profiles.
+
+If the profile is **Monochrome**, check these values in the SSH shell **before starting SMate**. The shell inside SMate has its own `TERM=xterm-256color`.
+
+```sh
+printf 'TERM=%s  NO_COLOR=%s\n' "$TERM" "${NO_COLOR-}"
+tput colors
+```
+
+`NO_COLOR=1` requests a monochrome interface. If that was unintentional, try `env -u NO_COLOR ./bin/smate` for one session. A missing or dumb `TERM` can also disable colors. Use an interactive SSH terminal with a terminal type that matches your client.
 
 ## Verify and build
 

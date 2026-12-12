@@ -20,8 +20,9 @@ Start with `make run`. Each `^G` means Ctrl+G followed by one key.
 
 | Check | Expected result |
 | --- | --- |
+| Press `^G`, Right, then Enter | System opens. The COLORS row shows the detected profile. Press `^G x` to close the tab. |
 | Press `^G +`, then `1` and run `pwd` | The picker opens, Files appears and the shell still receives input. |
-| Start at 120×36, press `^G 1`, `^G Tab`, `3`, `1` | A right split shows Files and Ports. Files has keyboard focus in normal density. |
+| Start at 120×36, press `^G 1`, `^G Tab`, `3`, `1` | A right split shows Files and Ports. Files has keyboard focus and compact rows. |
 | Press `^G Tab` twice, then `^G Esc` | Focus goes to the terminal and back. Canceling a chord preserves panel focus. |
 | Press `^G x` then `G` | Files closes. Ports selects the last visible entry without waiting for another chord. |
 | Open Cmds with `5`, press `G` | The final command stays selected and its risk marker remains visible. |
@@ -30,7 +31,7 @@ Start with `make run`. Each `^G` means Ctrl+G followed by one key.
 | Expand to 160×45, toggle Zen twice | The two panes and their tabs return. The terminal keeps focus. |
 | Press `^G q` then Enter, repeat with `n` and Esc, finally confirm with `y` | Only the last sequence exits. |
 
-Repeat with `NO_COLOR=1 make run` and `LC_ALL=C make run`. Check that headings, the selected row and warnings remain distinguishable. At 80×24 and above, check that a thin frame surrounds one shortcut row. Below that size the footer uses one unframed row. Press Ctrl+G and check for `Next key`, then Esc to cancel.
+Repeat with `NO_COLOR=1 make run` and `LC_ALL=C make run`. Check that headings, the selected row and warnings remain distinguishable. At 80×24 and above, check that a thin frame surrounds one shortcut row. Below that size the footer uses one unframed row. Press Ctrl+G to see the five panels. Check that the arrow keys only move the highlight and Esc cancels. Verify the folder arrow, slash and DIR label with colors disabled.
 
 ## Step 2 · Terminal checks
 

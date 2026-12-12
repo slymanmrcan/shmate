@@ -44,19 +44,19 @@
 | `bg.terminal` | `NoColor` (inherit) | `NoColor` (inherit) | `NoColor` | Main terminal & panel canvas |
 | `bg.select` | `Reverse(true)` | `#242933` (bg) | `Reverse(true)` | Selected list row / active item |
 | `fg.primary` | `NoColor` (inherit) | `NoColor` (inherit) | Default | Primary text & values |
-| `fg.muted` | ANSI `8` / `Faint` | `#7A828E` | `Faint(true)` | Labels, timestamps, inactive hints |
-| `border.inactive` | ANSI `8` | `#3A414E` | `Faint(true)` | Inactive shared hairline divider |
+| `fg.muted` | ANSI `8` | `#7A828E` | Default | Labels, timestamps, inactive hints |
+| `border.inactive` | ANSI `8` | `#3A414E` | Visible rule | Inactive shared hairline divider |
 | `border.active` | ANSI `6` (Cyan) | `#5FD7D7` | `Bold(true)` | Active panel divider / indicator |
 | `accent.primary` | ANSI `6` (Cyan) | `#5FD7D7` | `Bold + Underline` | Active panel badge, key hints, active tab |
 | `status.ok` | ANSI `2` (Green) | `#6CCF7F` | `•` / `OK` | Healthy services, listening ports, low usage |
 | `status.warn` | ANSI `3` (Yellow) | `#E5C07B` | `!` / `WARN` | High disk/CPU (`>= 75%`), caution states |
 | `status.err` | ANSI `1` (Red) | `#E06C75` | `×` / `ERR` | Critical thresholds (`>= 90%`), failed ops |
-| `status.info` | ANSI `4` (Blue) | `#61AFEF` | `i` | Symlinks, directories, neutral info tags |
+| `status.info` | ANSI `12` (Bright blue) | `#61AFEF` | Arrow and `DIR` | Folders |
 
 ### Monospace Text Hierarchy
 - **Panel Header (1 line max):** `Bold`, concise title + shortcut index (e.g. `▸ [1] FILES` when active, `  [1] FILES` when inactive).
 - **Primary Data / Names:** Default weight, default foreground.
-- **Secondary Metadata (sizes, PIDs, paths, key descriptions):** `Faint` (`fg.muted`).
+- **Secondary Metadata (sizes, PIDs, paths, key descriptions):** `fg.muted` with normal intensity.
 - **Focused / Selected Row:** Left accent bar `▎` + `bg.select` (or `Reverse`).
 - **Shortcut Keycaps (Inline Text Only):** Plain high-contrast text without boxed buttons, e.g. `^Space` or `Alt+1` in `accent.primary` followed by muted label `files`.
 
@@ -88,7 +88,7 @@ nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
 nginx: configuration file /etc/nginx/nginx.conf test is successful
 ubuntu@prod-eu-01:/etc/nginx$ ▌
 ┌────────┬─────────────────────────────────────────────────────────────────────┐
-│ ▸ TERM │ Press Ctrl+G, then  1 Files  2 Sys  3 Ports  4 Disk  5 Cmds  q Quit │
+│ ▸ TERM │           Press Ctrl+G for the menu, then  1 Files  q Quit          │
 └────────┴─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -111,9 +111,9 @@ LAYOUT A — RIGHT VERTICAL SPLIT (70% Terminal │ 30% Dynamic Tab Split)
                                                     │   mime.types                  5.2K   rw-r--
                                                     │ ▎ nginx.conf                  2.4K   rw-r--
                                                     │   proxy_params                180B   rw-r--
-┌─────────────────────┬─────────────────────────────────────────────────────────────────┬─────────────┐
-│ ▸ FILES  prod-eu-01 │ Esc Terminal  Tab Next tab  j/k Move  r Refresh  + Add  x Close │ right  auto │
-└─────────────────────┴─────────────────────────────────────────────────────────────────┴─────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────────────────────────┐
+│ ▸ FILES  prod-eu-01 │      Esc Terminal  Tab Next  Up/Down Move  r Refresh  + Add  x Close       │
+└─────────────────────┴────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -136,9 +136,9 @@ LAYOUT B — BOTTOM HORIZONTAL SPLIT (100%×72% Terminal ─ 100%×28% Compact S
   RAM  ▓▓░░░░░░  4.2/16G (26%)  │ tcp 0.0.0.0:80     1408/nginx │ ▎ error.log               1.8M
   DISK ▓▓▓▓▓▓░░  199/256G (78%) │ tcp 0.0.0.0:443    1408/nginx │   access.log.1          128.0M
   NET  eth0 ↓1.4M/s ↑420K/s     │ tcp 127.0.0.1:5432 1190/pg    │   error.log.1             412K
-┌───────────────────┬────────────────────────────────────────────┬──────────────┐
-│ ▸ SYS  prod-eu-01 │ Esc Terminal  Tab Next tab  + Add  x Close │ bottom  auto │
-└───────────────────┴────────────────────────────────────────────┴──────────────┘
+┌───────────────────┬──────────────────────────────────────────────────────────────────────────────┐
+│ ▸ SYS  prod-eu-01 │                    Esc Terminal  Tab Next  + Add  x Close                    │
+└───────────────────┴──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -163,9 +163,9 @@ LAYOUT C — DUAL STACKED SPLIT (60% Terminal │ 40% Top Split ─ Bottom Split
                                                     │   3 │ pid /run/nginx.pid;
                                                     │   4 │ error_log /var/log/nginx/error.log;
                                                     │   5 │ events { worker_connections 1024; }
-┌────────────────────┬───────────────────────────────────────────────────────────────────┬────────────┐
-│ ▸ CMDS  prod-eu-01 │ Esc Terminal  Tab Switch pane  [ ] Tabs  j/k Move  + Add  x Close │ dual  auto │
-└────────────────────┴───────────────────────────────────────────────────────────────────┴────────────┘
+┌────────────────────┬─────────────────────────────────────────────────────────────────────────────┐
+│ ▸ CMDS  prod-eu-01 │    Esc Terminal  Tab Switch pane  [ ] Tabs  Up/Down Move  + Add  x Close    │
+└────────────────────┴─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -175,7 +175,7 @@ LAYOUT C — DUAL STACKED SPLIT (60% Terminal │ 40% Top Split ─ Bottom Split
 | :--- | :--- | :--- | :--- | :--- |
 | **`< 80×24`** | `100%` Term | Disabled (auto-collapse) | Disabled (auto-collapse) | Disabled (auto-collapse) |
 | **`80×24` (Min)** | `80×21` | 53 + 1 + 26 columns, compact | 13 + 1 + 7 rows | Falls back to A |
-| **`120×36` (Target)** | `120×33` | 84 + 1 + 35 columns, normal | 24 + 1 + 8 rows | 74 + 1 + 45 columns, two 16-row panes |
+| **`120×36` (Target)** | `120×33` | 84 + 1 + 35 columns, compact Files | 24 + 1 + 8 rows | 74 + 1 + 45 columns, two 16-row panes |
 | **`160×45` (Wide)** | `160×42` | 112 + 1 + 47 columns | 30 + 1 + 11 rows | 101 + 1 + 58 columns, expanded |
 
 > **Hard Ratio Rule:** After reserving the footer, keep at least 60% of the remaining area and at least 50 columns × 12 rows for the terminal in split modes. Below 120 columns, C falls back to A and input follows the visible pane. Below 80 columns or 24 rows, hide all panels and return focus to the terminal. Retain tabs across resize. Restoring space alone never steals terminal focus.
@@ -184,7 +184,7 @@ LAYOUT C — DUAL STACKED SPLIT (60% Terminal │ 40% Top Split ─ Bottom Split
 
 ## 4. View Density States (`compact` / `normal` / `expanded`)
 
-Cycle `auto → compact → normal → expanded → auto` with `^G d`. Automatic density uses the full pane width including padding. The bottom drawer defaults to compact regardless of width. A manual choice takes precedence in every layout.
+Cycle `auto → compact → normal → expanded → auto` with `^G d`. Automatic density uses the full pane width including padding. The bottom drawer defaults to compact regardless of width. Files also uses compact rows in panes narrower than 44 columns. A manual choice takes precedence in every layout.
 
 | Density | Trigger / Target Width | Goal | Chrome & Columns |
 | :--- | :--- | :--- | :--- |
@@ -223,7 +223,7 @@ All auxiliary panels are **read-only by design** (`RO`). SMate never mutates fil
   - `compact`: `name` + `size`
   - `normal`: `name` + `size` + `perm (short 6-char or 9-char)`
   - `expanded`: `name` + `size` + `perm` + `owner` + `mtime`
-- **Visual Cues:** Directories end with `/` in `status.info`; symlinks show `→ target` in `expanded`; unreadable entries show `!` + `status.err` (`[EACCES]`).
+- **Visual Cues:** Folders appear first in bold bright blue with a leading `▸` (ASCII `>`), a trailing slash and `DIR` in the size column. Keep the slash when clipping names. Use `!` on unreadable entries. Highlight the final component of the current path in cyan.
 - **Actions (`RO`):** `↑/↓` or `j/k` move, `Enter` open dir or open read-only preview (capped at `64 KiB`, binary-safe sanitized), `Backspace`/`h` parent dir, `/` live filter, `s` cycle sort (`name/size/mtime`), `.` toggle dotfiles, `c` copy path / paste path into shell prompt (never runs Enter).
 
 ---
@@ -298,7 +298,7 @@ NORMAL (42c)
 SMate has two input destinations, terminal and visible panel. The prefix, tab picker and quit prompt temporarily capture keys. Canceling restores the previous destination if it is still visible.
 
 1. **`TERM_FOCUS` (Default):** All keystrokes pass directly to the PTY stdin untouched — **except** the configurable prefix key (`Ctrl+G`, abbreviated `^G`). Pressing `^G ^G` sends a literal `0x07` to the shell.
-2. **`PREFIX_ARMED` (Single-Key Chord):** Triggered by `^G`. The footer highlights `Ctrl+G  Next key` and shows the available actions. Release Ctrl+G and press one key. Esc cancels and restores the previous focus.
+2. **`PREFIX_ARMED` (Panel menu)** opens in the existing footer when Ctrl+G is pressed. Arrow keys move the highlight. Enter opens the highlighted panel, digits 1–5 select directly and Esc cancels. Global shortcuts remain available. The shell retains its size and previous input focus.
 3. **`PANEL_FOCUS`:** Ergonomic single-key navigation inside the active auxiliary panel (`j/k`, `/`, `Enter`, `Tab`, `1–5`). Pressing **`Esc`** always returns focus to `TERM_FOCUS` in one keystroke.
 
 ---
@@ -310,8 +310,8 @@ Every state is distinguishable with **both** ANSI color and monochrome (`NO_COLO
 | :--- | :--- | :--- | :--- | :--- |
 | **`TERM_FOCUS`** | `border.inactive` (dim) | `[1:FILES]` (selected tab) | Shell cursor follows the active program | `▸ TERM` (`accent.primary`, Bold) |
 | **`PANEL_FOCUS`** | `border.active` (cyan / bold) | `▸ 1:FILES` (`accent.primary`, Bold) | Hide shell cursor and use `▎` + `bg.select` on row | `▸ FILES` (`accent.primary`, Bold) |
-| **`PREFIX_ARMED`** | Unchanged | Unchanged | Unchanged | `Ctrl+G  Next key` with an accented frame |
-| **Collapsed Split** | Removed (`0` cells) | Removed (`0` rows) | Full terminal width | `▸ TERM` and `Press Ctrl+G, then` with panel numbers |
+| **`PREFIX_ARMED`** | Unchanged | Unchanged | Unchanged | `Ctrl+G  Panels` with the selection in brackets and reverse video |
+| **Collapsed Split** | Removed (`0` cells) | Removed (`0` rows) | Full terminal width | `▸ TERM` and a Ctrl+G menu hint |
 
 ---
 
@@ -354,7 +354,7 @@ Every state is distinguishable with **both** ANSI color and monochrome (`NO_COLO
 
 ### Bottom Bar Shortcut Hint Rule
 - Use one row of text with a thin frame and vertical separators for the focus, shortcuts and optional layout details. Keep the frame outside the shell grid.
-- Show `Press Ctrl+G, then` with the next keys and their actions. Panel navigation uses direct keys such as `Esc Terminal`. Shorten or drop host and layout details first.
+- Keep the default footer to a menu hint and two common actions. In the panel menu, place navigation on the top rule, the five options on the center row and layout shortcuts on the bottom rule. Preserve these three rows throughout navigation.
 
 ---
 
