@@ -1,4 +1,4 @@
-# Contributing to SMate
+# Contributing to shmate
 
 For bugs, provide a short reproduction with the commit, OS, architecture, Go version, shell, terminal size, local or SSH context and the keys you pressed. Use example paths and anonymized output. For sensitive reports follow [SECURITY.md](SECURITY.md).
 
@@ -19,13 +19,13 @@ make package-linux
 
 The formatting check should print no filenames. The race detector requires a supported host with a C compiler. Linux packages use `CGO_ENABLED=0`. They include a copy of the [MIT license](LICENSE), the project guides and the license notices for linked modules. To verify the archives run `(cd bin && sha256sum -c SHA256SUMS)` on Linux or `(cd bin && shasum -a 256 -c SHA256SUMS)` on macOS.
 
-On Linux, run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads. For a Linux release, attach `bin/install.sh`, `bin/SHA256SUMS` and both `bin/smate-linux-*.tar.gz` archives from the same build.
+On Linux, run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads. For a Linux release, attach `bin/install.sh`, `bin/SHA256SUMS` and both `bin/shmate-linux-*.tar.gz` archives from the same build.
 
 ## Code map
 
 | Location | Responsibility |
 | --- | --- |
-| `cmd/smate` | Terminal checks, nested-session guard, process startup and cleanup |
+| `cmd/shmate` | Terminal checks, nested-session guard, process startup and cleanup |
 | `internal/app/model.go`, `keys.go` | Bubble Tea state, event handling and keyboard routing |
 | `internal/app/shell.go` | PTY lifetime, terminal emulation, resize and output |
 | `internal/app/layout.go`, `split.go` | Panel geometry, tabs, focus and layout changes |

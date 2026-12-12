@@ -1,10 +1,10 @@
-# SMate
+# shmate
 
 [Türkçe](README.tr.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
 
-SMate puts read-only server information beside your interactive shell. Change directories and the file list follows you. Open a second pane to check memory, listening sockets or disk space while keeping the same prompt, history and running shell.
+shmate puts read-only server information beside your interactive shell. Change directories and the file list follows you. Open a second pane to check memory, listening sockets or disk space while keeping the same prompt, history and running shell.
 
-**Early preview.** SMate runs inside a terminal on Linux or macOS. For a remote server, start it **on the server after connecting over SSH**. Running `ssh` inside a local SMate session keeps the panels on the local machine. Linux over SSH still needs end-to-end validation.
+**Early preview.** shmate runs inside a terminal on Linux or macOS. For a remote server, start it **on the server after connecting over SSH**. Running `ssh` inside a local shmate session keeps the panels on the local machine. Linux over SSH still needs end-to-end validation.
 
 ## Install from source
 
@@ -14,19 +14,19 @@ On Linux or macOS, use Go 1.27.5 or newer. Run the installer as your regular use
 git clone https://github.com/slymanmrcan/shmate.git
 cd shmate
 sh ./install.sh
-"$HOME/.local/bin/smate"
+"$HOME/.local/bin/shmate"
 ```
 
-The installer builds the checkout and replaces only the `smate` executable in `~/.local/bin`. It leaves shell profiles alone. If that directory is on your PATH, run `smate` from any interactive terminal. Set `SMATE_INSTALL_DIR` to an absolute directory to change the destination. Re-run the same command to update. To uninstall, remove the installed executable. With Make, use `make install` for the same installation or `make run` to try the checkout without installing.
+The installer builds the checkout and replaces only the `shmate` executable in `~/.local/bin`. It leaves shell profiles alone. If that directory is on your PATH, run `shmate` from any interactive terminal. Set `SHMATE_INSTALL_DIR` to an absolute directory to change the destination. Re-run the same command to update. To uninstall, remove the installed executable. With Make, use `make install` for the same installation or `make run` to try the checkout without installing.
 
 ## First session
 
 1. Press **Ctrl+G**, release both keys, then press **1**. Files opens beside your prompt. You can keep typing.
 2. Run `cd internal/app`. Files now lists the Go sources. At 120 columns or more, press **Ctrl+G** then **s** to add System below Files.
 3. Press **Ctrl+G** then **Tab** to navigate the panels. Press **Esc** to return to your shell.
-4. Type `exit` or press **Ctrl+D** at an empty prompt to leave SMate.
+4. Type `exit` or press **Ctrl+D** at an empty prompt to leave shmate.
 
-SMate starts an interactive login shell using `$SHELL` or `/bin/sh`. Your startup files run as usual. **Only the panels are read-only.** Shell commands and pasted text run with your account's permissions. Use a regular account and try a disposable session first. SMate opens no network listener and requires no agent, service or SSH key configuration.
+shmate starts an interactive login shell using `$SHELL` or `/bin/sh`. Your startup files run as usual. **Only the panels are read-only.** Shell commands and pasted text run with your account's permissions. Use a regular account and try a disposable session first. shmate opens no network listener and requires no agent, service or SSH key configuration.
 
 ## Install on a Linux server
 
@@ -38,17 +38,17 @@ This works before the first GitHub release. On your development machine, build b
 
 ```sh
 make package-linux
-ssh user@server 'mkdir -p smate-setup'
-scp bin/install.sh bin/SHA256SUMS bin/smate-linux-*.tar.gz user@server:smate-setup/
+ssh user@server 'mkdir -p shmate-setup'
+scp bin/install.sh bin/SHA256SUMS bin/shmate-linux-*.tar.gz user@server:shmate-setup/
 ssh user@server
 ```
 
 In the SSH session, run the following commands.
 
 ```sh
-cd ~/smate-setup
+cd ~/shmate-setup
 sh ./install.sh --from-dir .
-"$HOME/.local/bin/smate"
+"$HOME/.local/bin/shmate"
 ```
 
 ### Install a published release
@@ -84,15 +84,15 @@ Use **Control**, including on macOS. Each shortcut starts with Ctrl+G followed b
 | `r` | Refresh visible data. |
 | `[` | Browse earlier terminal output with arrows, j/k or Page Up/Down. Esc returns. |
 | Ctrl+G | Send a literal Ctrl+G to the shell. |
-| `q`, then `y` | Close SMate and its shell. Enter or Esc cancels. |
+| `q`, then `y` | Close shmate and its shell. Enter or Esc cancels. |
 
 In panel focus, use `1`–`5` or `+` to add tabs, `[` and `]` to switch tabs and `x` to close one. Tab cycles tabs in one pane or switches panes in a double split. Navigate lists with j/k, arrows or g/G. Below 80×24 cells, panels hide and the keyboard returns to the shell. Enlarging the window restores the tabs.
 
 ## Troubleshooting
 
-- **No interactive terminal** — Open an interactive SSH session. If launching SMate directly with an SSH command, allocate a PTY with `ssh -t user@server '~/.local/bin/smate'`.
-- **Already running** — Exit the nested shell first or open another terminal tab. SMate sets `SMATE_ACTIVE=1` in its child shell to prevent accidental nesting.
-- **Colors or borders** — Check the System panel's COLORS row. Before starting SMate, inspect `TERM`, `NO_COLOR` and `tput colors`. The inner shell uses `TERM=xterm-256color`. Try `NO_COLOR=1` for monochrome or `LC_ALL=C` for ASCII interface glyphs. These variables are inherited by the shell.
+- **No interactive terminal** — Open an interactive SSH session. If launching shmate directly with an SSH command, allocate a PTY with `ssh -t user@server '~/.local/bin/shmate'`.
+- **Already running** — Exit the nested shell first or open another terminal tab. shmate sets `SHMATE_ACTIVE=1` in its child shell to prevent accidental nesting.
+- **Colors or borders** — Check the System panel's COLORS row. Before starting shmate, inspect `TERM`, `NO_COLOR` and `tput colors`. The inner shell uses `TERM=xterm-256color`. Try `NO_COLOR=1` for monochrome or `LC_ALL=C` for ASCII interface glyphs. These variables are inherited by the shell.
 - **No data** — Check the panel's platform requirements and your current namespace. Restricted environments can hide process or filesystem metadata. Keep existing permissions in place.
 
 ## Development
@@ -101,11 +101,11 @@ In panel focus, use `1`–`5` or `+` to add tabs, `[` and `]` to switch tabs and
 make test
 go vet ./...
 go test -race ./...
-make build          # bin/smate
-make build-linux    # bin/smate-linux-amd64 and bin/smate-linux-arm64
+make build          # bin/shmate
+make build-linux    # bin/shmate-linux-amd64 and bin/shmate-linux-arm64
 make package-linux  # Linux tarballs, installer, notices and bin/SHA256SUMS
 ```
 
 See the [contributor guide](CONTRIBUTING.md) for the code map and checks. The [roadmap](docs/ROADMAP.md) separates implemented behavior from planned work. The [brief](docs/BRIEF.md) and [design specification](DESIGN.md) describe the target experience.
 
-SMate is distributed under the [MIT license](LICENSE). Keep the copyright and permission notice with copies or substantial portions. Linux archives include third-party licenses and notices.
+shmate is distributed under the [MIT license](LICENSE). Keep the copyright and permission notice with copies or substantial portions. Linux archives include third-party licenses and notices.

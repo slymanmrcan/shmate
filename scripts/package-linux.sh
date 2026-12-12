@@ -7,10 +7,10 @@ trap 'rm -rf "$stage"' EXIT
 export LC_ALL=C COPYFILE_DISABLE=1
 
 for arch in amd64 arm64; do
-    name=smate-linux-$arch
+    name=shmate-linux-$arch
     dir=$stage/$name
     mkdir -p "$dir/docs/references"
-    cp "$out/$name" "$dir/smate"
+    cp "$out/$name" "$dir/shmate"
     cp LICENSE README.md README.tr.md SECURITY.md CONTRIBUTING.md DESIGN.md "$dir/"
     cp docs/BRIEF.md docs/ROADMAP.md "$dir/docs/"
     cp docs/references/layout-a-right-split.png "$dir/docs/references/"
@@ -18,7 +18,7 @@ for arch in amd64 arm64; do
     # Collect the modules linked for this target, excluding test dependencies.
     CGO_ENABLED=0 GOOS=linux GOARCH=$arch go list -deps \
         -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' \
-        ./cmd/smate > "$stage/deps"
+        ./cmd/shmate > "$stage/deps"
     sort -u "$stage/deps" > "$stage/modules"
     {
         echo "Go standard library and runtime ($(go env GOVERSION))"
@@ -49,7 +49,7 @@ done
 cp install.sh "$out/install.sh"
 cd "$out"
 if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum smate-linux-amd64.tar.gz smate-linux-arm64.tar.gz install.sh > SHA256SUMS
+    sha256sum shmate-linux-amd64.tar.gz shmate-linux-arm64.tar.gz install.sh > SHA256SUMS
 else
-    shasum -a 256 smate-linux-amd64.tar.gz smate-linux-arm64.tar.gz install.sh > SHA256SUMS
+    shasum -a 256 shmate-linux-amd64.tar.gz shmate-linux-arm64.tar.gz install.sh > SHA256SUMS
 fi

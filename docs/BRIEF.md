@@ -1,7 +1,7 @@
-# SMate — TUI Design Brief
+# shmate — TUI Design Brief
 
 ## 1. Product Context
-- **Name:** SMate (`shmate`)
+- **Name:** shmate
 - **Target runtime:** Native Linux terminal over SSH
 - **Target Stack:** Go — Charm ecosystem (`Bubble Tea` + `Lip Gloss`, plus `Bubbles` where applicable)
 - **Primary Goal:** Keep the real interactive terminal as the dominant working area while providing fast, collapsible operational panels alongside it.

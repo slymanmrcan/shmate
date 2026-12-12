@@ -6,9 +6,9 @@ packages=$(CDPATH= cd "$1" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export HOME="$work/test home"
-unset SMATE_INSTALL_DIR
+unset SHMATE_INSTALL_DIR
 installer=$packages/install.sh
-target=$HOME/.local/bin/smate
+target=$HOME/.local/bin/shmate
 cmp install.sh "$installer"
 
 case $(uname -m) in
@@ -16,7 +16,7 @@ case $(uname -m) in
     aarch64|arm64) arch=arm64 ;;
     *) exit 1 ;;
 esac
-name=smate-linux-$arch
+name=shmate-linux-$arch
 sh "$installer" --from-dir "$packages"
 [ -x "$target" ]
 cmp "$packages/$name" "$target"
@@ -28,7 +28,7 @@ expect_failure() {
         exit 1
     fi
     cmp "$packages/$name" "$target"
-    [ -z "$(find "$HOME/.local/bin" -name '.smate.*' -print)" ]
+    [ -z "$(find "$HOME/.local/bin" -name '.shmate.*' -print)" ]
 }
 
 cp "$packages/SHA256SUMS" "$work/"
@@ -57,19 +57,19 @@ chmod +x "$work/mock/curl"
 export expected_path=latest/download
 expect_failure --release '../wrong'
 expect_failure --release ''
-export SMATE_INSTALL_DIR="$work/custom bin"
+export SHMATE_INSTALL_DIR="$work/custom bin"
 sh "$installer" --release
-cmp "$packages/$name" "$SMATE_INSTALL_DIR/smate"
+cmp "$packages/$name" "$SHMATE_INSTALL_DIR/shmate"
 export expected_path=download/v0.1.0-alpha
-printf 'old version' > "$SMATE_INSTALL_DIR/smate"
+printf 'old version' > "$SHMATE_INSTALL_DIR/shmate"
 sh "$installer" --release v0.1.0-alpha
-cmp "$packages/$name" "$SMATE_INSTALL_DIR/smate"
+cmp "$packages/$name" "$SHMATE_INSTALL_DIR/shmate"
 printf '#!/bin/sh\nexit 22\n' > "$work/mock/curl"
-unset SMATE_INSTALL_DIR
+unset SHMATE_INSTALL_DIR
 expect_failure --release
 
 mkdir "$work/link"
-ln -s "$target" "$work/link/smate"
-SMATE_INSTALL_DIR="$work/link" expect_failure --from-dir "$packages"
-[ -L "$work/link/smate" ]
+ln -s "$target" "$work/link/shmate"
+SHMATE_INSTALL_DIR="$work/link" expect_failure --from-dir "$packages"
+[ -L "$work/link/shmate" ]
 echo 'Installer tests passed'

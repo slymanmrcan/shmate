@@ -1,12 +1,12 @@
-BINARY := smate
+BINARY := shmate
 BIN_DIR := bin
-CMD := ./cmd/smate
+CMD := ./cmd/shmate
 
 .PHONY: help build run install test build-linux package-linux clean
 
 help:
-	@echo "SMate Makefile targets:"
-	@echo "  make run          - Build and launch SMate locally"
+	@echo "shmate Makefile targets:"
+	@echo "  make run          - Build and launch shmate locally"
 	@echo "  make install      - Install from source into ~/.local/bin"
 	@echo "  make build        - Build local binary ($(BIN_DIR)/$(BINARY))"
 	@echo "  make build-linux  - Cross-compile Linux amd64 & arm64 binaries"

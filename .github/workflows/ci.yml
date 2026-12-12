@@ -35,7 +35,7 @@ jobs:
       - run: go vet ./...
       - run: go test -race -timeout 2m ./...
       - run: make build
-      - run: SMATE_INSTALL_DIR="$RUNNER_TEMP/smate-bin" make install
+      - run: SHMATE_INSTALL_DIR="$RUNNER_TEMP/shmate-bin" make install
       - if: runner.os == 'Linux'
         run: |
           make package-linux

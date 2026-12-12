@@ -29,7 +29,7 @@ const (
 	PaneSecondary
 )
 
-// Model is the root Bubble Tea model for SMate.
+// Model is the root Bubble Tea model for shmate.
 type Model struct {
 	width  int
 	height int
@@ -65,7 +65,7 @@ type Model struct {
 	colors colorprofile.Profile
 }
 
-// NewModel initializes SMate in Pure Terminal mode (0 open splits).
+// NewModel initializes shmate in Pure Terminal mode (0 open splits).
 func NewModel() Model {
 	host, _ := os.Hostname()
 	if host == "" {

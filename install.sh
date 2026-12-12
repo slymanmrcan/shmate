@@ -10,13 +10,13 @@ Usage: sh install.sh [--from-dir DIR | --release [TAG]]
   --release [TAG] Download a Linux release from GitHub (default: latest).
   -h, --help      Show this help.
 
-Set SMATE_INSTALL_DIR to an absolute path to override $HOME/.local/bin.
-Reinstalling replaces the smate executable. Shell profiles are left alone.
+Set SHMATE_INSTALL_DIR to an absolute path to override $HOME/.local/bin.
+Reinstalling replaces the shmate executable. Shell profiles are left alone.
 HELP
 }
 
 fail() {
-    printf 'smate: %s\n' "$*" >&2
+    printf 'shmate: %s\n' "$*" >&2
     exit 1
 }
 
@@ -33,7 +33,7 @@ install_archive() {
         aarch64|arm64) arch=arm64 ;;
         *) fail "Unsupported Linux architecture: $(uname -m)" ;;
     esac
-    name=smate-linux-$arch
+    name=shmate-linux-$arch
     archive=$name.tar.gz
 
     if [ "$1" = --from-dir ]; then
@@ -58,7 +58,7 @@ install_archive() {
     [ -n "$expected" ] && [ "$expected" = "${actual%% *}" ] || fail "SHA-256 verification failed for $archive"
 
     # Only stream the named binary. Do not unpack archive paths on the host.
-    tar -xOzf "$stage/$archive" "$name/smate" > "$stage/smate"
+    tar -xOzf "$stage/$archive" "$name/shmate" > "$stage/shmate"
 }
 
 main() {
@@ -70,36 +70,36 @@ main() {
         *) usage >&2; exit 2 ;;
     esac
 
-    dest=${SMATE_INSTALL_DIR:-${HOME:?Set HOME or SMATE_INSTALL_DIR}/.local/bin}
+    dest=${SHMATE_INSTALL_DIR:-${HOME:?Set HOME or SHMATE_INSTALL_DIR}/.local/bin}
     case $dest in
         /*) ;;
-        *) fail "SMATE_INSTALL_DIR must be an absolute path" ;;
+        *) fail "SHMATE_INSTALL_DIR must be an absolute path" ;;
     esac
-    target=$dest/smate
+    target=$dest/shmate
     if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
         fail "Refusing to replace a symlink or special file at $target"
     fi
     mkdir -p "$dest"
-    stage=$(mktemp -d "$dest/.smate.XXXXXXXX")
+    stage=$(mktemp -d "$dest/.shmate.XXXXXXXX")
     trap 'rm -rf "$stage"' EXIT
     trap 'exit 1' HUP INT TERM
 
     if [ "$#" -eq 0 ]; then
         src=$(CDPATH= cd "$(dirname "$0")" && pwd)
-        [ -f "$src/cmd/smate/main.go" ] && [ -f "$src/go.mod" ] ||
+        [ -f "$src/cmd/shmate/main.go" ] && [ -f "$src/go.mod" ] ||
             fail "Source checkout missing. Use --from-dir DIR or --release [TAG]."
         command -v go >/dev/null 2>&1 || fail "Building from source requires Go 1.27.5 or newer."
-        (cd "$src" && GOWORK=off go build -mod=readonly -trimpath -o "$stage/smate" ./cmd/smate)
+        (cd "$src" && GOWORK=off go build -mod=readonly -trimpath -o "$stage/shmate" ./cmd/shmate)
     else
         install_archive "$@"
     fi
 
-    [ -s "$stage/smate" ] || fail "Missing or empty smate executable"
-    chmod 755 "$stage/smate"
-    mv -f "$stage/smate" "$target"
+    [ -s "$stage/shmate" ] || fail "Missing or empty shmate executable"
+    chmod 755 "$stage/shmate"
+    mv -f "$stage/shmate" "$target"
     printf 'Installed %s\n' "$target"
     case :${PATH-}: in
-        *:"$dest":*) printf 'Run smate in an interactive terminal.\n' ;;
+        *:"$dest":*) printf 'Run shmate in an interactive terminal.\n' ;;
         *) printf 'Run %s or add %s to PATH.\n' "$target" "$dest" ;;
     esac
 }

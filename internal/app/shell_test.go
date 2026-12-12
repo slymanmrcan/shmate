@@ -69,10 +69,10 @@ func testShell(t *testing.T) Model {
 }
 
 func TestShellCommandAndExit(t *testing.T) {
-	t.Setenv("SMATE_ACTIVE", "")
+	t.Setenv("SHMATE_ACTIVE", "")
 	m := testShell(t)
 	// The marker cannot be present in the echoed input itself.
-	m.shell.screen.SendText("printf 'result=%s active=%s\\n' 42 \"$SMATE_ACTIVE\"; exit\r")
+	m.shell.screen.SendText("printf 'result=%s active=%s\\n' 42 \"$SHMATE_ACTIVE\"; exit\r")
 	deadline := time.After(5 * time.Second)
 	out := make(chan tea.Msg, 1)
 	read := m.Init()
@@ -87,7 +87,7 @@ func TestShellCommandAndExit(t *testing.T) {
 					t.Fatalf("expected a clean exit, got %v", m.Err)
 				}
 				if !strings.Contains(m.shell.screen.String(), "result=42 active=1") {
-					t.Fatal("missing command output or SMate session marker")
+					t.Fatal("missing command output or shmate session marker")
 				}
 				return
 			}

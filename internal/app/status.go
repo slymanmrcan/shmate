@@ -18,7 +18,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d", m.scroll))
 		hints = []string{hint("Esc", "Terminal"), hint("j/k", "Line"), hint("PgUp/PgDn", "Page")}
 	case FocusQuitConfirm:
-		label = m.theme.Warn.Render("Quit SMate?")
+		label = m.theme.Warn.Render("Quit shmate?")
 		hints = []string{hint("y", "Quit"), hint("Enter/Esc", "Cancel")}
 	case FocusPicker, FocusPrefix:
 		if !rects.Narrow {

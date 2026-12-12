@@ -1,6 +1,6 @@
-# SMate — TUI Design Specification
+# shmate — TUI Design Specification
 
-> **Scope** · Target behavior for SMate. See the [runnable features](README.md) and [implementation roadmap](docs/ROADMAP.md) for current status.  
+> **Scope** · Target behavior for shmate. See the [runnable features](README.md) and [implementation roadmap](docs/ROADMAP.md) for current status.\
 > **Target Stack:** Go (`Bubble Tea` + `Lip Gloss`)  
 > **Environment:** Linux terminal over SSH (monospace character grid)
 
@@ -34,7 +34,7 @@
 ## 2. Visual System (ANSI & Lip Gloss Tokens)
 
 ### Color Strategy
-- **Baseline:** 16-color ANSI palette (`0–15`) with `lipgloss.NoColor{}` on default surfaces so SMate inherits the user's SSH terminal theme seamlessly.
+- **Baseline:** 16-color ANSI palette (`0–15`) with `lipgloss.NoColor{}` on default surfaces so shmate inherits the user's SSH terminal theme seamlessly.
 - **Optional TrueColor Enhancement:** Soft hex fallbacks may be enabled when `COLORTERM=truecolor` is detected, strictly for subtle selection highlight and accent tuning.
 - **`NO_COLOR` / Monochrome Rule:** Every semantic state (active pane, selected row, warning, error) must also have a structural or attribute cue (`▸`, `▎`, `Bold`, `Reverse`, `!`).
 
@@ -206,7 +206,7 @@ COMPACT (26c)             NORMAL (38c)                        EXPANDED (58c)
 
 ## 5. Panel Specifications
 
-All auxiliary panels are **read-only by design** (`RO`). SMate never mutates files, kills processes, or auto-executes commands behind the user's back.
+All auxiliary panels are **read-only by design** (`RO`). shmate never mutates files, kills processes, or auto-executes commands behind the user's back.
 
 ### 5.1 Terminal (Primary Pane)
 - **Role:** Real interactive login shell (`/bin/bash`, `/bin/zsh`, `$SHELL`) running inside a PTY (`creack/pty` + virtual terminal buffer).
@@ -271,7 +271,7 @@ NORMAL (36c)
 ---
 
 ### 5.6 Panel `5:CMDS` (Command References)
-- **Data Source:** Embedded curated static reference catalog (YAML/JSON compiled into binary) + optional user `~/.config/smate/commands.yaml`.
+- **Data Source:** Embedded curated static reference catalog (YAML/JSON compiled into binary) + optional user `~/.config/shmate/commands.yaml`.
 - **Strict Safety Guarantee:** **Reference only — NEVER auto-executes.** Optional `i` key inserts the command text into the terminal input buffer *without* trailing newline so the user always reviews and presses `Enter` manually.
 - **Categories (Single-Column Flat Filterable List):** `files`, `storage`, `network`, `systemd`, `docker`, `logs`, `processes`, `security`.
 - **Views by Density:**
@@ -295,7 +295,7 @@ NORMAL (42c)
 ## 6. Focus, Active Indicators & Keyboard Navigation
 
 ### Focus State Machine (Zero Shell Conflicts)
-SMate has two input destinations, terminal and visible panel. The prefix, tab picker and quit prompt temporarily capture keys. Canceling restores the previous destination if it is still visible.
+shmate has two input destinations, terminal and visible panel. The prefix, tab picker and quit prompt temporarily capture keys. Canceling restores the previous destination if it is still visible.
 
 1. **`TERM_FOCUS` (Default):** All keystrokes pass directly to the PTY stdin untouched — **except** the configurable prefix key (`Ctrl+G`, abbreviated `^G`). Pressing `^G ^G` sends a literal `0x07` to the shell.
 2. **`PREFIX_ARMED` (Panel menu)** opens in the existing footer when Ctrl+G is pressed. Arrow keys move the highlight. Enter opens the highlighted panel, digits 1–5 select directly and Esc cancels. Global shortcuts remain available. The shell retains its size and previous input focus.
@@ -330,7 +330,7 @@ Every state is distinguishable with **both** ANSI color and monochrome (`NO_COLO
 | `^G [` | Browse terminal scrollback | Use arrows or j/k for lines, Page Up/Down for pages and Esc to return |
 | `^G r` | Refresh Files and Disk | Only visible panels request data |
 | `^G ^G` | Pass literal `Ctrl+G` to terminal | Standard prefix escape |
-| `^G q` | Quit SMate (inline `[y/N]` prompt in bottom bar) | Only `y` or `Y` exits. Enter, Esc and other keys cancel. |
+| `^G q` | Quit shmate (inline `[y/N]` prompt in bottom bar) | Only `y` or `Y` exits. Enter, Esc and other keys cancel. |
 
 ### Panel-Scoped Keybindings (Active Only in `PANEL_FOCUS`)
 | Key | Scope | Action |
@@ -409,7 +409,7 @@ type AppModel struct {
 4. **Hard Clipping in `View()`:** Every pane render passes through `lipgloss.NewStyle().Width(r.W).Height(r.H).MaxWidth(r.W).MaxHeight(r.H)` before `lipgloss.JoinHorizontal` / `lipgloss.JoinVertical` so a stray long filename or log line can never corrupt the split alignment.
 
 ### SSH Performance & Resource Rules
-- **Pause Hidden Tickers:** `SysModel` (`2s`) and `PortsModel` (`3s`) only emit `tea.Tick` commands while actually visible in an open split. In Pure Terminal mode, SMate's idle CPU overhead is effectively `0%`.
+- **Pause Hidden Tickers:** `SysModel` (`2s`) and `PortsModel` (`3s`) only emit `tea.Tick` commands while actually visible in an open split. In Pure Terminal mode, shmate's idle CPU overhead is effectively `0%`.
 - **Single-Pass Frame Render:** Compose panes using shared 1-cell divider strings (`strings.Repeat("│\n", bodyH)`) — never wrap panes in 4-sided `lipgloss.NormalBorder()` boxes.
 - **Locale / ASCII Fallback:** Detect UTF-8 support (`LC_ALL`/`LANG`); if non-UTF-8, swap box-drawing glyphs (`│`, `─`, `├`, `▸`, `▎`, `▓`, `░`) to pure ASCII (`|`, `-`, `+`, `>`, `|`, `#`, `-`) via a single `GlyphSet` struct.
 

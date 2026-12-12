@@ -1,4 +1,4 @@
-# SMate implementation roadmap
+# shmate implementation roadmap
 
 The [design specification](../DESIGN.md) describes the target product. The [quick start](../README.md) covers the current build. Complete each step with its checks before marking it done.
 

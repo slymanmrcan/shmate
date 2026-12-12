@@ -283,7 +283,7 @@ func TestStatusShortcuts(t *testing.T) {
 		m = press(m, "+")
 		check("Add tab", "5 Commands", "Esc Cancel")
 		m = press(m, "Esc", "^G", "q")
-		check("Quit SMate?", "y Quit", "Enter/Esc Cancel")
+		check("Quit shmate?", "y Quit", "Enter/Esc Cancel")
 	}
 }
 

@@ -41,8 +41,8 @@ func (m *Model) StartShell() error {
 	}
 	cmd := exec.Command(path, "-i")
 	cmd.Args[0] = "-" + filepath.Base(path)
-	// Only this shell and its descendants should reject a nested SMate.
-	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "SMATE_ACTIVE=1")
+	// Only this shell and its descendants should reject a nested shmate.
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color", "SHMATE_ACTIVE=1")
 	size := m.rects().Term
 	master, err := pty.StartWithSize(cmd, winsize(size))
 	if err != nil {
