@@ -1,0 +1,56 @@
+package app
+
+import (
+	"net/netip"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestDarwinMemory(t *testing.T) {
+	info := systemSnapshot()
+	if !strings.Contains(info.memory, " / ") {
+		t.Fatalf("expected macOS used and total memory, got %q", info.memory)
+	}
+	m := NewModel()
+	m.system = info
+	if !strings.Contains(m.View().Content, info.memory) {
+		t.Fatal("the System panel should show RAM on macOS")
+	}
+}
+
+func TestLsofPorts(t *testing.T) {
+	listener := "f9\ntIPv4\nPTCP\nn127.0.0.1:8080\n"
+	got := parseLsofPorts("p12\n" + listener + "p13\n" + listener +
+		"f4\ntIPv6\nPTCP\nn[::1]:443\n" +
+		"f5\ntIPv4\nPUDP\nn*:53\n" +
+		"f6\ntIPv6\nPUDP\nn*:5353\n" +
+		"f7\ntIPv4\nPUDP\nn*:*\n" +
+		"f8\ntIPv4\nPUDP\nn127.0.0.1:1234->127.0.0.1:53\n")
+	want := []portRow{
+		{"udp", netip.MustParseAddrPort("0.0.0.0:53")},
+		{"tcp6", netip.MustParseAddrPort("[::1]:443")},
+		{"udp6", netip.MustParseAddrPort("[::]:5353")},
+		{"tcp", netip.MustParseAddrPort("127.0.0.1:8080")},
+	}
+	if got.partial || got.unavailable || !slices.Equal(got.rows, want) {
+		t.Fatalf("unexpected lsof rows: %+v", got)
+	}
+}
+
+func TestLsofPortLimits(t *testing.T) {
+	const prefix = "f4\ntIPv4\nPTCP\nn"
+	for _, input := range []string{"f1\nn*:53\n", prefix + "*:65536\n", prefix + "*:80", prefix + "[::1]:80\n"} {
+		if got := parseLsofPorts(input); !got.partial || len(got.rows) != 0 {
+			t.Errorf("accepted malformed record %q", input)
+		}
+	}
+	var data strings.Builder
+	for n := 1; n <= maxPortRows+1; n++ {
+		data.WriteString(prefix + "*:" + strconv.Itoa(n) + "\n")
+	}
+	if got := parseLsofPorts(data.String()); !got.partial || len(got.rows) != maxPortRows {
+		t.Fatalf("partial=%v, rows=%d", got.partial, len(got.rows))
+	}
+}

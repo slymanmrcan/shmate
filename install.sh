@@ -88,7 +88,7 @@ main() {
         src=$(CDPATH= cd "$(dirname "$0")" && pwd)
         [ -f "$src/cmd/shmate/main.go" ] && [ -f "$src/go.mod" ] ||
             fail "Source checkout missing. Use --from-dir DIR or --release [TAG]."
-        command -v go >/dev/null 2>&1 || fail "Building from source requires Go 1.27.5 or newer."
+        command -v go >/dev/null 2>&1 || fail "Building from source requires Go 1.26.0 or newer."
         (cd "$src" && GOWORK=off go build -mod=readonly -trimpath -o "$stage/shmate" ./cmd/shmate)
     else
         install_archive "$@"

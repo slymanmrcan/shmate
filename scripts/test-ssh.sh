@@ -1,0 +1,106 @@
+#!/bin/sh
+# Run as a normal user in a disposable Linux environment with OpenSSH and tmux.
+set -eu
+[ "$(id -u)" -ne 0 ] || { echo "Run the SSH test as a regular user." >&2; exit 1; }
+umask 077
+# sshd checks ownership up to the home directory for AuthorizedKeysFile.
+work=$(mktemp -d "$HOME/shmate-ssh.XXXXXXXX")
+server=
+port=$((20000 + $$ % 20000))
+
+mux() { tmux -S "$work/tmux" -f /dev/null "$@"; }
+cleanup() {
+    mux kill-server 2>/dev/null || :
+    if [ -n "$server" ]; then
+        kill "$server" 2>/dev/null || :
+        wait "$server" || :
+    fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+cp "${1:-bin/shmate}" "$work/shmate"
+mkdir "$work/fixture"
+printf 'ssh fixture\n' > "$work/fixture/panel-check.txt"
+
+# Only the ephemeral client key can log in. Pin the host key before connecting.
+ssh-keygen -q -t ed25519 -N '' -f "$work/host"
+ssh-keygen -q -t ed25519 -N '' -f "$work/client"
+printf '[127.0.0.1]:%s %s\n' "$port" "$(cat "$work/host.pub")" > "$work/known_hosts"
+/usr/sbin/sshd -D -e -f /dev/null -h "$work/host" -p "$port" \
+    -o ListenAddress=127.0.0.1 -o PidFile=none \
+    -o AllowUsers="$(id -un)" -o AuthenticationMethods=publickey \
+    -o AuthorizedKeysFile="${work##*/}/client.pub" -o DisableForwarding=yes 2>"$work/log" &
+server=$!
+
+wait_for() {
+    for attempt in $(seq 1 100); do
+        if mux capture-pane -p 2>/dev/null | grep -Fq -- "$1"; then return; fi
+        sleep .1
+    done
+    echo "Missing from SSH terminal: $1" >&2
+    cat "$work/log" >&2
+    mux capture-pane -p >&2 || :
+    exit 1
+}
+
+# A single SSH PTY runs both modes. Check its line discipline after each exit.
+cat > "$work/run" <<'RUN'
+set -eu
+cd "$(dirname "$0")"
+export HOME="$PWD" SHELL=/bin/bash
+before=$(stty -g)
+./shmate
+[ "$(stty -g)" = "$before" ]
+NO_COLOR=1 LC_ALL=C SHELL=/missing ./shmate --production
+[ "$(stty -g)" = "$before" ]
+echo 'SSH terminal restored'
+RUN
+
+for attempt in $(seq 1 50); do
+    if grep -q 'Server listening' "$work/log"; then break; fi
+    kill -0 "$server" 2>/dev/null || { cat "$work/log" >&2; exit 1; }
+    sleep .1
+done
+mux new-session -d -x 120 -y 36 env TERM=xterm-256color ssh -tt -F /dev/null \
+    -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
+    -o IdentitiesOnly=yes -o IdentityAgent=none -i "$work/client" -p "$port" 127.0.0.1 "sh ${work##*/}/run"
+mux set-option remain-on-exit on
+wait_for "127.0.0.1:$port"
+wait_for "RAM"
+mux send-keys 'cd fixture' Enter
+wait_for 'panel-check.txt'
+mux send-keys 'printf "kept-%s\n" line'
+wait_for 'kept-%s'
+mux send-keys C-g 4
+wait_for 'Available'
+mux send-keys C-g 3
+wait_for 'PORTS'
+mux send-keys Enter
+wait_for 'kept-line'
+mux send-keys 'stty size' Enter
+wait_for '24 84'
+mux resize-window -x 79 -y 23
+wait_for 'narrow'
+mux send-keys 'stty size' Enter
+wait_for '22 79'
+mux resize-window -x 120 -y 36
+wait_for 'FILES'
+mux send-keys 'less panel-check.txt' Enter
+wait_for 'ssh fixture'
+mux send-keys q
+wait_for 'kept-line'
+mux send-keys C-g q
+wait_for 'Quit shmate and close its shell?'
+mux send-keys Y
+wait_for 'PROD'
+wait_for 'Read-only. No shell'
+wait_for 'Monochrome'
+wait_for '+--'
+mux send-keys 'touch sentinel' Enter
+mux send-keys r q
+wait_for 'Quit shmate?'
+mux send-keys Y
+wait_for 'SSH terminal restored'
+[ ! -e "$work/sentinel" ]
+echo 'SSH tests passed'

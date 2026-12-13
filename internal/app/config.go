@@ -132,9 +132,7 @@ func (m *Model) LoadConfig() error {
 			}
 		case "bottom":
 			switch value {
-			case "auto":
-				layout.bottom = defaultDrawer()
-			case "ports":
+			case "auto", "ports":
 				layout.bottom = PanelPorts
 			case "disk":
 				layout.bottom = PanelDisk

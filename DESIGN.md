@@ -75,7 +75,7 @@
 
 ## 3. Four-pane layout
 
-Start every session with the shell focused. Read the optional [startup layout](README.md#startup-layout) once before sizing the shell. By default, Files and System occupy the right column. The panel below the terminal shows Ports on Linux or Disk on macOS. Each region shows one panel. Ports, Disk and Commands replace each other directly, with no hidden stack.
+Start every session with the shell focused. Read the optional [startup layout](README.md#startup-layout) once before sizing the shell. By default, Files and System occupy the right column. Ports opens below the terminal on both Linux and macOS. Each region shows one panel. Ports, Disk and Commands replace each other directly, with no hidden stack.
 
 ```text
                                               │ FILES                   RO  [×]
@@ -156,7 +156,7 @@ All auxiliary panels are **read-only by design** (`RO`). shmate never mutates fi
 ---
 
 ### 5.3 Panel `2:SYS` (System Information)
-- **Data Source:** Pure Linux `/proc` reads (`/proc/stat`, `/proc/meminfo`, `/proc/loadavg`, `/proc/uptime`, `/proc/net/dev`) — zero external binaries spawned.
+- Linux reads `/proc` directly. macOS estimates RAM usage from physical memory, free pages and file-backed pages via `sysctl`.
 - **Refresh Cadence:** `2s` ticker while visible; **paused (`0%` CPU)** when collapsed or in Pure Terminal mode.
 - **Content by Density:**
   - `compact`: 4 lines — `CPU` bar + %, `RAM` used/total, `DISK /` %, `NET` rx/tx.
@@ -177,7 +177,7 @@ NORMAL (36c)
 ---
 
 ### 5.4 Panel `3:PORTS` (Listening Sockets)
-- **Data Source:** `/proc/net/tcp`, `/proc/net/tcp6`, `/proc/net/udp` (+ `/proc/[pid]/fd` best-effort process attribution when permitted; falls back cleanly to `-` without root).
+- Linux reads the TCP and UDP socket tables under `/proc/net`. macOS reads numeric socket fields from `/usr/sbin/lsof` with a two-second timeout. Both platforms limit the list to 256 rows.
 - **Refresh Cadence:** `3s` while visible, `r` manual refresh; paused when hidden.
 - **Columns by Density:**
   - `compact`: `proto:port` + `proc` (e.g. `tcp :443   nginx`)

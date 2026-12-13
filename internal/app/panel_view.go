@@ -123,10 +123,10 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 			field("HOST", m.truncate(m.host, w-6)),
 			field("OS", runtime.GOOS+" / "+runtime.GOARCH),
 			field("CPU", fmt.Sprintf("%d logical", runtime.NumCPU())),
+			field("RAM", m.system.memory),
 		)
 		if runtime.GOOS == "linux" {
 			rows = append(rows,
-				field("RAM", m.system.memory),
 				field("LOAD", m.truncate(m.system.load, w-5)),
 				field("UP", m.system.uptime),
 			)
@@ -289,9 +289,6 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 		lines = append(lines, m.theme.Warn.Render("Partial list"))
 	}
 	if len(m.ports.rows) == 0 {
-		if runtime.GOOS != "linux" {
-			return []string{m.theme.Muted.Render("Requires Linux /proc")}
-		}
 		if !m.ports.partial {
 			lines = append(lines, m.theme.Muted.Render("No matching sockets"))
 		}

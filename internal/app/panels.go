@@ -1,11 +1,6 @@
 package app
 
-import (
-	"os"
-	"runtime"
-
-	tea "charm.land/bubbletea/v2"
-)
+import tea "charm.land/bubbletea/v2"
 
 // PanelKind identifies one of the 5 read-only auxiliary panels.
 type PanelKind int
@@ -59,15 +54,13 @@ func (m *Model) refreshPanels(before panelSet) tea.Cmd {
 	if now[PanelFiles] && !before[PanelFiles] || now[PanelDisk] && !before[PanelDisk] {
 		dir = m.refreshDirectory()
 	}
-	if runtime.GOOS == "linux" {
-		if now[PanelSys] && !before[PanelSys] && !m.sysLoading {
-			m.sysLoading = true
-			sys = func() tea.Msg { return readSystem(os.DirFS("/proc")) }
-		}
-		if now[PanelPorts] && !before[PanelPorts] && !m.portsLoading {
-			m.portsLoading = true
-			ports = func() tea.Msg { return readPorts(os.DirFS("/proc/net")) }
-		}
+	if now[PanelSys] && !before[PanelSys] && !m.sysLoading {
+		m.sysLoading = true
+		sys = func() tea.Msg { return systemSnapshot() }
+	}
+	if now[PanelPorts] && !before[PanelPorts] && !m.portsLoading {
+		m.portsLoading = true
+		ports = func() tea.Msg { return portsSnapshot() }
 	}
 	return tea.Batch(dir, sys, ports)
 }

@@ -1,19 +1,10 @@
 package app
 
-import "runtime"
-
 // Files and System share the right column. The drawer has a single owner,
 // so closing it cannot reveal an older panel underneath.
 type panelLayout struct {
 	filesOpen, systemOpen bool
 	bottom                PanelKind // zero when the drawer is closed
-}
-
-func defaultDrawer() PanelKind {
-	if runtime.GOOS == "linux" {
-		return PanelPorts
-	}
-	return PanelDisk
 }
 
 func (m *Model) openPanel(kind PanelKind) {
@@ -97,7 +88,7 @@ func (m *Model) setLayout(key string) {
 	case m.shortcuts["bottom"]:
 		m.filesOpen, m.systemOpen = false, false
 		if m.bottom == 0 {
-			m.bottom = defaultDrawer()
+			m.bottom = PanelPorts
 		}
 		m.activePanel = m.bottom
 	case m.shortcuts["reset"]:

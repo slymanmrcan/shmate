@@ -45,7 +45,7 @@ func (m *Model) refreshDirectory() tea.Cmd {
 	}
 	m.dirLoading = true
 	if m.readOnly() {
-		// No shell PID to inspect, and no need to invoke lsof on macOS.
+		// The read-only view has no shell PID to inspect.
 		return func() tea.Msg {
 			path, _ := os.Getwd()
 			return readDirectory(path, files)

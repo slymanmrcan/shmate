@@ -4,7 +4,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -239,8 +238,8 @@ func TestInitialPanelRefresh(t *testing.T) {
 	if cmd == nil || !m.dirLoading || m.dirRefreshPending {
 		t.Fatal("startup should request directory data once")
 	}
-	if runtime.GOOS == "linux" && (!m.sysLoading || !m.portsLoading) {
-		t.Fatal("startup should request Linux system and socket data")
+	if !m.sysLoading || !m.portsLoading {
+		t.Fatal("startup should request system and socket data")
 	}
 	m = press(m, "^G", "z")
 	if _, cmd := m.Update(refreshPanelsMsg{}); cmd != nil {

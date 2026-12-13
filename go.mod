@@ -1,6 +1,6 @@
 module github.com/slymanmrcan/shmate
 
-go 1.27.5
+go 1.26.0
 
 require (
 	charm.land/bubbletea/v2 v2.3.0
@@ -10,6 +10,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/creack/pty v1.1.24
+	golang.org/x/sys v0.47.0
 )
 
 require (
@@ -26,5 +27,4 @@ require (
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/xo/terminfo v1.0.0 // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
 )

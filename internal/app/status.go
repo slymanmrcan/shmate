@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -76,7 +75,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		if m.rowCount(kind) > 0 {
 			hints = append(hints, hint("Up/Down", "Move"))
 		}
-		if kind == PanelFiles || kind == PanelDisk || runtime.GOOS == "linux" && (kind == PanelPorts || kind == PanelSys) {
+		if kind != PanelCmds {
 			hints = append(hints, hint(m.shortcuts["refresh"], "Refresh"))
 		}
 		hints = append(hints, hint(m.shortcuts["close"], "Close panel"))

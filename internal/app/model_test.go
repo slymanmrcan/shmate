@@ -4,7 +4,6 @@ import (
 	"image/color"
 	"net/netip"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -203,17 +202,12 @@ func fixturePorts() portsInfo {
 
 func TestDefaultPanesAndShortcuts(t *testing.T) {
 	m := NewModel()
-	drawer := PanelDisk
-	if runtime.GOOS == "linux" {
-		drawer = PanelPorts
-	}
-	want := panelSet{PanelFiles: true, PanelSys: true}
-	want[drawer] = true
-	if m.focus != FocusTerm || m.visiblePanels() != want || m.bottom != drawer {
+	want := panelSet{PanelFiles: true, PanelSys: true, PanelPorts: true}
+	if m.focus != FocusTerm || m.visiblePanels() != want || m.bottom != PanelPorts {
 		t.Fatalf("startup panels %v, focus %d", m.visiblePanels(), m.focus)
 	}
 	closed := press(m, "^G", "1")
-	if closed.filesOpen || closed.rects().System.H != 33 || closed.bottom != drawer || closed.focus != FocusTerm {
+	if closed.filesOpen || closed.rects().System.H != 33 || closed.bottom != PanelPorts || closed.focus != FocusTerm {
 		t.Error("Ctrl+G 1 failed to close only Files")
 	}
 	if reopened := press(closed, "^G", "1"); reopened.visiblePanels() != want || reopened.focus != FocusTerm {

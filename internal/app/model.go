@@ -76,7 +76,7 @@ func NewModel() Model {
 	if host == "" {
 		host = "localhost"
 	}
-	startup := panelLayout{filesOpen: true, systemOpen: true, bottom: defaultDrawer()}
+	startup := panelLayout{filesOpen: true, systemOpen: true, bottom: PanelPorts}
 	return Model{
 		width:           120,
 		height:          36,

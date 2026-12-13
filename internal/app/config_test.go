@@ -44,8 +44,8 @@ func TestStartupConfigAndReset(t *testing.T) {
 		want   panelLayout
 		active PanelKind
 	}{
-		{string(example), panelLayout{true, true, defaultDrawer()}, PanelFiles},
-		{`{"files":false}`, panelLayout{false, true, defaultDrawer()}, PanelSys},
+		{string(example), panelLayout{true, true, PanelPorts}, PanelFiles},
+		{`{"files":false}`, panelLayout{false, true, PanelPorts}, PanelSys},
 		{`{"system":false,"bottom":"disk"}`, panelLayout{true, false, PanelDisk}, PanelFiles},
 		{`{"bottom":"ports"}`, panelLayout{true, true, PanelPorts}, PanelFiles},
 		{`{"files":false,"system":false,"bottom":"commands"}`, panelLayout{false, false, PanelCmds}, PanelCmds},

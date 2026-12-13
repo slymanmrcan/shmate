@@ -4,7 +4,7 @@ For bugs, provide a short reproduction with the commit, OS, architecture, Go ver
 
 ## Build and test
 
-Use Go 1.27.5 or newer and Make. The shell tests start a real PTY with `/bin/sh`. The Linux socket test opens an ephemeral loopback listener and closes it when the test finishes. Use a development machine or an isolated test environment.
+Use Go 1.26.0 or newer and Make. The shell tests start a real PTY with `/bin/sh`. The socket test opens an ephemeral loopback listener and closes it when the test finishes. Use a development machine or an isolated test environment.
 
 ```sh
 gofmt -l cmd internal
@@ -21,6 +21,8 @@ The formatting check should print no filenames. The race detector requires a sup
 
 On Linux, run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads.
 
+For the SSH test, use a disposable Linux environment with Bash, tmux, less, an OpenSSH client and `/usr/sbin/sshd`. Run `sh scripts/test-ssh.sh bin/shmate` in the checkout after `make build` as a regular user with a login-enabled account. The test starts a loopback-only SSH server with temporary keys in a private directory under your home. It does not use your SSH agent or modify your SSH settings.
+
 Pushing a `v*` tag runs CI on Linux and macOS. After both jobs pass, download the tag run’s `shmate-linux` artifact and verify it with `sha256sum -c SHA256SUMS`. Attach the four files inside the artifact to the GitHub release. Publication is a separate step.
 
 ## Code map
@@ -33,7 +35,7 @@ Pushing a `v*` tag runs CI on Linux and macOS. After both jobs pass, download th
 | `internal/app/shell.go` | PTY lifetime, terminal emulation, resize and output |
 | `internal/app/layout.go`, `split.go` | Panel geometry, shortcuts, focus and layout changes |
 | `internal/app/panels.go` | Visible panel selection and asynchronous reads |
-| `internal/app/directory.go`, `system.go`, `ports.go` | Read-only filesystem and Linux snapshots |
+| `internal/app/directory.go`, `system.go`, `ports.go`, `panels_proc.go`, `panels_darwin.go` | Filesystem, memory and socket snapshots |
 | `internal/app/view.go`, `panel_view.go`, `status.go`, `internal/ui` | Terminal composition, panel rows, footer and theme |
 
 Keep filesystem and process reads out of rendering. Use synthetic fixtures for new data sources and cover missing data, permission limits, narrow layouts and unexpected input. Panel navigation must never send text to the shell. Preserve a single PTY across layout changes.

@@ -48,10 +48,14 @@ func readPorts(netDir fs.FS) portsInfo {
 		}
 	}
 	info.unavailable = tables == 0
+	info.sortRows()
+	return info
+}
+
+func (info *portsInfo) sortRows() {
 	slices.SortFunc(info.rows, func(a, b portRow) int {
 		return cmp.Or(cmp.Compare(a.local.Port(), b.local.Port()), strings.Compare(a.proto, b.proto), a.local.Addr().Compare(b.local.Addr()))
 	})
-	return info
 }
 
 func (info *portsInfo) readTable(r io.Reader, proto string) bool {

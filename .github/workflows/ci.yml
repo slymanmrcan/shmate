@@ -23,7 +23,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          # Exercise the minimum series without downgrading the release compiler.
+          go-version: ${{ github.ref_type == 'tag' && '1.27.5' || '1.26.x' }}
       - name: Check formatting and dependencies
         run: |
           files=$(gofmt -l cmd internal)
