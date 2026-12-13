@@ -9,11 +9,20 @@ import (
 	"github.com/slymanmrcan/shmate/internal/ui"
 )
 
+// Only the interactive mode owns a shell. Production is always read-only.
+type Mode int
+
+const (
+	ModeInteractive Mode = iota
+	ModeSafe
+	ModeProduction
+)
+
 // FocusMode routes keys to the terminal, a visible panel or an inline prompt.
 type FocusMode int
 
 const (
-	FocusTerm        FocusMode = iota // Interactive terminal
+	FocusTerm        FocusMode = iota // Terminal or read-only overview
 	FocusPrefix                       // Waiting for a menu shortcut
 	FocusPanel                        // Single-key ergonomic panel navigation
 	FocusQuitConfirm                  // Inline bottom-bar [y/N] quit confirmation
@@ -24,6 +33,8 @@ const (
 type Model struct {
 	width  int
 	height int
+
+	Mode Mode
 
 	panelLayout
 	startup         panelLayout
@@ -74,6 +85,7 @@ func NewModel() Model {
 		shortcuts:       defaultShortcuts(),
 		directShortcuts: defaultDirectShortcuts(),
 		mouse:           true,
+		confirmQuit:     true,
 		focus:           FocusTerm,
 		activePanel:     PanelFiles,
 		density:         DensityAuto,
@@ -84,7 +96,12 @@ func NewModel() Model {
 	}
 }
 
+func (m Model) readOnly() bool { return m.Mode != ModeInteractive }
+
 func (m Model) Init() tea.Cmd {
+	if m.readOnly() {
+		return func() tea.Msg { return refreshPanelsMsg{} }
+	}
 	if m.shell != nil {
 		return tea.Batch(m.shell.read, func() tea.Msg { return refreshPanelsMsg{} })
 	}
@@ -192,9 +209,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Err = err
 			return m, tea.Quit
 		}
-		if m.visiblePanels() != previousPanels {
-			cmd = tea.Batch(cmd, m.refreshPanels(previousPanels))
-		}
+	}
+	if (m.shell != nil || m.readOnly()) && m.visiblePanels() != previousPanels {
+		cmd = tea.Batch(cmd, m.refreshPanels(previousPanels))
 	}
 	return m, cmd
 }

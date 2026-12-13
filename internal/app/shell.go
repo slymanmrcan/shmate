@@ -29,9 +29,12 @@ type shellOutput struct {
 	err  error
 }
 
-// StartShell attaches one interactive shell for the lifetime of the app.
+// StartShell attaches one interactive shell unless running in read-only mode.
 // The master stays open across all layout and focus changes.
 func (m *Model) StartShell() error {
+	if m.readOnly() {
+		return nil
+	}
 	if w, h, err := term.GetSize(os.Stdout.Fd()); err == nil && w > 0 && h > 0 {
 		m.width, m.height = w, h
 	}

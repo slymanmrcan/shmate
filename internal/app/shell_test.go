@@ -2,6 +2,7 @@ package app
 
 import (
 	"io"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -13,6 +14,47 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
 )
+
+func TestReadOnlyModesNeverStartShell(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("SHELL", filepath.Join(dir, "missing-shell"))
+	if err := os.WriteFile("visible.txt", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []Mode{ModeSafe, ModeProduction} {
+		m := NewModel()
+		m.Mode = mode
+		if err := m.StartShell(); err != nil || m.shell != nil {
+			t.Fatalf("mode %d tried to start a shell: %v", mode, err)
+		}
+		if _, ok := m.Init()().(refreshPanelsMsg); !ok {
+			t.Fatal("expected a panel refresh with no PTY reader")
+		}
+		d := m.refreshDirectory()().(directoryInfo)
+		if len(d.files) != 1 || d.files[0].name != "visible.txt" {
+			t.Fatalf("expected the startup directory, got %+v", d)
+		}
+		next, _ := m.Update(d)
+		m = press(next.(Model), "e", "x", "i", "t", "Enter", "^G", "^G", "^G", "[")
+		next, cmd := m.Update(tea.PasteMsg{Content: "echo should-not-run\n"})
+		m = next.(Model)
+		if cmd != nil || m.shell != nil || m.focus != FocusTerm || m.View().Cursor != nil {
+			t.Fatal("input or history opened a shell in read-only mode")
+		}
+		if !press(m, "r").dirLoading || press(m, "Tab").focus != FocusPanel {
+			t.Fatal("read-only overview lost refresh or panel focus")
+		}
+		m = press(m, "^G", "z")
+		if press(m, "r").dirLoading || !press(m, "^G", "z").dirLoading {
+			t.Fatal("expected reads to pause while hidden and resume on restore")
+		}
+		if press(m, "q").focus != FocusQuitConfirm {
+			t.Fatal("read-only mode should confirm before quitting by default")
+		}
+		m.CloseShell()
+	}
+}
 
 func TestShellInputRouting(t *testing.T) {
 	m := NewModel()

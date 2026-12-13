@@ -19,7 +19,9 @@ make package-linux
 
 The formatting check should print no filenames. The race detector requires a supported host with a C compiler. Linux packages use `CGO_ENABLED=0`. They include a copy of the [MIT license](LICENSE), the project guides and the license notices for linked modules. To verify the archives run `(cd bin && sha256sum -c SHA256SUMS)` on Linux or `(cd bin && shasum -a 256 -c SHA256SUMS)` on macOS.
 
-On Linux, run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads. For a Linux release, attach `bin/install.sh`, `bin/SHA256SUMS` and both `bin/shmate-linux-*.tar.gz` archives from the same build.
+On Linux, run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads.
+
+Pushing a `v*` tag runs CI on Linux and macOS. After both jobs pass, download the tag run’s `shmate-linux` artifact and verify it with `sha256sum -c SHA256SUMS`. Attach the four files inside the artifact to the GitHub release. Publication is a separate step.
 
 ## Code map
 

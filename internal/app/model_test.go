@@ -265,6 +265,7 @@ func TestPrefixFocus(t *testing.T) {
 
 func TestQuitWithoutConfirmation(t *testing.T) {
 	term := NewModel()
+	term.confirmQuit = false
 	panel := press(term, "^G", "Tab")
 	for _, m := range []Model{press(term, "^G"), press(panel, "^G"), panel, press(resize(term, 40, 15), "^G")} {
 		next, cmd := m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
@@ -278,9 +279,8 @@ func TestQuitWithoutConfirmation(t *testing.T) {
 	}
 }
 
-func TestOptionalQuitConfirmation(t *testing.T) {
+func TestDefaultQuitConfirmation(t *testing.T) {
 	for _, origin := range []Model{NewModel(), press(NewModel(), "^G", "Tab", "Tab"), press(NewModel(), "^G", "z"), resize(NewModel(), 40, 15)} {
-		origin.confirmQuit = true
 		m := press(origin, "^G", "q")
 		if m.focus != FocusQuitConfirm || m.rects() != origin.rects() {
 			t.Fatal("expected confirmation without resizing")
@@ -464,6 +464,36 @@ func TestPanelLabelsAndASCII(t *testing.T) {
 	m = press(resize(m, 120, 36), "G")
 	if !strings.Contains(ansi.Strip(m.View().Content), "[IRREVERSIBLE]") {
 		t.Error("the warning should fit on the selected command")
+	}
+}
+
+func TestProductionLabelPersists(t *testing.T) {
+	for _, profile := range []colorprofile.Profile{colorprofile.ASCII, colorprofile.ANSI, colorprofile.TrueColor} {
+		m := NewModel()
+		m.Mode = ModeProduction
+		m.host = strings.Repeat("x", 100)
+		next, _ := m.Update(tea.ColorProfileMsg{Profile: profile})
+		m = next.(Model)
+		for _, size := range []Rect{{120, 36}, {80, 24}, {79, 24}, {40, 12}, {22, 6}, {10, 1}} {
+			base := resize(m, size.W, size.H)
+			for _, state := range []Model{base, press(base, "Tab"), press(base, "^G"),
+				press(base, "^G", "z"), press(base, "q")} {
+				v := state.View()
+				bar := ansi.Strip(state.renderStatusBar(state.rects()))
+				if !strings.Contains(bar, "PROD") || strings.Contains(bar, "History") ||
+					strings.Contains(bar, "Terminal") || strings.Contains(bar, "close its shell") {
+					t.Fatalf("misleading production bar %q", bar)
+				}
+				if lipgloss.Width(v.Content) != size.W || lipgloss.Height(v.Content) != size.H {
+					t.Fatalf("wrong production dimensions at %v: %q", size, ansi.Strip(v.Content))
+				}
+			}
+		}
+		m.Mode = ModeSafe
+		content := ansi.Strip(m.View().Content)
+		if strings.Contains(content, "PROD") || !strings.Contains(content, "SAFE MODE") {
+			t.Fatalf("unexpected safe overview %q", content)
+		}
 	}
 }
 

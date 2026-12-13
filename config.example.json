@@ -2,7 +2,7 @@
   "files": true,
   "system": true,
   "bottom": "auto",
-  "confirm_quit": false,
+  "confirm_quit": true,
   "mouse": true,
   "direct_shortcuts": {
     "files": "ctrl+1",

@@ -12,13 +12,42 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]...); err != nil {
 		fmt.Fprintf(os.Stderr, "shmate: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func parseMode(args []string) (app.Mode, error) {
+	mode := app.ModeInteractive
+	for _, arg := range args {
+		switch arg {
+		case "--safe":
+			if mode == app.ModeInteractive {
+				mode = app.ModeSafe
+			}
+		case "--production":
+			mode = app.ModeProduction
+		default:
+			return mode, fmt.Errorf("unknown argument %q (see shmate --help)", arg)
+		}
+	}
+	return mode, nil
+}
+
+func run(args ...string) error {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Println(`Usage: shmate [--safe | --production]
+
+  shmate               Open an interactive login shell with panels.
+  shmate --safe        View read-only panels without starting a shell.
+  shmate --production  Same as --safe with a persistent PROD label.`)
+		return nil
+	}
+	mode, err := parseMode(args)
+	if err != nil {
+		return err
+	}
 	if os.Getenv("SHMATE_ACTIVE") == "1" {
 		fmt.Fprintln(os.Stderr, "shmate is already running here. Type 'exit' before restarting or open a new terminal tab.")
 		return nil
@@ -41,6 +70,7 @@ func run() error {
 		}
 	}
 	model := app.NewModel()
+	model.Mode = mode
 	if err := model.LoadConfig(); err != nil {
 		return err
 	}

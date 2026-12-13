@@ -19,6 +19,13 @@ func (m Model) focusLabel() string {
 	return m.shortcuts["focus"]
 }
 
+func (m Model) productionBadge() string {
+	if m.Mode == ModeProduction {
+		return m.theme.Err.Bold(true).Reverse(true).Render("PROD") + " "
+	}
+	return ""
+}
+
 func (m Model) renderStatusBar(rects LayoutRects) string {
 	w := rects.Status.W
 	var label string
@@ -37,7 +44,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 	case FocusQuitConfirm:
 		label = m.theme.Warn.Render("Quit shmate and close its shell?")
 		hints = []string{hint("Y", "Quit"), hint("Enter/Esc", "Cancel")}
-		if w < 60 {
+		if m.readOnly() || w < 60 {
 			label = m.theme.Warn.Render("Quit shmate?")
 			hints = []string{hint("Y", "Quit"), hint("Esc", "Cancel")}
 		}
@@ -51,7 +58,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			return m.renderPanelMenu(rects)
 		}
 		label = m.theme.Warn.Render(menu) + "  " + m.theme.Bold.Render("Next key")
-		if w >= 48 && m.returnFocus != FocusHistory {
+		if w >= 48 && !m.readOnly() && m.returnFocus != FocusHistory {
 			hints = append(hints, hint(m.shortcuts["history"], "History"))
 		}
 		hints = append(hints, hint(m.shortcuts["quit"], "Quit"), hint("Esc", "Cancel"))
@@ -61,7 +68,11 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			gap = " "
 		}
 		label = m.panelTitle(kind).Reverse(true).Render(m.theme.Glyphs.Active + " " + kind.Label())
-		hints = []string{hint("Esc", "Terminal"), hint("Tab", "Next pane")}
+		back := "Terminal"
+		if m.readOnly() {
+			back = "Overview"
+		}
+		hints = []string{hint("Esc", back), hint("Tab", "Next pane")}
 		if m.rowCount(kind) > 0 {
 			hints = append(hints, hint("Up/Down", "Move"))
 		}
@@ -85,9 +96,13 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		if m.focus == FocusPrefix && w < 36 {
 			label = m.theme.Warn.Render(menu)
 		}
-		return lipgloss.PlaceHorizontal(w, lipgloss.Left, m.truncate(label+" "+shortcuts, w))
+		if m.readOnly() && m.focus == FocusTerm {
+			label, shortcuts = m.theme.Info.Render("SAFE"), hint(m.shortcuts["quit"], "Quit")
+		}
+		return lipgloss.PlaceHorizontal(w, lipgloss.Left, m.truncate(m.productionBadge()+label+" "+shortcuts, w))
 	}
 
+	label = m.productionBadge() + label
 	// Preserve space for complete shortcuts before adding a hostname.
 	free := w - lipgloss.Width(label) - lipgloss.Width(shortcuts) - 7
 	if free >= 10 && m.focus == FocusPanel {
@@ -107,7 +122,11 @@ func (m Model) renderTerminalBar(w int, quit string) string {
 	if m.ctrlDigits {
 		help = "Ctrl + number"
 	}
-	top := line(b.TopLeft+b.Top) + " " + m.theme.SelectedRow.Render(m.theme.Glyphs.Active+" TERM") +
+	title := "TERM"
+	if m.readOnly() {
+		title = "SAFE"
+	}
+	top := line(b.TopLeft+b.Top) + " " + m.productionBadge() + m.theme.SelectedRow.Render(m.theme.Glyphs.Active+" "+title) +
 		"  " + m.theme.Muted.Render(m.truncate(m.host, 20)) + "  " + m.theme.Bold.Render(help) + " "
 	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(quit)-5)) + " " + quit + " " + line(b.Top+b.Top+b.TopRight)
 	return top + "\n" + m.renderPanelRow(w) + "\n" + line(b.BottomLeft+strings.Repeat(b.Bottom, w-2)+b.BottomRight)
@@ -212,7 +231,7 @@ func (m Model) renderPanelMenu(rects LayoutRects) string {
 		action = "Close"
 	}
 	help := m.hint(m.theme.Glyphs.Arrows, "Select") + "   " + m.hint("Enter", action) + "   " + m.hint("Esc", "Cancel")
-	top := line(b.TopLeft+b.Top) + " " + m.theme.Bold.Render(m.menuLabel()+"  Panels") + " "
+	top := line(b.TopLeft+b.Top) + " " + m.productionBadge() + m.theme.Bold.Render(m.menuLabel()+"  Panels") + " "
 	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(help)-4)) + " " + help + " " + line(b.Top+b.TopRight)
 
 	row := m.renderPanelRow(w)
@@ -223,7 +242,7 @@ func (m Model) renderPanelMenu(rects LayoutRects) string {
 	} else if m.activePanel != 0 {
 		actions = append(actions, m.hint(m.focusLabel(), "Focus"), m.hint(m.shortcuts["hide"], "Hide"), m.hint(m.shortcuts["refresh"], "Refresh"), m.hint(m.shortcuts["density"], "Density"))
 	}
-	if m.returnFocus == FocusTerm && (m.shell == nil || !m.shell.screen.IsAltScreen()) {
+	if !m.readOnly() && m.returnFocus == FocusTerm && (m.shell == nil || !m.shell.screen.IsAltScreen()) {
 		actions = append(actions, m.hint(m.shortcuts["history"], "History"))
 	}
 	actions = append(actions, m.hint(m.shortcuts["quit"], "Quit"))

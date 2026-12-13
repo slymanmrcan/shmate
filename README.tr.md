@@ -10,7 +10,7 @@
   <a href="#hızlı-başlangıç"><strong>Hızlı başlangıç</strong></a> ·
   <a href="#linux-paketleri">Linux paketleri</a> ·
   <a href="#kısayollar">Kısayollar</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0">v0.1.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0">v0.2.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -18,7 +18,10 @@
 
 ## Hızlı başlangıç
 
-**Linux · x86-64 ve ARM64** — [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) için Git veya Go gerekmez. Sunucuda kullanacaksan önce SSH ile bağlan. Kod bloğunun sağ üstündeki **Kopyala** düğmesiyle tamamını alıp normal kullanıcı olarak terminale yapıştır.
+> [!WARNING]
+> **[Salt okunur mod](#salt-okunur-modlar) için** aşağıdaki Linux komutunun ilk satırının sonuna `--production` ekle. Aksi halde kurulumdan sonra gerçek bir kabuk açılır. Eski v0.1.0 her iki mod seçeneğini de yok sayıp kabuk açar.
+
+**Linux · x86-64 ve ARM64** — [v0.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0) için Git veya Go gerekmez. Sunucuda kullanacaksan önce SSH ile bağlan. Kod bloğunun sağ üstündeki **Kopyala** düğmesiyle tamamını alıp normal kullanıcı olarak terminale yapıştır.
 
 ```sh
 sh -eu <<'INSTALL' && "${SHMATE_INSTALL_DIR:-$HOME/.local/bin}/shmate"
@@ -27,11 +30,11 @@ file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
 printf '%s  %s\n' 9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9 "$file" | sha256sum -c -
-sh "$file" --release v0.1.0
+sh "$file" --release v0.2.0
 INSTALL
 ```
 
-[Kurulum betiğini incele](https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh) · [Linux paketlerini gör](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0)
+[Kurulum betiğini incele](https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh) · [Linux paketlerini gör](https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0)
 
 Sondaki `INSTALL` satırı bloğu kapatır. Komut, betiği belirli bir commit’ten indirir ve çalıştırmadan önce SHA-256 değerini kontrol eder. Betik Linux arşivini sürümdeki `SHA256SUMS` listesiyle karşılaştırır. Varsayılan kurulum dizini `~/.local/bin`. shmate yalnızca kurulum başarılıysa açılır.
 
@@ -40,7 +43,7 @@ Sonraki açılışlarda `"$HOME/.local/bin/shmate"` yazman yeterli. Paneller shm
 **Go 1.27.5+ kurulu macOS veya Linux** — Kalıcı kurulum yapmadan denemek için aşağıdaki komutu kullan. Go kaynak kodu kendi önbelleğine indirip derler.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@latest
+go run github.com/slymanmrcan/shmate/cmd/shmate@v0.2.0
 ```
 
 <details>
@@ -67,23 +70,39 @@ Kurulum yapmadan denemek için `make run` kullan. `make install` aynı kurulum b
 
 </details>
 
+## Salt okunur modlar
+
+v0.2.0 sürümünü varsayılan dizine kurduktan sonra canlı sunucuda izleme ekranını şu komutla açabilirsin.
+
+```sh
+"$HOME/.local/bin/shmate" --production
+```
+
+| `~/.local/bin` dizini `PATH` içindeyse | Açılan ekran |
+| --- | --- |
+| `shmate` | Gerçek komut çalıştıran etkileşimli kabuk ve paneller |
+| `shmate --safe` | Kabuk veya PTY açmadan salt okunur özet ve paneller |
+| `shmate --production` | Aynı salt okunur ekran ve kalıcı kırmızı **PROD** etiketi. Renkler kapalıyken de etiket görünür. |
+
+İki izleme modu da yapıştırılan metni yok sayar. Files ve Disk, shmate’i başlattığın dizini gösterir. **r** ile görünür panelleri yenile, **Tab** ile panele geç, **Esc** ile özete dön. **q** ve ardından **Y** ile çık. PROD etiketini sen seçersin, uygulama ortamı otomatik algılamaz. Komut çalıştırmak için çıkıp uygulamayı parametresiz başlatman gerekir.
+
 ## Kahven soğumadan dene ☕
 
 1. `cd /tmp` yazıp Enter’a bas. Sağdaki **Files** paneli de seninle birlikte dizin değiştirir.
 2. `echo merhaba` yaz ama henüz Enter’a basma. <kbd>Ctrl</kbd>+<kbd>G</kbd> tuşlarına basıp bırak, ardından <kbd>z</kbd> tuşuna bas. Paneller gizlenir. Aynı kısayolu tekrarla. Yazdığın satır hâlâ orada.
 3. Alt çubuktan **Disk**’e tıkla veya menüyü açıp <kbd>4</kbd> tuşuna bas. Bir panelin başlığına tıklayarak panele geç, <kbd>Esc</kbd> ile terminale dön.
-4. İşin bitince <kbd>Ctrl</kbd>+<kbd>G</kbd> ardından <kbd>q</kbd> ile çık.
+4. İşin bitince <kbd>Ctrl</kbd>+<kbd>G</kbd> ardından <kbd>q</kbd> tuşuna bas. Onay istenirse **Y** ile çık.
 
 > [!IMPORTANT]
-> **Burası gerçek bir terminal.** Yalnızca paneller salt okunur. Yazdığın veya yapıştırdığın komutlar hesabının yetkileriyle çalışır. shmate’i kapatırsan çalışan işler yarıda kalabilir. Çıkışta onay almak için `"confirm_quit": true` ayarını kullan.
+> **Etkileşimli mod gerçek bir kabuk açar.** Yazdığın veya yapıştırdığın komutlar hesabının yetkileriyle çalışır. shmate’i kapatırsan çalışan işler yarıda kalabilir. v0.2.0 ile çıkış onayı varsayılan olarak açık.
 
-shmate etkileşimli bir giriş kabuğu açar. `$SHELL` boşsa `/bin/sh` kullanır. Kabuğun başlangıç dosyaları alıştığın gibi çalışır. shmate ağ portu açmaz, arka plan servisi gerektirmez. Bu sürüm erken önizlemedir. İlk denemeyi normal kullanıcıyla ayrı bir oturumda yap. Gerçek bir Linux sunucusunda uçtan uca SSH doğrulaması henüz tamamlanmadı.
+shmate normal modda etkileşimli bir giriş kabuğu açar. `$SHELL` boşsa `/bin/sh` kullanır. Kabuğun başlangıç dosyaları alıştığın gibi çalışır. shmate ağ portu açmaz, arka plan servisi gerektirmez. Bu sürüm erken önizlemedir. İlk denemeyi normal kullanıcıyla ayrı bir oturumda yap. Gerçek bir Linux sunucusunda uçtan uca SSH doğrulaması henüz tamamlanmadı.
 
 ## Linux paketleri
 
 Kurulum için `sh`, `curl`, gzip destekli `tar`, `awk`, `sha256sum` ve standart Linux araçları yeterli. Betiği ve paketleri güvendiğin bir kaynaktan al. Sağlama toplamı dosyanın bütünlüğünü kontrol eder, yayıncının kimliğini doğrulamaz.
 
-- **Güncelleme** — [GitHub Releases](https://github.com/slymanmrcan/shmate/releases) sayfasından `install.sh` dosyasını indirip incele. En son kararlı sürüm için `sh ./install.sh --release`, bu sürüm için `sh ./install.sh --release v0.1.0` çalıştır.
+- **Güncelleme** — [GitHub Releases](https://github.com/slymanmrcan/shmate/releases) sayfasından `install.sh` dosyasını indirip incele. En son kararlı sürüm için `sh ./install.sh --release`, bu sürüm için `sh ./install.sh --release v0.2.0` çalıştır.
 - **Farklı dizin** — Hızlı başlangıçtan önce `export SHMATE_INSTALL_DIR="$HOME/bin"` çalıştırırsan shmate `~/bin` dizinine kurulur ve oradan açılır. Başka bir mutlak yol da verebilirsin.
 - **İnternete kapalı sunucu** — Aşağıdaki adımlarla hazır paketi bilgisayarından aktar. Bu yöntemde sunucuda `curl` gerekmez.
 
@@ -146,7 +165,7 @@ Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5** ile ilgili paneli açı
 | **x**, **d**, **r** | Etkin paneli kapat, ayrıntı düzeyini değiştir veya verileri yenile. |
 | **[** | Terminal geçmişini aç. Oklarla veya Page Up/Down ile gez, Esc ile dön. |
 | **Ctrl+G** | Kabuğa Ctrl+G gönder. |
-| **q** | shmate’i ve kabuğu hemen kapat. |
+| **q** | Çıkış iste. **Y** ile onayla, **Esc** veya **Enter** ile vazgeç. |
 
 **Panelde** Tab ve Shift+Tab ile açık paneller arasında gez. 1–5 ile istediğin paneli aç ve seç. Listelerde oklar veya j/k ile gez, g/G ile başa veya sona git. **x** paneli kapatır, **Esc** veya **Ctrl+C** terminale döner. **q** uygulamadan çıkar.
 
@@ -191,7 +210,7 @@ Aynı JSON dosyasında `confirm_quit` ve `shortcuts` alanlarını kullanabilirsi
 
 ```json
 {
-  "confirm_quit": false,
+  "confirm_quit": true,
   "shortcuts": {
     "menu": "ctrl+o",
     "quit": "e",
@@ -200,7 +219,7 @@ Aynı JSON dosyasında `confirm_quit` ve `shortcuts` alanlarını kullanabilirsi
 }
 ```
 
-- Varsayılan `confirm_quit` değeri `false`. Menüde veya panel odaktayken çıkış tuşu oturumu hemen kapatır. Terminalde tek başına yazdığın harfler kabuğa gider. Onay istersen `true` kullan. Bu durumda **Y** ile çıkabilir, **Esc** veya **Enter** ile vazgeçebilirsin.
+- v0.2.0 sürümünde `confirm_quit` varsayılan olarak `true`. Ayar dosyanda açıkça `false` yazıyorsa çıkış yine anında gerçekleşir. Onay yalnızca shmate’in çıkış kısayolu için geçerlidir. Kabuğu `exit` veya Ctrl+D ile kapatmayı ya da SSH bağlantısının kopmasını engellemez.
 - `menu` için `ctrl+harf` kullan. Terminalde başka tuşlarla karışabilen H, I, J ve M desteklenmez. Menü tuşuna iki kez basarsan tuş kabuğa iletilir.
 - `shortcuts` içindeki diğer kısayollar tek bir görünür ASCII karakteri alır. `focus` için ayrıca `"tab"` geçerlidir. Panel seçimi, çıkış, yenileme ve kapatma tuşları panelde doğrudan da çalıştığından gezinmeye ayrılan `j`, `k`, `g`, `G` ile çakışamaz.
 - **Ctrl+rakam** kısayollarını `direct_shortcuts` ile ayrıca ayarlayabilirsin. Örneğin `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` Dosyalar’ı **Ctrl+6** tuşuna taşır, gizleme kısayolunu devre dışı bırakır. Menü tuşların aynı kalır.

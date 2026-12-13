@@ -223,7 +223,7 @@ NORMAL (42c)
 
 ### Focus and shortcuts
 
-The shell starts with keyboard focus. The footer shows the configured menu and exit keys. The table lists defaults. A focused panel has an accent divider and a `▸` title marker. Its selected row uses reverse video and a `▎` marker. The shell cursor is visible only when the shell owns input and the running program requests a cursor.
+Interactive sessions start with shell focus. In `--safe` and `--production` the overview replaces the shell for the entire session. Production also keeps a red PROD label in the footer. The footer shows the configured menu and exit keys. The table lists defaults. A focused panel has an accent divider and a `▸` title marker. Its selected row uses reverse video and a `▎` marker. The shell cursor is visible only when the shell owns input and the running program requests a cursor.
 
 | After Ctrl+G | Action |
 | --- | --- |
@@ -237,7 +237,7 @@ The shell starts with keyboard focus. The footer shows the configured menu and e
 | r | Refresh visible panels. |
 | [ | Browse terminal history with arrows, j/k and Page Up/Down. Esc returns. |
 | Ctrl+G | Pass a literal Ctrl+G to the shell. |
-| q | Close shmate and its shell immediately. With `confirm_quit` enabled, Y confirms and Esc or Enter cancels. |
+| q | Request exit. Y confirms and Esc or Enter cancels by default. Setting `confirm_quit` to false skips the prompt. |
 
 With terminal focus, function keys, Tab and ordinary text go to the shell. With panel focus, Tab and Shift+Tab move between visible panels, 1–5 select a panel, x closes it, r refreshes visible data and q exits shmate. Esc or Ctrl+C returns to the terminal. Use arrows or j/k in lists and g/G to jump to the ends. Closing a focused panel moves focus to the next visible one, or to the terminal if none remain.
 

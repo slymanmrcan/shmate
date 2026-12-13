@@ -104,7 +104,7 @@ func (m *Model) LoadConfig() error {
 	shortcuts := defaultShortcuts()
 	direct := defaultDirectShortcuts()
 	mouse := true
-	confirmQuit := false
+	confirmQuit := m.confirmQuit
 	for name, value := range fields {
 		switch name {
 		case "files", "system", "confirm_quit", "mouse":

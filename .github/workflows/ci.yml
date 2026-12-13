@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -42,3 +43,14 @@ jobs:
           sh scripts/test-install.sh bin
           cd bin
           sha256sum -c SHA256SUMS
+      - name: Save verified Linux release files
+        if: runner.os == 'Linux' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shmate-linux
+          if-no-files-found: error
+          path: |
+            bin/install.sh
+            bin/SHA256SUMS
+            bin/shmate-linux-amd64.tar.gz
+            bin/shmate-linux-arm64.tar.gz

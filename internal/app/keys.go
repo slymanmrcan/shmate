@@ -60,14 +60,18 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		switch {
 		case key == m.shortcuts["menu"]:
 			m.openMenu()
-		case m.focus == FocusPanel:
+		case m.focus == FocusPanel || m.readOnly():
 			if key == m.shortcuts["refresh"] {
 				return m.refreshPanels(panelSet{})
 			}
 			if key == m.shortcuts["quit"] {
 				return m.requestQuit()
 			}
-			m.handlePanelKey(key)
+			if m.focus == FocusPanel {
+				m.handlePanelKey(key)
+			} else if key == "tab" {
+				m.toggleFocus()
+			}
 		case m.shell != nil:
 			m.shell.sendKey(msg)
 			if msg.Code == tea.KeyEnter && !m.shell.screen.IsAltScreen() {

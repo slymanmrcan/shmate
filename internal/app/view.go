@@ -1,6 +1,8 @@
 package app
 
 import (
+	"fmt"
+	"runtime"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -70,6 +72,9 @@ func (m Model) renderBody(r LayoutRects) string {
 }
 
 func (m Model) renderTerminal(r Rect) string {
+	if m.readOnly() {
+		return m.renderOverview(r)
+	}
 	if m.shell == nil {
 		return clipBox("", r.W, r.H)
 	}
@@ -87,6 +92,51 @@ func (m Model) renderTerminal(r Rect) string {
 		content = strings.Join(rows, "\n")
 	}
 	return lipgloss.Place(r.W, r.H, lipgloss.Left, lipgloss.Top, content)
+}
+
+// The overview uses only the snapshots already requested by visible panels.
+func (m Model) renderOverview(r Rect) string {
+	title := m.theme.OK.Bold(true).Render("SAFE MODE")
+	if r.W < 42 || r.H < 10 {
+		return clipBox(title+"\nRead-only. No shell.\n80x24 for panels", r.W, r.H)
+	}
+	w := min(66, r.W-4)
+	lines := []string{
+		m.justifyLine(title, m.theme.Bold.Render(m.truncate(m.host, w-12)), w),
+		m.theme.Muted.Render("Read-only. No shell or command input."),
+		m.theme.RepeatH(w, false),
+	}
+	field := func(name, value string) {
+		lines = append(lines, m.justifyLine(m.theme.Label.Render(name), m.truncate(value, w-12), w))
+	}
+	field("Platform", runtime.GOOS+" / "+runtime.GOARCH)
+	visible := m.visiblePanels()
+	if visible[PanelFiles] || visible[PanelDisk] {
+		if m.directory.path != "" {
+			field("Directory", m.directory.path)
+		}
+		if d := m.directory; d.total > 0 {
+			field("Disk free", formatBytes(d.available)+" / "+formatBytes(d.total))
+			lines = append(lines, m.diskUsage(int(float64(d.used)*100/float64(d.total)), w))
+		}
+	}
+	if visible[PanelPorts] && runtime.GOOS == "linux" && !m.portsLoading && !m.ports.unavailable {
+		count := fmt.Sprint(len(m.ports.rows))
+		if m.ports.partial {
+			count += " (partial)"
+		}
+		field("Port rows", count)
+	}
+	if m.rects().Narrow {
+		lines = append(lines, m.theme.Warn.Render("Resize to 80x24 to show panels."))
+	}
+	help := m.hint(m.shortcuts["refresh"], "Refresh")
+	if visible[m.activePanel] {
+		help += "   " + m.hint("Tab", "Focus panel")
+	}
+	help += "   " + m.hint(m.shortcuts["quit"], "Quit")
+	lines = append(lines, m.theme.RepeatH(w, false), help)
+	return lipgloss.Place(r.W, r.H, lipgloss.Center, lipgloss.Center, strings.Join(lines, "\n"))
 }
 
 func clipBox(s string, w, h int) string {

@@ -36,7 +36,7 @@ type directoryInfo struct {
 func (m *Model) refreshDirectory() tea.Cmd {
 	visible := m.visiblePanels()
 	files, disk := visible[PanelFiles], visible[PanelDisk]
-	if m.shell == nil || (!files && !disk) {
+	if (!m.readOnly() && m.shell == nil) || (!files && !disk) {
 		return nil
 	}
 	if m.dirLoading {
@@ -44,6 +44,13 @@ func (m *Model) refreshDirectory() tea.Cmd {
 		return nil
 	}
 	m.dirLoading = true
+	if m.readOnly() {
+		// No shell PID to inspect, and no need to invoke lsof on macOS.
+		return func() tea.Msg {
+			path, _ := os.Getwd()
+			return readDirectory(path, files)
+		}
+	}
 	pid := m.shell.cmd.Process.Pid
 	firstLookup := m.directory.path == ""
 	return func() tea.Msg {

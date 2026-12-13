@@ -11,7 +11,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#linux-packages">Linux packages</a> ·
   <a href="#keyboard">Shortcuts</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0">v0.1.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0">v0.2.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -19,7 +19,10 @@
 
 ## Quick start
 
-**Linux · x86-64 and ARM64** — [v0.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0) runs without Git or Go. For a remote host, connect over SSH first. Use the **Copy** button on this code block and paste the whole block into your terminal as a regular user.
+> [!WARNING]
+> **Need [read-only mode](#read-only-modes)?** Add `--production` at the end of the first line of the Linux block below. Without it, the installer starts an interactive shell. Older v0.1.0 binaries ignore both mode flags and always open a shell.
+
+**Linux · x86-64 and ARM64** — [v0.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0) runs without Git or Go. For a remote host, connect over SSH first. Use the **Copy** button on this code block and paste the whole block into your terminal as a regular user.
 
 ```sh
 sh -eu <<'INSTALL' && "${SHMATE_INSTALL_DIR:-$HOME/.local/bin}/shmate"
@@ -28,11 +31,11 @@ file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
 printf '%s  %s\n' 9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9 "$file" | sha256sum -c -
-sh "$file" --release v0.1.0
+sh "$file" --release v0.2.0
 INSTALL
 ```
 
-[Read the installer](https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh) · [Browse Linux packages](https://github.com/slymanmrcan/shmate/releases/tag/v0.1.0)
+[Read the installer](https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh) · [Browse Linux packages](https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0)
 
 The last `INSTALL` line closes the block. The command downloads the script from a fixed commit and checks its SHA-256 before running it. The script checks the Linux archive against the release’s `SHA256SUMS` and installs shmate in `~/.local/bin` by default. shmate starts only if installation succeeds.
 
@@ -41,7 +44,7 @@ Next time, run `"$HOME/.local/bin/shmate"`. Panels show the machine running shma
 **macOS or Linux with Go 1.27.5+** — Try shmate without installing. Go downloads and builds the source in its cache.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@latest
+go run github.com/slymanmrcan/shmate/cmd/shmate@v0.2.0
 ```
 
 <details>
@@ -81,23 +84,39 @@ Use `make run` for a local build without installing. `make install` runs the sam
 
 </details>
 
+## Read-only modes
+
+After installing v0.2.0 in the default location, start the production view with this command.
+
+```sh
+"$HOME/.local/bin/shmate" --production
+```
+
+| With `~/.local/bin` on `PATH` | What opens |
+| --- | --- |
+| `shmate` | An interactive login shell with panels |
+| `shmate --safe` | A read-only overview and panels, with no shell or PTY |
+| `shmate --production` | The same read-only view with a persistent red **PROD** label, also legible without color |
+
+Both read-only modes ignore pasted text and cannot switch to a shell. Files and Disk use the directory where you started shmate. Press **r** to refresh visible panels, **Tab** to focus one, **Esc** to return and **q** then **Y** to quit. The label is chosen at launch. It does not detect the environment. Exit and run the program without flags to start a shell.
+
 ## Take it for a spin ☕
 
 1. Type `cd /tmp`. Watch **Files** follow along.
 2. Start typing `echo hello` and pause before Enter. Press <kbd>Ctrl</kbd>+<kbd>G</kbd>, release, then press <kbd>z</kbd> to hide the panels. Repeat the sequence to bring them back. Your line is still there.
 3. Click **Disk** to toggle it, or open the menu and press <kbd>4</kbd>. Click a panel heading to focus it, then press <kbd>Esc</kbd> to return to the shell.
-4. Finish your work, then press <kbd>Ctrl</kbd>+<kbd>G</kbd> followed by <kbd>q</kbd> to quit.
+4. Finish your work, then press <kbd>Ctrl</kbd>+<kbd>G</kbd> followed by <kbd>q</kbd>. Confirm with **Y** if prompted.
 
 > [!IMPORTANT]
-> **The shell is real.** Only the panels are read-only. Commands and pasted text run with your account’s permissions. Quitting closes the shell and may interrupt running jobs. Enable `"confirm_quit": true` to ask first.
+> **Interactive mode runs a real shell.** Commands and pasted text run with your account’s permissions. Quitting closes the shell and may interrupt running jobs. Since v0.2.0, shmate asks before quitting by default.
 
-shmate starts `$SHELL` (or `/bin/sh`) as an interactive login shell with your usual startup files. It opens no network listener and needs no agent or service. This is an early preview. Try it as a regular user in a separate session. End-to-end Linux testing over SSH is still pending.
+In interactive mode shmate starts `$SHELL` (or `/bin/sh`) as an interactive login shell with your usual startup files. It opens no network listener and needs no agent or service. This is an early preview. Try it as a regular user in a separate session. SSH tests used a disposable Debian ARM64 container. Test your own host separately.
 
 ## Linux packages
 
 The installer needs `sh`, `curl`, `tar` with gzip support, `awk`, `sha256sum` and standard Linux utilities. Use a trusted source. A checksum verifies file integrity. It cannot authenticate the publisher.
 
-- **Updates** — Download and review `install.sh` from [GitHub Releases](https://github.com/slymanmrcan/shmate/releases). Run `sh ./install.sh --release` for the latest stable version or `sh ./install.sh --release v0.1.0` for this one.
+- **Updates** — Download and review `install.sh` from [GitHub Releases](https://github.com/slymanmrcan/shmate/releases). Run `sh ./install.sh --release` for the latest stable version or `sh ./install.sh --release v0.2.0` for this one.
 - **Custom location** — Run `export SHMATE_INSTALL_DIR="$HOME/bin"` before the quick start to install and launch shmate from `~/bin`. You can use any absolute directory.
 - **Offline server** — Transfer a build as shown below. The server can skip `curl` in this mode.
 
@@ -160,7 +179,7 @@ When the footer shows **Ctrl + number**, press **Ctrl+1–5** to toggle the corr
 | **x**, **d**, **r** | Close the active panel, change detail or refresh visible data. |
 | **[** | Browse terminal history with arrows or Page Up/Down. Esc returns. |
 | **Ctrl+G** | Send a literal Ctrl+G to the shell. |
-| **q** | Close shmate and its shell immediately. |
+| **q** | Request exit. Confirm with **Y**, cancel with **Esc** or **Enter**. |
 
 **In a panel**, Tab and Shift+Tab cycle visible panels. Press 1–5 to select a panel and open it if needed. Use arrows or j/k in lists and g/G for the ends. **x** closes the panel, **Esc** or **Ctrl+C** returns to the shell and **q** quits shmate.
 
@@ -205,7 +224,7 @@ Set `confirm_quit` and `shortcuts` in the same JSON file. This example changes t
 
 ```json
 {
-  "confirm_quit": false,
+  "confirm_quit": true,
   "shortcuts": {
     "menu": "ctrl+o",
     "quit": "e",
@@ -214,7 +233,7 @@ Set `confirm_quit` and `shortcuts` in the same JSON file. This example changes t
 }
 ```
 
-- `confirm_quit` defaults to `false`. In the menu or a focused panel, the quit key ends the session immediately. At the shell prompt, ordinary letters go to the shell. Set this option to `true` to require **Y** to quit. **Esc** or **Enter** cancels the prompt.
+- `confirm_quit` defaults to `true` in v0.2.0. An explicit `false` keeps immediate exit. This prompt covers shmate’s quit shortcut. It cannot prevent shell exit, Ctrl+D or SSH disconnection.
 - Use `ctrl+letter` for `menu`. H, I, J and M can overlap with terminal editing keys and are unavailable. Press the menu shortcut twice to send it to the shell.
 - Other keys in `shortcuts` use one visible ASCII character. `focus` also accepts `"tab"`. Panel selection, quit, refresh and close also work directly inside panels, where `j`, `k`, `g` and `G` are reserved for navigation.
 - `direct_shortcuts` sets independent **Ctrl+digit** bindings. For example, `"direct_shortcuts": {"files": "ctrl+6", "hide": ""}` moves Files to **Ctrl+6** and disables the direct Hide key. The menu keeps its own keys.

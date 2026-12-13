@@ -19,7 +19,7 @@ func TestMissingConfigKeepsDefaultsWithoutWriting(t *testing.T) {
 	if err := m.LoadConfig(); err != nil {
 		t.Fatal(err)
 	}
-	if m.visiblePanels() != before || m.activePanel != PanelFiles {
+	if m.visiblePanels() != before || m.activePanel != PanelFiles || !m.confirmQuit {
 		t.Fatal("missing config changed the startup layout")
 	}
 	if _, err := os.Stat(filepath.Join(home, ".config")); !os.IsNotExist(err) {
@@ -58,7 +58,7 @@ func TestStartupConfigAndReset(t *testing.T) {
 		if err := m.LoadConfig(); err != nil {
 			t.Fatal(err)
 		}
-		if m.panelLayout != test.want || m.activePanel != test.active || m.focus != FocusTerm {
+		if m.panelLayout != test.want || m.activePanel != test.active || m.focus != FocusTerm || !m.confirmQuit {
 			t.Errorf("%s: got layout %+v active %v", test.config, m.panelLayout, m.activePanel)
 		}
 		m = press(m, "^G", "s", "^G", "z", "^G", "0")
@@ -99,7 +99,7 @@ func TestInvalidStartupConfig(t *testing.T) {
 		if err := m.LoadConfig(); err == nil || !strings.Contains(err.Error(), path) {
 			t.Errorf("%q should report a config error with its path, got %v", data, err)
 		}
-		if m.panelLayout != before || m.startup != before || m.confirmQuit || !m.mouse ||
+		if m.panelLayout != before || m.startup != before || !m.confirmQuit || !m.mouse ||
 			!maps.Equal(m.shortcuts, defaultShortcuts()) || !maps.Equal(m.directShortcuts, defaultDirectShortcuts()) {
 			t.Errorf("partially applied invalid config: %s", data)
 		}
@@ -154,7 +154,7 @@ func TestConfiguredShortcuts(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "config.json")
-	config := `{"bottom":"none","shortcuts":{
+	config := `{"bottom":"none","confirm_quit":false,"shortcuts":{
 		"menu":"Ctrl+O", "quit":"e", "files":"f", "system":"p", "focus":"t",
 		"hide":"a", "close":"c", "refresh":"u", "density":"b", "history":"]",
 		"reset":"9", "right":"h", "bottom":"v", "stacked":"w"

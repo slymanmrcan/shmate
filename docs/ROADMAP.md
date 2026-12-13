@@ -28,8 +28,9 @@ Use the default configuration for these checks and start with `make run`. Each `
 | Press `^G`, Right, then Enter | The menu offers to close System. Enter applies the change and keeps shell focus. |
 | Press `^G Tab`, then 5 and G | Commands focuses the last entry. Its risk marker remains visible. |
 | Shrink to 80×24, then 79×24 and expand to 160×45 | Four regions fit at the minimum size. A smaller window hides panels. Enlarging preserves closed panels and the shell keeps focus. |
-| Type `echo query` and press Enter. Then press `^G q`. | The shell receives the entire word. The menu shortcut exits immediately. |
-| Set `confirm_quit` to true and restart. Press `^G q`, then Esc. Repeat in a panel with q then Y. | Canceling preserves the command or panel focus. Y closes the session. |
+| Type `echo query` and press Enter. Press `^G q`, then Esc. Repeat in a panel with q then Y. | The shell receives the entire word. Canceling restores focus. Y closes the session. |
+| Set `confirm_quit` to false and restart. Press `^G q`. | The menu shortcut exits immediately. |
+| Launch `--safe` and `--production` with a missing shell path. Try typing, pasting, refreshing, switching panels and resizing. | No shell starts. Files shows the startup directory. Production keeps its PROD label through menus, resizing and confirmation. |
 | Try a custom menu key and remap Files and Quit. | The menu shows the new keys. Pressing the new menu key twice passes it to the shell. |
 | On a terminal with distinct Ctrl+digit events, press Ctrl+1, Ctrl+9 twice and Ctrl+0. | Files stays closed after restoring the panels. Reset brings it back. Plain digits still reach the shell. |
 | Click a panel name, its heading, its close button and Reset. Repeat with `mouse` disabled. | Clicks toggle, focus, close and reset panels. Disabling the mouse restores the keyboard hints and leaves clicks to the terminal. |
