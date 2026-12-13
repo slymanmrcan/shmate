@@ -59,6 +59,21 @@ Bu komut, indirilen betiğin SHA-256 değerini kontrol eder. Sağlama toplamı t
 "$HOME/.local/bin/shmate" --production
 ```
 
+<details>
+<summary>Homebrew ile kurulum</summary>
+
+Projenin kendi [Homebrew formülünü](Formula/shmate.rb) güvenilir olarak işaretlemeden önce incele. Homebrew sürümün `brew trust` desteklemiyorsa ikinci komutu atla.
+
+```sh
+brew tap slymanmrcan/shmate https://github.com/slymanmrcan/shmate.git
+brew trust --formula slymanmrcan/shmate/shmate
+brew install slymanmrcan/shmate/shmate
+```
+
+Kurulumdan sonra `shmate` veya `shmate --production` ile aç.
+
+</details>
+
 **macOS veya Linux’ta kaynaktan çalıştırma** · Go 1.26.0 veya daha yeni bir sürüm kullan.
 
 ```sh

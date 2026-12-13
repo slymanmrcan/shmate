@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>shmate — Terminal panels for SSH, Linux and macOS</title>
+  <meta name="description" content="Keep a shell open alongside files, listening ports, RAM and disk usage. Try the interactive demo or install shmate on a Linux server or Mac.">
+  <meta name="theme-color" content="#fffbf3">
+  <link rel="canonical" href="https://slymanmrcan.github.io/shmate/">
+  <link rel="sitemap" type="application/xml" href="sitemap.xml">
+  <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+  <link rel="preload" href="assets/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://slymanmrcan.github.io/shmate/">
+  <meta property="og:title" content="shmate — Your shell, with a view.">
+  <meta property="og:description" content="Check files, ports and system stats without losing the command you’re typing. One binary, right inside your SSH session.">
+  <meta property="og:image" content="https://slymanmrcan.github.io/shmate/assets/social.png">
+  <meta property="og:image:alt" content="shmate terminal with files, system stats and listening ports over a pixel mountain landscape">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {
+      "@context":"https://schema.org", "@type":"SoftwareApplication",
+      "name":"shmate", "url":"https://slymanmrcan.github.io/shmate/",
+      "applicationCategory":"DeveloperApplication", "operatingSystem":["Linux","macOS"],
+      "softwareVersion":"1.0.0", "license":"https://github.com/slymanmrcan/shmate/blob/main/LICENSE",
+      "downloadUrl":"https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0",
+      "description":"A terminal UI for shell sessions with file, port, system and disk panels and a read-only production mode.",
+      "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}
+    }
+  </script>
+  <script src="assets/demo.js" defer></script>
+</head>
+<body>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="./"><img src="assets/mark.svg" alt="" width="37" height="35">shmate</a>
+      <a class="version" href="https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0">v1.0.0</a>
+      <a href="#demo" class="nav-demo">Demo</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/slymanmrcan/shmate#readme">Docs <span aria-hidden="true">↗</span></a>
+      <a class="github" href="https://github.com/slymanmrcan/shmate" aria-label="shmate on GitHub">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.25.8-.57v-2.2c-3.25.7-3.94-1.38-3.94-1.38-.53-1.35-1.3-1.71-1.3-1.71-1.06-.73.08-.71.08-.71 1.18.08 1.8 1.21 1.8 1.21 1.04 1.78 2.73 1.27 3.4.97.1-.75.41-1.27.74-1.56-2.6-.29-5.33-1.3-5.33-5.78 0-1.28.46-2.32 1.21-3.14-.12-.29-.52-1.48.12-3.1 0 0 .98-.31 3.22 1.2A11 11 0 0 1 12 6.24c1 0 2 .13 2.93.39 2.23-1.51 3.21-1.2 3.21-1.2.64 1.62.24 2.81.12 3.1.76.82 1.21 1.86 1.21 3.14 0 4.49-2.74 5.48-5.34 5.77.42.36.8 1.08.8 2.18v3.21c0 .32.21.68.81.57A11.7 11.7 0 0 0 12 .6Z"/></svg>
+        <span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="scene"></div>
+      <div class="intro wrap">
+        <h1 id="title">Your shell, <em>with a view.</em></h1>
+        <p>Check files, ports and system stats without losing the command you’re typing. One binary, right inside your SSH session.</p>
+        <div class="actions">
+          <a class="button primary" href="#install"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Install shmate</a>
+          <a class="button" href="#demo" id="try"><svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-1h7"/></svg>Try the demo</a>
+        </div>
+      </div>
+      <section id="demo" class="window" aria-label="Interactive terminal demo with sample data">
+        <div class="titlebar">
+          <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="demo-name">shmate<span> — dev@web-01</span></span>
+          <button id="mode" role="switch" aria-checked="false">Read-only <span></span></button>
+        </div>
+        <div class="screen">
+          <div id="workspace">
+            <div id="shell">
+              <div id="history" aria-live="polite"><div><span class="user">dev@web-01</span> <b>~/api</b> <span class="prompt">❯</span> git status -sb</div><div>## <span class="user">main</span>...<b>origin/main</b></div><div> <span class="changed">M</span> src/server.go</div></div>
+              <form id="command"><label for="entry"><span class="user">dev@web-01</span> <b id="cwd">~/api</b> <span class="prompt">❯</span> </label><span class="editor"><input maxlength="120" aria-label="Demo command, try help" id="entry" value="curl localhost:8080/health" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"><i></i></span></form>
+            </div>
+            <div id="prod" hidden><strong>PROD</strong> SAFE MODE<br>Read-only. No shell or command input.<br><br>Directory &nbsp; ~/api<br>Disk free &nbsp; 46.2G / 80.0G</div>
+            <div id="drawer">
+              <div id="ports">
+                <h3>Ports</h3>
+                <div class="socket"><span>tcp</span> 0.0.0.0:22</div>
+                <div class="socket"><span>tcp</span> 127.0.0.1:5432</div>
+                <div class="socket"><span>tcp</span> 0.0.0.0:8080</div>
+              </div>
+              <div id="disk" hidden><h3>Disk</h3><div>Used <span>33.8G / 80.0G</span></div><div class="bar"></div><div>Available <span>46.2G</span></div></div>
+              <div id="commands" hidden><h3>Commands · Reference</h3><div>ss -tulnp <span>Listening ports</span></div><div>df -hT <span>Filesystems</span></div><div>lsof -i :443 <span>Port 443</span></div></div>
+            </div>
+          </div>
+          <div id="side">
+            <div id="files">
+              <h3>Files <span id="path">~/api</span></h3>
+              <div id="listing"><div class="folder">src/</div><div class="folder">logs/</div><div>Dockerfile</div><div>go.mod</div><div>README.md</div></div>
+            </div>
+            <div id="system">
+              <h3>System</h3>
+              <div>OS <span>linux / arm64</span></div><div>CPU <span>4 logical</span></div>
+              <div>RAM <span>2.3G / 8.0G</span></div><div>UP <span>12d 04h 36m</span></div>
+            </div>
+          </div>
+        </div>
+        <div id="controls" role="group" aria-label="Show or hide demo panels">
+          <button data-panel="files" aria-pressed="true"><kbd>1</kbd> Files</button>
+          <button data-panel="system" aria-pressed="true"><kbd>2</kbd> System</button>
+          <button data-panel="ports" aria-pressed="true"><kbd>3</kbd> Ports</button>
+          <button data-panel="disk" aria-pressed="false"><kbd>4</kbd> Disk</button>
+          <button data-panel="commands" aria-pressed="false"><kbd>5</kbd> Commands</button>
+          <button id="reset">↺ Reset</button>
+        </div>
+      </section>
+    </section>
+    <p class="hint wrap"><span>Interactive demo</span> · Click a panel or type <code>help</code>. Sample data only.</p>
+    <section class="section wrap" id="install" aria-labelledby="get">
+      <div><h2 id="get">Install shmate</h2><p>Run this on your Mac or Linux machine. For a remote server, connect over SSH first.</p>
+      <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0">Download v1.0.0 archives ↗</a></div>
+      <div class="steps">
+        <h3>01 &nbsp; Install · Linux &amp; macOS</h3>
+        <div class="snippet"><code>curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh | sh -s -- --release v1.0.0</code><button class="copy">Copy</button></div>
+        <p>Runs the <a href="https://github.com/slymanmrcan/shmate/blob/v1.0.0/install.sh">installer</a> directly. Prefer to <a href="https://github.com/slymanmrcan/shmate#quick-start">verify it first</a>?</p>
+        <h3>02 &nbsp; Launch after installation</h3>
+        <div class="snippet"><code>"$HOME/.local/bin/shmate"</code><button class="copy">Copy</button></div>
+        <p>For read-only panels, add <code>--production</code> when launching.</p>
+        <details>
+          <summary>Install with Homebrew instead</summary>
+          <p>This project maintains its own <a href="https://github.com/slymanmrcan/shmate/blob/main/Formula/shmate.rb">Homebrew formula</a>. Review it before trusting it. Skip the trust command on older versions of Homebrew that do not support it.</p>
+          <div class="snippet"><code>brew tap slymanmrcan/shmate https://github.com/slymanmrcan/shmate.git
+brew trust --formula slymanmrcan/shmate/shmate
+brew install slymanmrcan/shmate/shmate</code><button class="copy">Copy</button></div>
+          <p>Run <code>shmate</code> or <code>shmate --production</code> after installation.</p>
+        </details>
+      </div>
+    </section>
+    <section class="section wrap" aria-labelledby="faq">
+      <h2 id="faq">Good to know</h2>
+      <div>
+        <details><summary>How does shmate work over SSH?</summary><p>Sign in with your usual SSH client, then start shmate on the server. It opens a new interactive login shell with panels for the remote machine. No background service or extra listening port is needed.</p></details>
+        <details><summary>Can I check a port without clearing my command?</summary><p>Yes. While typing in shmate, press Ctrl+G, release, then press 3 to toggle Ports. Ctrl+G then r refreshes visible panels. The list includes local TCP listeners and unconnected UDP sockets visible to your account.</p></details>
+        <details><summary>What does read-only mode do?</summary><p>Launch shmate with <code>--production</code> to see a persistent PROD label and inspect the startup directory and system without opening a shell. You choose this mode yourself. It only applies inside shmate.</p></details>
+        <details><summary>Which systems are supported?</summary><p>Linux and macOS on x86-64 and ARM64. Use a terminal of at least 80 × 24 for all panels. On smaller screens the shell expands to fill the space. The source build requires Go 1.26.0 or newer.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap"><a class="brand" href="./"><img src="assets/mark.svg" width="26" height="25" alt="">shmate</a>
+    <a href="https://github.com/slymanmrcan/shmate/blob/main/LICENSE">MIT License</a>
+    <a href="https://github.com/slymanmrcan/shmate/blob/main/README.tr.md" lang="tr">Türkçe rehber</a>
+    <a href="https://github.com/slymanmrcan/shmate/issues">Issues ↗</a>
+  </footer>
+</body>
+</html>

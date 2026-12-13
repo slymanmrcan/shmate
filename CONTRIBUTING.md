@@ -25,6 +25,8 @@ For the SSH test, use a disposable Linux environment with Bash, tmux, less, an O
 
 Pushing a `v*` tag runs CI on Linux and macOS. After both jobs pass, download the tag run’s `shmate-packages` artifact and verify it with `sha256sum -c SHA256SUMS`. Attach the six files inside the artifact to the GitHub release. Publication is a separate step.
 
+After publishing, update the version and four archive checksums in `Formula/shmate.rb`. Keep the install examples in both READMEs and the version, metadata and install links in `docs/index.html` in sync. GitHub Pages serves `docs/` from `main`.
+
 ## Code map
 
 | Location | Responsibility |

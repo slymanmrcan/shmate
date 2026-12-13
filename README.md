@@ -59,6 +59,21 @@ After you see **Installed**, start an interactive shell in a terminal at least 8
 "$HOME/.local/bin/shmate" --production
 ```
 
+<details>
+<summary>Install with Homebrew</summary>
+
+The project hosts its own [formula](Formula/shmate.rb). Review it before trusting it. Skip the trust command if your Homebrew version predates `brew trust`.
+
+```sh
+brew tap slymanmrcan/shmate https://github.com/slymanmrcan/shmate.git
+brew trust --formula slymanmrcan/shmate/shmate
+brew install slymanmrcan/shmate/shmate
+```
+
+Launch with `shmate` or `shmate --production`.
+
+</details>
+
 **macOS or Linux from source** · Try this release with Go 1.26.0 or newer.
 
 ```sh
