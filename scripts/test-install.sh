@@ -1,5 +1,5 @@
 #!/bin/sh
-# Exercise the packaged Linux installer without contacting GitHub.
+# Exercise the packaged installer without contacting GitHub.
 set -eu
 
 packages=$(CDPATH= cd "$1" && pwd)
@@ -16,10 +16,11 @@ case $(uname -m) in
     aarch64|arm64) arch=arm64 ;;
     *) exit 1 ;;
 esac
-name=shmate-linux-$arch
+name=shmate-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch
 sh "$installer" --from-dir "$packages"
 [ -x "$target" ]
 cmp "$packages/$name" "$target"
+"$target" --help | grep -q -- '--production'
 
 # A failed upgrade must leave the old file and no temporary directories.
 expect_failure() {

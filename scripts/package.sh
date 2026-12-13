@@ -2,12 +2,15 @@
 set -eu
 
 out=$(cd "$1" && pwd)
+shift
 stage=$(mktemp -d "$out/.package.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 export LC_ALL=C COPYFILE_DISABLE=1
 
-for arch in amd64 arm64; do
-    name=shmate-linux-$arch
+package() {
+    os=$1
+    arch=$2
+    name=shmate-$os-$arch
     dir=$stage/$name
     mkdir -p "$dir/docs/references"
     cp "$out/$name" "$dir/shmate"
@@ -16,7 +19,7 @@ for arch in amd64 arm64; do
     cp docs/references/layout-a-right-split.png docs/references/shmate.gif "$dir/docs/references/"
 
     # Collect the modules linked for this target, excluding test dependencies.
-    CGO_ENABLED=0 GOOS=linux GOARCH=$arch go list -deps \
+    CGO_ENABLED=0 GOOS=$os GOARCH=$arch go list -deps \
         -f '{{with .Module}}{{if not .Main}}{{.Path}}@{{.Version}} {{.Dir}}{{end}}{{end}}' \
         ./cmd/shmate > "$stage/deps"
     sort -u "$stage/deps" > "$stage/modules"
@@ -44,12 +47,20 @@ for arch in amd64 arm64; do
     else
         tar --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" -C "$stage" "$name"
     fi
-done
+}
 
 cp install.sh "$out/install.sh"
+for platform do
+    package "$platform" amd64
+    package "$platform" arm64
+done
 cd "$out"
+set -- install.sh
+for dir in "$stage"/shmate-*; do
+    set -- "$@" "${dir##*/}.tar.gz"
+done
 if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum shmate-linux-amd64.tar.gz shmate-linux-arm64.tar.gz install.sh > SHA256SUMS
+    sha256sum "$@" > SHA256SUMS
 else
-    shasum -a 256 shmate-linux-amd64.tar.gz shmate-linux-arm64.tar.gz install.sh > SHA256SUMS
+    shasum -a 256 "$@" > SHA256SUMS
 fi

@@ -6,8 +6,8 @@ usage() {
 Usage: sh install.sh [--from-dir DIR | --release [TAG]]
 
   No arguments    Build from this checkout with Go (Linux or macOS).
-  --from-dir DIR  Install a Linux archive verified against DIR/SHA256SUMS.
-  --release [TAG] Download a Linux release from GitHub (default: latest).
+  --from-dir DIR  Install a local archive verified against DIR/SHA256SUMS.
+  --release [TAG] Download a Linux or macOS release from GitHub (default: latest).
   -h, --help      Show this help.
 
 Set SHMATE_INSTALL_DIR to an absolute path to override $HOME/.local/bin.
@@ -27,13 +27,17 @@ download() {
 }
 
 install_archive() {
-    [ "$(uname -s)" = Linux ] || fail "Prebuilt packages require Linux. Build from a checkout on macOS."
+    case $(uname -s) in
+        Linux) os=linux ;;
+        Darwin) os=darwin ;;
+        *) fail "Prebuilt packages require Linux or macOS." ;;
+    esac
     case $(uname -m) in
         x86_64|amd64) arch=amd64 ;;
         aarch64|arm64) arch=arm64 ;;
-        *) fail "Unsupported Linux architecture: $(uname -m)" ;;
+        *) fail "Unsupported architecture: $(uname -m)" ;;
     esac
-    name=shmate-linux-$arch
+    name=shmate-$os-$arch
     archive=$name.tar.gz
 
     if [ "$1" = --from-dir ]; then
@@ -54,7 +58,11 @@ install_archive() {
 
     # Never pass arbitrary filenames from a downloaded manifest to sha256sum.
     expected=$(awk -v file="$archive" 'NF == 2 && $2 == file {print $1}' "$stage/SHA256SUMS")
-    actual=$(sha256sum < "$stage/$archive")
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual=$(sha256sum < "$stage/$archive")
+    else
+        actual=$(shasum -a 256 < "$stage/$archive")
+    fi
     [ -n "$expected" ] && [ "$expected" = "${actual%% *}" ] || fail "SHA-256 verification failed for $archive"
 
     # Only stream the named binary. Do not unpack archive paths on the host.
