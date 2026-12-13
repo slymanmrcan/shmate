@@ -9,7 +9,8 @@
   <a href="README.tr.md">Türkçe</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#keyboard">Shortcuts</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0">v0.2.0</a> ·
+  <a href="https://slymanmrcan.github.io/shmate/">Interactive demo</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0">v1.0.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -17,10 +18,10 @@
 
 ## Quick start
 
-**Linux x86-64 or ARM64** · Connect over SSH and install [v0.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/v0.2.0/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
+**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.0.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v0.2.0/install.sh | sh -s -- --release v0.2.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh | sh -s -- --release v1.0.0
 ```
 
 <details>
@@ -28,16 +29,21 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v0.2.0/install.s
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/f6aa89f96d3003e8a3a23ab0ca6474af3feb77ac/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
-printf '%s  %s\n' 9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9 "$file" | sha256sum -c -
-sh "$file" --release v0.2.0
+if command -v sha256sum >/dev/null 2>&1; then
+  hash=$(sha256sum < "$file")
+else
+  hash=$(shasum -a 256 < "$file")
+fi
+[ "${hash%% *}" = c9e7335212d066f7c7f3f695dbf1c421f64f167a7e3f46e4621bc2d0162484a0 ]
+sh "$file" --release v1.0.0
 INSTALL
 ```
 
-The pinned SHA-256 checks the downloaded script. Checksums alone cannot authenticate the publisher. Both methods need `sh`, `curl`, `tar` with gzip support, `awk` and `sha256sum`. Set `SHMATE_INSTALL_DIR` to an absolute directory to change the destination.
+The pinned SHA-256 checks the downloaded script. Checksums alone cannot authenticate the publisher. Both methods need `sh`, `curl`, `tar` with gzip support, `awk` and either `sha256sum` or `shasum`. Set `SHMATE_INSTALL_DIR` to an absolute directory to change the destination.
 
 </details>
 
@@ -53,11 +59,10 @@ After you see **Installed**, start an interactive shell in a terminal at least 8
 "$HOME/.local/bin/shmate" --production
 ```
 
-**macOS or Linux from source** · This checkout needs Go 1.26.0+. It adds macOS Ports and RAM. The published v0.2.0 requires Go 1.27.5 for source builds and starts with Disk on macOS.
+**macOS or Linux from source** · Try this release with Go 1.26.0 or newer.
 
 ```sh
-git clone https://github.com/slymanmrcan/shmate.git
-cd shmate && go run ./cmd/shmate
+go run github.com/slymanmrcan/shmate/cmd/shmate@v1.0.0
 ```
 
 <details>

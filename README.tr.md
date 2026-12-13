@@ -9,7 +9,8 @@
   <a href="README.md">English</a> ·
   <a href="#hızlı-başlangıç">Hızlı başlangıç</a> ·
   <a href="#kısayollar">Kısayollar</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0">v0.2.0</a> ·
+  <a href="https://slymanmrcan.github.io/shmate/">Etkileşimli demo</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0">v1.0.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -17,10 +18,10 @@
 
 ## Hızlı başlangıç
 
-**Linux x86-64 veya ARM64** · SSH ile bağlanıp [v0.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v0.2.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/v0.2.0/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
+**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.0.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v0.2.0/install.sh | sh -s -- --release v0.2.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh | sh -s -- --release v1.0.0
 ```
 
 <details>
@@ -28,16 +29,21 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v0.2.0/install.s
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/7bdc36f1735cfc86ac63b6e82b55430f8a6ebf00/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/f6aa89f96d3003e8a3a23ab0ca6474af3feb77ac/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
-printf '%s  %s\n' 9e23b5a8e406b2138c67160e1981200d4980fa270ce8b82799657a7e369c26a9 "$file" | sha256sum -c -
-sh "$file" --release v0.2.0
+if command -v sha256sum >/dev/null 2>&1; then
+  hash=$(sha256sum < "$file")
+else
+  hash=$(shasum -a 256 < "$file")
+fi
+[ "${hash%% *}" = c9e7335212d066f7c7f3f695dbf1c421f64f167a7e3f46e4621bc2d0162484a0 ]
+sh "$file" --release v1.0.0
 INSTALL
 ```
 
-Bu komut, indirilen betiğin SHA-256 değerini kontrol eder. Sağlama toplamı tek başına yayıncının kimliğini doğrulamaz. İki yöntem için de `sh`, `curl`, gzip destekli `tar`, `awk` ve `sha256sum` gerekir. Kurulum dizinini değiştirmek için `SHMATE_INSTALL_DIR` değişkenine mutlak bir yol ver.
+Bu komut, indirilen betiğin SHA-256 değerini kontrol eder. Sağlama toplamı tek başına yayıncının kimliğini doğrulamaz. İki yöntem için de `sh`, `curl`, gzip destekli `tar`, `awk` ve `sha256sum` veya `shasum` gerekir. Kurulum dizinini değiştirmek için `SHMATE_INSTALL_DIR` değişkenine mutlak bir yol ver.
 
 </details>
 
@@ -53,11 +59,10 @@ Bu komut, indirilen betiğin SHA-256 değerini kontrol eder. Sağlama toplamı t
 "$HOME/.local/bin/shmate" --production
 ```
 
-**macOS veya Linux’ta kaynaktan çalıştırma** · Bu dal Go 1.26.0+ ile çalışır ve macOS’ta Ports ile RAM desteği sunar. Yayımlanmış v0.2.0’ı kaynaktan derlemek için Go 1.27.5 gerekir. O sürümde Mac’te Disk açılır.
+**macOS veya Linux’ta kaynaktan çalıştırma** · Go 1.26.0 veya daha yeni bir sürüm kullan.
 
 ```sh
-git clone https://github.com/slymanmrcan/shmate.git
-cd shmate && go run ./cmd/shmate
+go run github.com/slymanmrcan/shmate/cmd/shmate@v1.0.0
 ```
 
 <details>

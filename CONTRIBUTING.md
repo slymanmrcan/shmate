@@ -14,16 +14,16 @@ go vet ./...
 make test
 go test -race ./...
 make build
-make package-linux
+make package
 ```
 
-The formatting check should print no filenames. The race detector requires a supported host with a C compiler. Linux packages use `CGO_ENABLED=0`. They include a copy of the [MIT license](LICENSE), the project guides and the license notices for linked modules. To verify the archives run `(cd bin && sha256sum -c SHA256SUMS)` on Linux or `(cd bin && shasum -a 256 -c SHA256SUMS)` on macOS.
+The formatting check should print no filenames. The race detector requires a supported host with a C compiler. Linux and macOS packages use `CGO_ENABLED=0`. They include a copy of the [MIT license](LICENSE), the project guides and the license notices for linked modules. To verify the archives run `(cd bin && sha256sum -c SHA256SUMS)` on Linux or `(cd bin && shasum -a 256 -c SHA256SUMS)` on macOS.
 
-On Linux, run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads.
+Run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads.
 
 For the SSH test, use a disposable Linux environment with Bash, tmux, less, an OpenSSH client and `/usr/sbin/sshd`. Run `sh scripts/test-ssh.sh bin/shmate` in the checkout after `make build` as a regular user with a login-enabled account. The test starts a loopback-only SSH server with temporary keys in a private directory under your home. It does not use your SSH agent or modify your SSH settings.
 
-Pushing a `v*` tag runs CI on Linux and macOS. After both jobs pass, download the tag run’s `shmate-linux` artifact and verify it with `sha256sum -c SHA256SUMS`. Attach the four files inside the artifact to the GitHub release. Publication is a separate step.
+Pushing a `v*` tag runs CI on Linux and macOS. After both jobs pass, download the tag run’s `shmate-packages` artifact and verify it with `sha256sum -c SHA256SUMS`. Attach the six files inside the artifact to the GitHub release. Publication is a separate step.
 
 ## Code map
 

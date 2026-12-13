@@ -6,7 +6,7 @@ Please keep vulnerability details, terminal recordings and server information ou
 
 Use **Report a vulnerability** on the [repository Security page](https://github.com/slymanmrcan/shmate/security) if available. If the button is missing, [request a private contact](https://github.com/slymanmrcan/shmate/issues/new) with only the title **Private reporting channel requested**. Wait for a private channel before sharing technical details.
 
-In private, include the affected commit or build, OS and architecture, terminal and shell, expected behavior, observed impact and minimal steps using synthetic data. Omit secrets, keys, real hostnames, addresses, account names and business data. This project is in preview. Fixes target the current main branch.
+In private, include the affected commit or build, OS and architecture, terminal and shell, expected behavior, observed impact and minimal steps using synthetic data. Omit secrets, keys, real hostnames, addresses, account names and business data. Fixes target the current main branch.
 
 ## Operating boundaries
 
