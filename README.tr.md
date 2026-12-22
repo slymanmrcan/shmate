@@ -8,9 +8,10 @@
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="#hızlı-başlangıç">Hızlı başlangıç</a> ·
+  <a href="#güncelleme">Güncelleme</a> ·
   <a href="#kısayollar">Kısayollar</a> ·
   <a href="https://slymanmrcan.github.io/shmate/">Etkileşimli demo</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0">v1.0.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0">v1.1.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -18,10 +19,10 @@
 
 ## Hızlı başlangıç
 
-**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.0.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
+**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh | sh -s -- --release v1.0.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
 ```
 
 <details>
@@ -29,7 +30,7 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.s
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/f6aa89f96d3003e8a3a23ab0ca6474af3feb77ac/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/f0bfc9cfadaa7e26a30d45ed50226568a4d0ea7b/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
@@ -38,8 +39,8 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
   hash=$(shasum -a 256 < "$file")
 fi
-[ "${hash%% *}" = c9e7335212d066f7c7f3f695dbf1c421f64f167a7e3f46e4621bc2d0162484a0 ]
-sh "$file" --release v1.0.0
+[ "${hash%% *}" = f2aa0ee12266633901c8a7a68b14ef2ca010108ce9c06e0ad0ab9831046e3664 ]
+sh "$file" --release v1.1.0
 INSTALL
 ```
 
@@ -47,17 +48,55 @@ Bu komut, indirilen betiğin SHA-256 değerini kontrol eder. Sağlama toplamı t
 
 </details>
 
-**Installed** mesajını gördükten sonra en az 80×24 boyutunda bir terminalde etkileşimli kabuğu aç.
+### PATH ayarı
+
+Betik, shmate’i varsayılan olarak kendi program dizinine (`$HOME/.local/bin`) kurar. Örneğin `ubuntu` kullanıcısı **Installed /home/ubuntu/.local/bin/shmate** mesajını görür. Bu kurulum için `sudo` gerekmez. Betik diğer kullanıcıların programlarına veya kabuk profillerine dokunmaz.
+
+Komutu tam yol yazmadan kullanmak için mevcut terminalde çalıştır.
 
 ```sh
-"$HOME/.local/bin/shmate"
+export PATH="$HOME/.local/bin:$PATH"
+command -v shmate
 ```
 
-**Canlı sunucuda** aşağıdaki komutla salt okunur ekranı aç. **PROD** etiketi oturum boyunca görünür. v0.2.0 veya daha yenisini kullan. **v0.1.0 bu seçeneği yok sayıp kabuk açar.**
+`command -v shmate` kurduğun dosyayı göstermeli. Yeni oturumlar için aynı `export` satırını Bash’te `~/.bashrc`, Zsh’te `~/.zshrc` dosyasına bir kez ekle. SSH ile açılan Bash bu dosyayı okumuyorsa satırı kullandığın giriş profiline ekle (Ubuntu’da genellikle `~/.profile`). Özel kurulumda `$HOME/.local/bin` yerine seçtiğin dizini kullan.
+
+**Canlı sunucuda** salt okunur panelleri aç. **PROD** etiketi oturum boyunca görünür. v0.2.0 veya daha yenisini kullan. **v0.1.0 bu seçeneği yok sayıp kabuk açar.**
 
 ```sh
-"$HOME/.local/bin/shmate" --production
+shmate --production
 ```
+
+PATH ayarını atladıysan `"$HOME/.local/bin/shmate" --production` çalıştır. Komut yazabileceğin etkileşimli kabuk için en az 80×24 boyutunda bir terminalde `shmate` kullan.
+
+## Güncelleme
+
+### v1.0.0’dan v1.1.0’a geçiş
+
+v1.0.0’da `shmate update` yok. Kurulum betiğini kullandıysan sunucuda aynı kullanıcıyla aşağıdaki komutları bir kez çalıştır. Eski sürümü kaldırmana veya `sudo` kullanmana gerek yok. Betik `~/.local/bin/shmate` dosyasını değiştirir. Ayarların ve SSH profilin korunur.
+
+```sh
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
+"$HOME/.local/bin/shmate" --version
+```
+
+`shmate v1.1.0` çıktısını gördükten sonra canlı sunucuda `"$HOME/.local/bin/shmate" --production` ile aç. Güncelleme SSH girişinde otomatik başlatmayı etkinleştirmez.
+
+### Sonraki güncellemeler
+
+`shmate --version` kurulu sürümü çevrimdışı gösterir. Yeni bir kararlı sürüme geçmek istediğinde tek komut yeterli.
+
+```sh
+shmate update
+```
+
+shmate açılışta veya arka planda güncelleme aramaz. Yalnızca `shmate update` GitHub’dan sürüm bilgisi ister. Daha yeni bir kararlı sürüm varsa uygun paketi indirir, SHA-256 değerini, sürümü ve platformu doğrular. Çalıştırdığın dosyayı aynı yerde değiştirir. İndirme veya doğrulama başarısız olursa eski dosya korunur. Açık oturumlar eski sürümle devam eder. Yeni sürümü bir sonraki açılışta kullanırsın.
+
+- **Homebrew** ile kurduysan `brew update && brew upgrade slymanmrcan/shmate/shmate` kullan.
+- **İnternete kapalı sunucuda** yeni sürümün `install.sh`, `SHA256SUMS` ve uygun `.tar.gz` dosyasını aynı dizine aktar. Bu dizinde `sh ./install.sh --from-dir .` çalıştır. Geri dönmek için önceki güvenilir paketle tekrarla. SSH otomatik başlatmayı açtıysan v1.0.0’a dönmeden önce `shmate --disable-ssh` çalıştır.
+- **Özel dizinde** `shmate update` çalıştırdığın dosyanın yolunu kullanır. Betikle tekrar kurarken aynı `SHMATE_INSTALL_DIR` değerini ver.
+
+## Diğer kurulum yöntemleri
 
 <details>
 <summary>Homebrew ile kurulum</summary>
@@ -77,7 +116,7 @@ Kurulumdan sonra `shmate` veya `shmate --production` ile aç.
 **macOS veya Linux’ta kaynaktan çalıştırma** · Go 1.26.0 veya daha yeni bir sürüm kullan.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@v1.0.0
+go run github.com/slymanmrcan/shmate/cmd/shmate@v1.1.0
 ```
 
 <details>
@@ -128,9 +167,7 @@ Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazd
 
 Panelde **Tab** veya **Shift+Tab** ile panel değiştir, oklarla veya **j/k** ile kaydır, **Esc** ile geri dön. Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5**, **Ctrl+9** ve **Ctrl+0** doğrudan çalışır. Terminal 80×24’ün altına düşerse paneller yeniden büyütene kadar gizlenir.
 
-### v1.1 için geliştirilen özellikler
-
-Bu özellikler kaynak kodda mevcut. Yukarıdaki v1.0.0 paketleri önceki davranışı koruyor. Denemek için proje dizininde `make run` çalıştır.
+### v1.1.0 ile gelen özellikler
 
 - **Files** gecikmeli dizin değişikliklerini de takip eder. Etkileşimli modda **Ctrl+G**, ardından **Tab** ve **1** ile Files’a geç. Normal bir metin dosyası seçip **Enter** ile ilk 64 KiB’ı görüntüle. **j/k**, **PgUp/PgDn** veya **g/G** ile gezin. İlk **Esc** listeye, ikinci **Esc** kabuğa döner. Sembolik bağlantılar, özel dosyalar, sıfır baytı içeren veya geçersiz UTF-8 metinler açılmaz. Önizlemede hassas bilgiler görünebilir. Her iki salt okunur modda da dosya içeriği gizli kalır.
 - **System** işlemci ve RAM kullanımını iki saniyede bir yeniler. Linux’ta işlemci yüzdesi ardışık iki ölçümden hesaplanır, ilk ölçümde `-` görünür. macOS’ta `/usr/sbin/iostat` ile bir saniyelik örnek alınır.
@@ -140,9 +177,9 @@ Zen modu dahil, ilgili panel gizliyken otomatik kontroller durur.
 
 Alt çubukta SSH oturumları **SSH** etiketiyle görünür. Listeye odaklandığında seçili sırayı ve toplamı görürsün. Ports’ta **LOCAL** yerel geri döngü adresini, **ANY** ilgili adres ailesindeki tüm arayüzleri, **BOUND** belirli bir adresi gösterir. Dosyayı, portu veya komut örneğini tıklayarak seçebilirsin. Fare tekerleği odaklandığın listeyi veya önizlemeyi kaydırır. Tıklama dosya açmaz ve komut çalıştırmaz.
 
-### SSH girişinde otomatik başlatma (v1.1 geliştirme sürümü)
+### SSH girişinde otomatik başlatma
 
-**Sunucuda** güncel kaynak kodu `make install` ile kur veya yeni çalıştırılabilir dosyayı kalıcı bir yere kopyala. SSH ile kullandığın hesapta aşağıdaki komutu bir kez çalıştır. Farklı bir dizine kurduysan yolu değiştir.
+Bu seçenek varsayılan olarak kapalıdır. **Etkileşimli kabuk açar.** Salt okunur izleme için `shmate --production` kullan. Otomatik başlatmayı istiyorsan sunucuda SSH ile kullandığın hesapta aşağıdaki komutu bir kez çalıştır. Farklı bir dizine kurduysan yolu değiştir.
 
 ```sh
 "$HOME/.local/bin/shmate" --enable-ssh
@@ -163,7 +200,7 @@ Kurulum `$SHELL` değerine bakar. Bash için sırayla `~/.bash_profile`, `~/.bas
 <details>
 <summary>Yenileme, veri kaynakları ve sınırlar</summary>
 
-Paneller açılınca veya sen istediğinde yenilenir. Files ve Disk, Enter’a bastıktan kısa süre sonra da yenilenir. Geliştirme sürümü bu iki panelden biri görünürken kabuğun dizinini iki saniyede bir kontrol eder. Dizin değişmediyse dosyaları yeniden listelemez. Linux’ta `/proc` verileri konteyner içinde ana makinenin kaynaklarını gösterebilir. macOS’ta kabuk dizini ve görünür soketler için `/usr/sbin/lsof` kullanılır. RAM tahmini için `sysctl` ile okunan fiziksel bellekten boş ve dosya önbelleğine ayrılan sayfalar düşülür.
+Paneller açılınca veya sen istediğinde yenilenir. Files ve Disk, Enter’a bastıktan kısa süre sonra da yenilenir. Etkileşimli modda shmate bu iki panelden biri görünürken kabuğun dizinini iki saniyede bir kontrol eder. Dizin değişmediyse dosyaları yeniden listelemez. Linux’ta `/proc` verileri konteyner içinde ana makinenin kaynaklarını gösterebilir. macOS’ta kabuk dizini ve görünür soketler için `/usr/sbin/lsof` kullanılır. RAM tahmini için `sysctl` ile okunan fiziksel bellekten boş ve dosya önbelleğine ayrılan sayfalar düşülür.
 
 `256+` ve `Partial list` listenin eksik olduğunu belirtir. Soket verisi Linux’ta tablo başına, macOS’ta sorgu başına 1 MiB ile sınırlıdır. Hesabın bazı soketleri göremeyebilir. Listelenen bir port internete açık olmayabilir. Erişim yetkilerini genişletme.
 

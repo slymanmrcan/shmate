@@ -8,9 +8,10 @@
 <p align="center">
   <a href="README.tr.md">Türkçe</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#updating">Updating</a> ·
   <a href="#keyboard">Shortcuts</a> ·
   <a href="https://slymanmrcan.github.io/shmate/">Interactive demo</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0">v1.0.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0">v1.1.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -18,10 +19,10 @@
 
 ## Quick start
 
-**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.0.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.0.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
+**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.sh | sh -s -- --release v1.0.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
 ```
 
 <details>
@@ -29,7 +30,7 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.0.0/install.s
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/f6aa89f96d3003e8a3a23ab0ca6474af3feb77ac/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/f0bfc9cfadaa7e26a30d45ed50226568a4d0ea7b/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
@@ -38,8 +39,8 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
   hash=$(shasum -a 256 < "$file")
 fi
-[ "${hash%% *}" = c9e7335212d066f7c7f3f695dbf1c421f64f167a7e3f46e4621bc2d0162484a0 ]
-sh "$file" --release v1.0.0
+[ "${hash%% *}" = f2aa0ee12266633901c8a7a68b14ef2ca010108ce9c06e0ad0ab9831046e3664 ]
+sh "$file" --release v1.1.0
 INSTALL
 ```
 
@@ -47,17 +48,55 @@ The pinned SHA-256 checks the downloaded script. Checksums alone cannot authenti
 
 </details>
 
-After you see **Installed**, start an interactive shell in a terminal at least 80×24.
+### Add shmate to PATH
+
+An **Installed** message showing `/home/ubuntu/.local/bin/shmate` means shmate is installed for the `ubuntu` account. The installer defaults to `$HOME/.local/bin` so you can install without `sudo`. It leaves other users’ programs and your shell profiles alone.
+
+To use the short command in the current terminal, run
 
 ```sh
-"$HOME/.local/bin/shmate"
+export PATH="$HOME/.local/bin:$PATH"
+command -v shmate
 ```
 
-**On a production host**, use this command instead. It opens read-only panels with a persistent **PROD** label. Use v0.2.0 or newer. **v0.1.0 ignores the flag and opens a shell.**
+`command -v shmate` should print the path you installed. For future sessions, add the same `export` line once to `~/.bashrc` for Bash or `~/.zshrc` for Zsh. If your SSH login shell skips `~/.bashrc`, add the line to your active Bash login profile (usually `~/.profile` on Ubuntu). Substitute your chosen directory for `$HOME/.local/bin` if you installed elsewhere.
+
+**On a production host**, open read-only panels with a persistent **PROD** label. Use v0.2.0 or newer. **v0.1.0 ignores the flag and opens a shell.**
 
 ```sh
-"$HOME/.local/bin/shmate" --production
+shmate --production
 ```
+
+Without a PATH change, run `"$HOME/.local/bin/shmate" --production`. For an interactive shell, run `shmate` in a terminal at least 80×24.
+
+## Updating
+
+### From v1.0.0 to v1.1.0
+
+v1.0.0 has no `shmate update` command. If you used the installer, run these commands once on the server as the same user. No uninstall or `sudo` is required. The installer replaces `~/.local/bin/shmate` and preserves your settings and SSH profile.
+
+```sh
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
+"$HOME/.local/bin/shmate" --version
+```
+
+Once you see `shmate v1.1.0`, use `"$HOME/.local/bin/shmate" --production` on a production server. Upgrading leaves SSH auto-start disabled unless you enable it yourself.
+
+### Future updates
+
+Run `shmate --version` to see the installed version offline. To install a newer stable release, run
+
+```sh
+shmate update
+```
+
+shmate never checks for updates at startup or in the background. Only `shmate update` requests release information from GitHub. If a newer stable release exists, it downloads the matching archive and verifies its SHA-256 checksum, version and platform before replacing the executable in place. A failed download or verification leaves the old file intact. Existing sessions keep running their current version. The next launch uses the new version.
+
+- **Homebrew** users should run `brew update && brew upgrade slymanmrcan/shmate/shmate`.
+- **Offline servers** can use the new release’s `install.sh`, `SHA256SUMS` and matching `.tar.gz` in one directory. Run `sh ./install.sh --from-dir .` there. Repeat with the previous trusted package to roll back. If you enabled SSH startup, run `shmate --disable-ssh` before rolling back to v1.0.0.
+- **Custom installs** update at the path of the running executable. When reinstalling with the script, use the same `SHMATE_INSTALL_DIR` as before.
+
+## Other installation methods
 
 <details>
 <summary>Install with Homebrew</summary>
@@ -77,7 +116,7 @@ Launch with `shmate` or `shmate --production`.
 **macOS or Linux from source** · Try this release with Go 1.26.0 or newer.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@v1.0.0
+go run github.com/slymanmrcan/shmate/cmd/shmate@v1.1.0
 ```
 
 <details>
@@ -128,9 +167,7 @@ Press **Ctrl+G** then a key, or click a panel name. Files and System open on the
 
 With a panel focused, use **Tab** or **Shift+Tab** to move between panels, arrows or **j/k** to scroll and **Esc** to return. When the footer shows **Ctrl + number**, use **Ctrl+1–5**, **Ctrl+9** and **Ctrl+0** directly. Below 80×24 the panels hide until you resize.
 
-### In development for v1.1
-
-These changes are in the source checkout. The v1.0.0 downloads above retain the previous behavior. Run `make run` from the checkout to try them.
+### New in v1.1.0
 
 - **Files** follows delayed directory changes too. In interactive mode, press **Ctrl+G**, then **Tab**, then **1**. Select a regular text file and press **Enter** to preview up to 64 KiB. Scroll with **j/k**, **PgUp/PgDn** or **g/G**. **Esc** returns to the list, then **Esc** returns to the shell. Symlinks, special files, NUL bytes and invalid UTF-8 are rejected. The preview can show secrets. Both read-only launch modes keep file contents hidden.
 - **System** updates CPU usage and RAM every two seconds. Linux calculates CPU usage from consecutive samples, so the first reading shows `-`. macOS uses a one-second sample from `/usr/sbin/iostat`.
@@ -140,9 +177,9 @@ Automatic checks pause when the corresponding panels are hidden, including in Ze
 
 The footer marks interactive SSH sessions with **SSH**. Focus a list to see your position. **LOCAL** means loopback, **ANY** means all interfaces for that address family and **BOUND** means a specific address. Click a file, port or command to select it. The wheel scrolls the focused list or preview. Clicking never opens a file or runs a command.
 
-### Start automatically on SSH login (v1.1 development build)
+### Start automatically on SSH login
 
-On the **server**, install the current checkout with `make install` or put the new binary in a permanent location. Run this once as the account that logs in. Substitute your installed path if different.
+Auto-start is off by default. **It opens an interactive shell.** For read-only monitoring, run `shmate --production`. To enable auto-start, run this once on the server as the account that logs in. Substitute your installed path if different.
 
 ```sh
 "$HOME/.local/bin/shmate" --enable-ssh
@@ -163,7 +200,7 @@ Copy [config.example.json](config.example.json) to `~/.config/shmate/config.json
 <details>
 <summary>Refresh, data sources and limits</summary>
 
-Panels refresh when opened or on request. Files and Disk also refresh shortly after Enter. The development build checks the shell directory every two seconds while either is visible, skipping the directory listing if the path is unchanged. Linux uses `/proc`, which can reflect host resources inside containers. macOS uses `/usr/sbin/lsof` for the shell directory and visible sockets. Its RAM estimate subtracts free and file-backed pages from physical memory using `sysctl`.
+Panels refresh when opened or on request. Files and Disk also refresh shortly after Enter. In interactive mode, shmate checks the shell directory every two seconds while either is visible, skipping the directory listing if the path is unchanged. Linux uses `/proc`, which can reflect host resources inside containers. macOS uses `/usr/sbin/lsof` for the shell directory and visible sockets. Its RAM estimate subtracts free and file-backed pages from physical memory using `sysctl`.
 
 `256+` and `Partial list` indicate incomplete results. Socket reads are capped at 1 MiB per Linux table or macOS snapshot. Permissions may hide sockets. A local binding alone cannot tell you whether a port is reachable remotely. Keep your existing permissions.
 
