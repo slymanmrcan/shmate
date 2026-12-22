@@ -11,7 +11,7 @@
   <a href="#güncelleme">Güncelleme</a> ·
   <a href="#kısayollar">Kısayollar</a> ·
   <a href="https://slymanmrcan.github.io/shmate/">Etkileşimli demo</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0">v1.1.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0">v1.2.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -19,10 +19,10 @@
 
 ## Hızlı başlangıç
 
-**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
+**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
 ```
 
 <details>
@@ -30,7 +30,7 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
@@ -40,7 +40,7 @@ else
   hash=$(shasum -a 256 < "$file")
 fi
 [ "${hash%% *}" = 6521c0c9ecd57935491d427f34cdb21a56330439eb5ffe7985163abe3151f454 ]
-sh "$file" --release v1.1.0
+sh "$file" --release v1.2.0
 INSTALL
 ```
 
@@ -82,23 +82,13 @@ PATH ayarını atladıysan `"$HOME/.local/bin/shmate" --production` çalıştır
 
 ## Güncelleme
 
-### v1.0.0’dan v1.1.0’a geçiş
+### v1.1.0 ve üzeri
 
-v1.0.0’da `shmate update` yok. Kurulum betiğini kullandıysan sunucuda aynı kullanıcıyla aşağıdaki komutları bir kez çalıştır. Eski sürümü kaldırmana veya `sudo` kullanmana gerek yok. Betik `~/.local/bin/shmate` dosyasını değiştirir. Ayarların ve SSH profilin korunur.
-
-```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
-"$HOME/.local/bin/shmate" --version
-```
-
-`shmate v1.1.0` çıktısını gördükten sonra canlı sunucuda `"$HOME/.local/bin/shmate" --production` ile aç. Güncelleme SSH girişinde otomatik başlatmayı etkinleştirmez.
-
-### Sonraki güncellemeler
-
-`shmate --version` kurulu sürümü çevrimdışı gösterir. Yeni bir kararlı sürüme geçmek istediğinde tek komut yeterli.
+Kurulum betiğiyle yüklediysen sunucuda aynı kullanıcıyla çalıştır.
 
 ```sh
 shmate update
+shmate --version
 ```
 
 shmate açılışta veya arka planda güncelleme aramaz. Yalnızca `shmate update` GitHub’dan sürüm bilgisi ister. Daha yeni bir kararlı sürüm varsa uygun paketi indirir, SHA-256 değerini, sürümü ve platformu doğrular. Çalıştırdığın dosyayı aynı yerde değiştirir. İndirme veya doğrulama başarısız olursa eski dosya korunur. Açık oturumlar eski sürümle devam eder. Yeni sürümü bir sonraki açılışta kullanırsın.
@@ -106,6 +96,17 @@ shmate açılışta veya arka planda güncelleme aramaz. Yalnızca `shmate updat
 - **Homebrew** ile kurduysan `brew update && brew upgrade slymanmrcan/shmate/shmate` kullan.
 - **İnternete kapalı sunucuda** yeni sürümün `install.sh`, `SHA256SUMS` ve uygun `.tar.gz` dosyasını aynı dizine aktar. Bu dizinde `sh ./install.sh --from-dir .` çalıştır. Geri dönmek için önceki güvenilir paketle tekrarla. SSH otomatik başlatmayı açtıysan v1.0.0’a dönmeden önce `shmate --disable-ssh` çalıştır.
 - **Özel dizinde** `shmate update` çalıştırdığın dosyanın yolunu kullanır. Betikle tekrar kurarken aynı `SHMATE_INSTALL_DIR` değerini ver.
+
+### v1.0.0’dan v1.2.0’a geçiş
+
+v1.0.0’da `shmate update` yok. Kurulum betiğini kullandıysan sunucuda aynı kullanıcıyla aşağıdaki komutları bir kez çalıştır. Eski sürümü kaldırmana veya `sudo` kullanmana gerek yok. Betik `~/.local/bin/shmate` dosyasını değiştirir. Ayarların ve SSH profilin korunur.
+
+```sh
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
+"$HOME/.local/bin/shmate" --version
+```
+
+`shmate v1.2.0` çıktısını gördükten sonra canlı sunucuda `"$HOME/.local/bin/shmate" --production` ile aç. Güncelleme SSH girişinde otomatik başlatmayı etkinleştirmez.
 
 ## Diğer kurulum yöntemleri
 
@@ -127,7 +128,7 @@ Kurulumdan sonra `shmate` veya `shmate --production` ile aç.
 **macOS veya Linux’ta kaynaktan çalıştırma** · Go 1.26.0 veya daha yeni bir sürüm kullan.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@v1.1.0
+go run github.com/slymanmrcan/shmate/cmd/shmate@v1.2.0
 ```
 
 <details>
@@ -152,7 +153,7 @@ Paketle kurmak için `make package-linux` çıktısındaki `install.sh`, `SHA256
 
 1. shmate içinde `cd /tmp` çalıştır. **Files** da aynı dizine geçer.
 2. `echo merhaba` yaz, Enter’a basma. **Ctrl+G** tuşlarına basıp bırak, ardından **4** ile Disk’i aç. **Ctrl+G** ardından **3** ile Ports’a dön.
-3. **Enter**’a bas. Yazdığın komut çalışır. Çıkmak için **Ctrl+G** ardından **q** tuşuna bas ve **Y** ile onayla.
+3. **Enter**’a bas. Yazdığın komut çalışır. Çıkmak için **Ctrl+Q** tuşlarına bas ve **Y** ile onayla.
 
 Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazdığın ve yapıştırdığın komutlar hesabının yetkileriyle çalışır. Çıkış, çalışan işleri yarıda kesebilir. shmate arka plan servisi gerektirmez ve ağ portu açmaz.
 
@@ -164,13 +165,13 @@ Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazd
 
 **Çıkmak için** **Ctrl+G**’ye basıp bırak, ardından **q** ve **y** tuşlarına bas. Panelde veya salt okunur modda **q** ve **y** yeterli. **Esc** veya **Enter** çıkışı iptal eder. SSH girişinde otomatik açıldıysa shmate kapanınca ilk kabuğuna dönersin.
 
-**Güncel kaynak kodunda** alt çubukta **Ctrl+Q Quit** görüyorsan doğrudan **Ctrl+Q** ile çıkış isteyebilirsin. Fare açıksa **Quit**’e, ardından **Y Quit** veya **Cancel**’a tıkla. Bu iki kolaylık v1.1.0 paketinde yok.
+Alt çubukta **Ctrl+Q Quit** görüyorsan doğrudan **Ctrl+Q** ile çıkış isteyebilirsin. Fare açıksa **Quit**’e, ardından **Y Quit** veya **Cancel**’a tıkla.
 
-**tmux ve diğer programlarla kullanım** · Terminal odaktayken **Ctrl+B** ve **Ctrl+A** serbest. Güncel kaynak sürümünde shmate ön planda başka bir program algıladığında **Ctrl+Q** ve terminalin ayrı ilettiği **Ctrl+rakam** tuşlarını da o programa bırakır. shmate menüsü için **Ctrl+G**’ye bir kez, içerideki programa Ctrl+G göndermek için iki kez bas. Normal kabuğa Ctrl+Q göndermek için **Ctrl+G** ardından **Ctrl+Q** kullan. Dışarıdaki bir program Ctrl+G’yi yakalıyorsa [ayarlardan](config.example.json) `shortcuts.menu` değerini kullanılmayan bir tuşa değiştir.
+**tmux ve diğer programlarla kullanım** · Terminal odaktayken **Ctrl+B** ve **Ctrl+A** serbest. shmate ön planda başka bir program algıladığında **Ctrl+Q** ve terminalin ayrı ilettiği **Ctrl+rakam** tuşlarını da o programa bırakır. shmate menüsü için **Ctrl+G**’ye bir kez, içerideki programa Ctrl+G göndermek için iki kez bas. Normal kabuğa Ctrl+Q göndermek için **Ctrl+G** ardından **Ctrl+Q** kullan. Dışarıdaki bir program Ctrl+G’yi yakalıyorsa [ayarlardan](config.example.json) `shortcuts.menu` değerini kullanılmayan bir tuşa değiştir.
 
 **Ctrl+G** ardından bir tuşa bas veya panel adına tıkla. Files ve System sağda açılır. Ports, Disk ve Commands alt bölmeyi paylaşır.
 
-Güncel kaynak kodunda alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel değiştirebilirsin. Açık sekmeye tıklamak o panele odaklanır. Ayırıcı satır, System açıkken CPU ve RAM kullanımını, Files veya Disk açıkken geçerli dizinin bulunduğu diskin doluluğunu gösterir. Yeterli alan varsa System’de son sekiz CPU ve RAM ölçümünü de görebilirsin.
+Alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel değiştirebilirsin. Açık sekmeye tıklamak o panele odaklanır. Ayırıcı satır, System açıkken CPU ve RAM kullanımını, Files veya Disk açıkken geçerli dizinin bulunduğu diskin doluluğunu gösterir. Yeterli alan varsa System’de son sekiz CPU ve RAM ölçümünü de görebilirsin.
 
 | Tuş | İşlem |
 | --- | --- |
@@ -186,10 +187,10 @@ Güncel kaynak kodunda alt bölmenin sekmelerine tıklayarak yazdığın komutu 
 
 Panelde **Tab** veya **Shift+Tab** ile panel değiştir, oklarla veya **j/k** ile kaydır, **Esc** ile geri dön. Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5**, **Ctrl+9** ve **Ctrl+0** doğrudan çalışır. Terminal 80×24’ün altına düşerse paneller yeniden büyütene kadar gizlenir.
 
-### v1.1.0 ile gelen özellikler
+### Dosya önizleme ve canlı veriler
 
 - **Files** gecikmeli dizin değişikliklerini de takip eder. Etkileşimli modda **Ctrl+G**, ardından **Tab** ve **1** ile Files’a geç. Normal bir metin dosyası seçip **Enter** ile ilk 64 KiB’ı görüntüle. **j/k**, **PgUp/PgDn** veya **g/G** ile gezin. İlk **Esc** listeye, ikinci **Esc** kabuğa döner. Sembolik bağlantılar, özel dosyalar, sıfır baytı içeren veya geçersiz UTF-8 metinler açılmaz. Önizlemede hassas bilgiler görünebilir. Her iki salt okunur modda da dosya içeriği gizli kalır.
-- **System** işlemci ve RAM kullanımını iki saniyede bir yeniler. Linux’ta işlemci yüzdesi ardışık iki ölçümden hesaplanır, ilk ölçümde `-` görünür. macOS’ta `/usr/sbin/iostat` ile bir saniyelik örnek alınır.
+- **System** işlemci ve RAM kullanımını iki saniyede bir yeniler. Linux’ta işlemci yüzdesi ardışık iki ölçümden hesaplanır, ilk ölçümde `--` görünür. macOS’ta `/usr/sbin/iostat` ile bir saniyelik örnek alınır.
 - **Ports** üç saniyede bir yenilenir. **Ctrl+G**, ardından **Tab** ve **3** ile paneli seçerek soketin hangi adreslerde dinlediğini, görülebilen süreçlerin adlarını ve PID’lerini incele. `-` işareti süreç bilgisinin bulunamadığını gösterir. Aynı adres ve portu birden fazla süreç paylaşabilir. İzinler, tarama sınırları veya ölçüm sırasında kapanan süreçler nedeniyle liste eksik kalabilir.
 
 Zen modu dahil, ilgili panel gizliyken otomatik kontroller durur.

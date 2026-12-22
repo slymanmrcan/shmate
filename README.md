@@ -11,7 +11,7 @@
   <a href="#updating">Updating</a> ·
   <a href="#keyboard">Shortcuts</a> ·
   <a href="https://slymanmrcan.github.io/shmate/">Interactive demo</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0">v1.1.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0">v1.2.0</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -19,10 +19,10 @@
 
 ## Quick start
 
-**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
+**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
 ```
 
 <details>
@@ -30,7 +30,7 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
@@ -40,7 +40,7 @@ else
   hash=$(shasum -a 256 < "$file")
 fi
 [ "${hash%% *}" = 6521c0c9ecd57935491d427f34cdb21a56330439eb5ffe7985163abe3151f454 ]
-sh "$file" --release v1.1.0
+sh "$file" --release v1.2.0
 INSTALL
 ```
 
@@ -82,23 +82,13 @@ Without a PATH change, run `"$HOME/.local/bin/shmate" --production`. For an inte
 
 ## Updating
 
-### From v1.0.0 to v1.1.0
+### v1.1.0 and later
 
-v1.0.0 has no `shmate update` command. If you used the installer, run these commands once on the server as the same user. No uninstall or `sudo` is required. The installer replaces `~/.local/bin/shmate` and preserves your settings and SSH profile.
-
-```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
-"$HOME/.local/bin/shmate" --version
-```
-
-Once you see `shmate v1.1.0`, use `"$HOME/.local/bin/shmate" --production` on a production server. Upgrading leaves SSH auto-start disabled unless you enable it yourself.
-
-### Future updates
-
-Run `shmate --version` to see the installed version offline. To install a newer stable release, run
+If you used the installer, run these commands on the server as the user who installed shmate.
 
 ```sh
 shmate update
+shmate --version
 ```
 
 shmate never checks for updates at startup or in the background. Only `shmate update` requests release information from GitHub. If a newer stable release exists, it downloads the matching archive and verifies its SHA-256 checksum, version and platform before replacing the executable in place. A failed download or verification leaves the old file intact. Existing sessions keep running their current version. The next launch uses the new version.
@@ -106,6 +96,17 @@ shmate never checks for updates at startup or in the background. Only `shmate up
 - **Homebrew** users should run `brew update && brew upgrade slymanmrcan/shmate/shmate`.
 - **Offline servers** can use the new release’s `install.sh`, `SHA256SUMS` and matching `.tar.gz` in one directory. Run `sh ./install.sh --from-dir .` there. Repeat with the previous trusted package to roll back. If you enabled SSH startup, run `shmate --disable-ssh` before rolling back to v1.0.0.
 - **Custom installs** update at the path of the running executable. When reinstalling with the script, use the same `SHMATE_INSTALL_DIR` as before.
+
+### From v1.0.0 to v1.2.0
+
+v1.0.0 has no `shmate update` command. If you used the installer, run these commands once on the server as the same user. No uninstall or `sudo` is required. The installer replaces `~/.local/bin/shmate` and preserves your settings and SSH profile.
+
+```sh
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
+"$HOME/.local/bin/shmate" --version
+```
+
+Once you see `shmate v1.2.0`, use `"$HOME/.local/bin/shmate" --production` on a production server. Upgrading leaves SSH auto-start disabled unless you enable it yourself.
 
 ## Other installation methods
 
@@ -127,7 +128,7 @@ Launch with `shmate` or `shmate --production`.
 **macOS or Linux from source** · Try this release with Go 1.26.0 or newer.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@v1.1.0
+go run github.com/slymanmrcan/shmate/cmd/shmate@v1.2.0
 ```
 
 <details>
@@ -152,7 +153,7 @@ For packaged installs, transfer `install.sh`, `SHA256SUMS` and the matching arch
 
 1. Inside shmate, run `cd /tmp`. **Files** follows your shell.
 2. Type `echo hello` without pressing Enter. Press **Ctrl+G**, release, then press **4** to see Disk. Press **Ctrl+G** then **3** to return to Ports.
-3. Press **Enter**. Your original command runs. Press **Ctrl+G** then **q** and confirm with **Y** to quit.
+3. Press **Enter**. Your original command runs. Press **Ctrl+Q** and confirm with **Y** to quit.
 
 Interactive mode starts a new login shell using `$SHELL` or `/bin/sh`. Typed and pasted commands run with your permissions. Exiting can interrupt jobs. shmate needs no background service and opens no listening port.
 
@@ -164,13 +165,13 @@ Both `--safe` and `--production` show the startup directory, ignore pasted input
 
 **To quit**, press **Ctrl+G**, release, then press **q** and **y**. In a panel or read-only mode, press **q** then **y**. **Esc** or **Enter** cancels. If shmate started automatically on SSH login, quitting returns you to your original shell.
 
-**In the current source build**, press **Ctrl+Q** when the footer shows **Ctrl+Q Quit**. With the mouse enabled, you can also click **Quit**, then **Y Quit** or **Cancel**. Both shortcuts are new since v1.1.0.
+Press **Ctrl+Q** when the footer shows **Ctrl+Q Quit**. With the mouse enabled, you can also click **Quit**, then **Y Quit** or **Cancel**.
 
-**Using tmux and other programs** · With terminal focus, **Ctrl+B** and **Ctrl+A** pass through by default. The current source build also passes **Ctrl+Q** and distinct **Ctrl+digit** events to a detected foreground program. Press **Ctrl+G** once for shmate’s menu or twice to send Ctrl+G to the program. Press **Ctrl+G** then **Ctrl+Q** to send Ctrl+Q to the shell prompt. If an outer program captures Ctrl+G first, choose an unused binding for `shortcuts.menu` in your [configuration](config.example.json).
+**Using tmux and other programs** · With terminal focus, **Ctrl+B** and **Ctrl+A** pass through by default. shmate also passes **Ctrl+Q** and distinct **Ctrl+digit** events to a detected foreground program. Press **Ctrl+G** once for shmate’s menu or twice to send Ctrl+G to the program. Press **Ctrl+G** then **Ctrl+Q** to send Ctrl+Q to the shell prompt. If an outer program captures Ctrl+G first, choose an unused binding for `shortcuts.menu` in your [configuration](config.example.json).
 
 Press **Ctrl+G** then a key, or click a panel name. Files and System open on the right. Ports, Disk and Commands share the bottom pane.
 
-In the current source build, click a bottom tab to switch panels while keeping your unfinished command. Click the active tab to focus it. The divider shows CPU and RAM usage when System is open and filesystem usage for the current directory when Files or Disk is open. Where space permits, System also plots the last eight CPU and RAM samples.
+Click a bottom tab to switch panels while keeping your unfinished command. Click the active tab to focus it. The divider shows CPU and RAM usage when System is open and filesystem usage for the current directory when Files or Disk is open. Where space permits, System also plots the last eight CPU and RAM samples.
 
 | Key | Action |
 | --- | --- |
@@ -186,10 +187,10 @@ In the current source build, click a bottom tab to switch panels while keeping y
 
 With a panel focused, use **Tab** or **Shift+Tab** to move between panels, arrows or **j/k** to scroll and **Esc** to return. When the footer shows **Ctrl + number**, use **Ctrl+1–5**, **Ctrl+9** and **Ctrl+0** directly. Below 80×24 the panels hide until you resize.
 
-### New in v1.1.0
+### File previews and live data
 
 - **Files** follows delayed directory changes too. In interactive mode, press **Ctrl+G**, then **Tab**, then **1**. Select a regular text file and press **Enter** to preview up to 64 KiB. Scroll with **j/k**, **PgUp/PgDn** or **g/G**. **Esc** returns to the list, then **Esc** returns to the shell. Symlinks, special files, NUL bytes and invalid UTF-8 are rejected. The preview can show secrets. Both read-only launch modes keep file contents hidden.
-- **System** updates CPU usage and RAM every two seconds. Linux calculates CPU usage from consecutive samples, so the first reading shows `-`. macOS uses a one-second sample from `/usr/sbin/iostat`.
+- **System** updates CPU usage and RAM every two seconds. Linux calculates CPU usage from consecutive samples, so the first reading shows `--`. macOS uses a one-second sample from `/usr/sbin/iostat`.
 - **Ports** updates every three seconds. Focus it with **Ctrl+G**, then **Tab**, then **3** to see the bind scope and visible PIDs and process names. A dash means the owner is unknown. Shared endpoints can have multiple owners. Permissions, scan limits and processes exiting during a refresh can leave that list incomplete.
 
 Automatic checks pause when the corresponding panels are hidden, including in Zen mode.
