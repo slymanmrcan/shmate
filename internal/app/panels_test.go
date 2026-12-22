@@ -118,3 +118,28 @@ func TestVisibleTimers(t *testing.T) {
 		t.Fatal("narrow mode should pause polling and discard CPU baseline")
 	}
 }
+
+func TestSystemTrendsUseOnlyVisibleSamples(t *testing.T) {
+	for _, test := range []struct{ locale, want string }{
+		{"C", ".:-=+*#%"},
+		{"en_US.UTF-8", "▁▂▃▄▅▆▇█"},
+	} {
+		t.Setenv("LC_ALL", test.locale)
+		m := NewModel()
+		m.Mode = ModeSafe
+		for _, cpu := range []int{-1, 100, 0, 13, 25, 38, 50, 63, 75, 100} {
+			next, _ := m.Update(systemInfo{cpu: cpu, ram: -1})
+			m = next.(Model)
+		}
+		if len(m.cpuHistory) != trendWidth || m.trend(m.cpuHistory) != test.want ||
+			m.trend(m.ramHistory) != "        " {
+			t.Fatalf("unexpected trends: %v / %v", m.cpuHistory, m.ramHistory)
+		}
+		m = press(m, "^G", "z")
+		next, _ := m.Update(systemInfo{cpu: 21, ram: 45})
+		m = next.(Model)
+		if len(m.cpuHistory)+len(m.ramHistory) != 0 {
+			t.Fatal("a hidden panel retained previous or late samples")
+		}
+	}
+}

@@ -33,6 +33,13 @@ type directoryInfo struct {
 	total, available, used uint64
 }
 
+func (d directoryInfo) usedPercent() int {
+	if d.total == 0 {
+		return -1
+	}
+	return int(float64(d.used) * 100 / float64(d.total))
+}
+
 func (m *Model) refreshDirectory() tea.Cmd {
 	return m.queryDirectory(false)
 }

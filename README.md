@@ -170,6 +170,8 @@ Both `--safe` and `--production` show the startup directory, ignore pasted input
 
 Press **Ctrl+G** then a key, or click a panel name. Files and System open on the right. Ports, Disk and Commands share the bottom pane.
 
+In the current source build, click a bottom tab to switch panels while keeping your unfinished command. Click the active tab to focus it. The divider shows CPU and RAM usage when System is open and filesystem usage for the current directory when Files or Disk is open. Where space permits, System also plots the last eight CPU and RAM samples.
+
 | Key | Action |
 | --- | --- |
 | `1` Files | List up to 256 entries with sizes, permissions and owner IDs. |

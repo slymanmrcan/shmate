@@ -83,14 +83,17 @@ Start every session with the shell focused. Read the optional [startup layout](R
                                               │   ▸ conf.d/                DIR
                                               │     nginx.conf            2.4K
                                               ├──────────────────────────────
-                                              │ SYS                     RO  [×]
-                                              │ HOST                    server
-──────────────────────────────────────────────┤ OS               linux / amd64
- PORTS                                RO  [×] │ CPU                  8 logical
-   tcp                              0.0.0.0:22│ RAM                2.1G / 7.8G
+                                              │ SYS ────────────── ● 2s RO [×]
+                                              │ CPU              24%  8 logical
+────── CPU  24% ── RAM  34% ── DISK  43% ─────┤ RAM           34%  2.7G / 8.0G
+ [PORTS  5]  Disk  Commands ─── ● 3s  RO  [×] │ HOST                    server
+   TYPE  PID / PROCESS    SCOPE       ADDRESS │ OS               linux / amd64
+   tcp   842/sshd         ANY      0.0.0.0:22 │
 ```
 
 Closing either right panel expands its neighbor. Closing both widens the shell and drawer. Closing the drawer expands the shell vertically. Each divider occupies exactly one cell and disappears with its panel. `^G z` hides or restores the open set. Closing the final panel leaves the full terminal and footer. Use `^G 0` to restore the session’s startup layout.
+
+The drawer divider reuses the visible System and directory snapshots. It adds bars when the drawer is at least 68 columns wide. System keeps up to eight CPU and RAM samples while visible. Clicking an inactive drawer tab switches its content and preserves shell focus. Clicking the active title focuses the drawer.
 
 | Preset | Shortcut | Panels |
 | --- | --- | --- |
@@ -115,7 +118,7 @@ Cycle `auto → compact → normal → expanded → auto` with `^G d`. Automatic
 
 | Density | Trigger / Target Width | Goal | Chrome & Columns |
 | :--- | :--- | :--- | :--- |
-| **`compact`** | `< 34 cols` or Bottom Strip (`Layout B`) | Glanceable pulse, zero wrapping | 1–2 essential fields per row (e.g. `name + size`, `port + proc`). No column headers, no inline descriptions. |
+| **`compact`** | `< 34 cols` or bottom drawer | Single-line rows | Files shows names and sizes. Ports shows column headings unless a partial-list warning occupies that row. |
 | **`normal`** | `34–54 cols` (Default in `Layout A`) | Balanced daily inspection | Primary columns + 1-line inline filter/status when active. Truncates long names with middle/end ellipsis (`…`). |
 | **`expanded`** | `>= 55 cols` or Focused Detail (`Enter` / `Layout C`) | Deep read-only inspection | Full metadata columns (owner, mtime, PID/bind addr, flag breakdown, or 64 KiB read-only file preview). |
 

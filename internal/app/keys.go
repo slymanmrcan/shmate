@@ -197,9 +197,20 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 		}
 		if x >= right-4 {
 			m.activateControl(panelNames[pane.kind].action)
-		} else {
-			m.focus, m.activePanel = FocusPanel, pane.kind
+			return nil
 		}
+		// Switching tabs keeps shell input. The active title still focuses the panel.
+		if pane.kind == m.bottom {
+			panelFocus := m.focus == FocusPanel || m.focus == FocusPrefix && m.returnFocus == FocusPanel
+			_, tabs := m.drawerTabs(panelFocus && m.activePanel == m.bottom)
+			for _, tab := range tabs {
+				if tab.contains(x) {
+					m.activateControl(tab.action)
+					return nil
+				}
+			}
+		}
+		m.focus, m.activePanel = FocusPanel, pane.kind
 		break
 	}
 	return nil

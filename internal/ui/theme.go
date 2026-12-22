@@ -20,6 +20,7 @@ type Glyphs struct {
 	SelectBar  string // Selected list row left accent bar
 	BarFill    string // Compact progress filled cell
 	BarEmpty   string // Compact progress empty cell
+	Trend      []rune // Low to high samples
 	DotOn      string // Listening / active dot
 	DotOff     string // Idle / loopback dot
 	Warn       string // Warning marker
@@ -102,6 +103,7 @@ func detectGlyphs() Glyphs {
 			SelectBar:  "▎",
 			BarFill:    "▓",
 			BarEmpty:   "░",
+			Trend:      []rune("▁▂▃▄▅▆▇█"),
 			DotOn:      "●",
 			DotOff:     "○",
 			Warn:       "!",
@@ -121,6 +123,7 @@ func detectGlyphs() Glyphs {
 		SelectBar:  "|",
 		BarFill:    "#",
 		BarEmpty:   "-",
+		Trend:      []rune(".:-=+*#%"),
 		DotOn:      "*",
 		DotOff:     "o",
 		Warn:       "!",

@@ -15,6 +15,12 @@ type systemInfo struct {
 	busy, total          uint64
 }
 
+const trendWidth = 8
+
+func appendSample(history []int, pct int) []int {
+	return append(history[max(0, len(history)-trendWidth+1):], pct)
+}
+
 func (s *systemInfo) setMemory(total, available uint64) {
 	if total > 0 && available <= total {
 		s.memory = formatBytes(total-available) + " / " + formatBytes(total)

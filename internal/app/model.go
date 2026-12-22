@@ -62,6 +62,8 @@ type Model struct {
 	previewLoading    bool
 	system            systemInfo
 	sysLoading        bool
+	cpuHistory        []int
+	ramHistory        []int
 	ports             portsInfo
 	portsLoading      bool
 	pendingTicks      panelSet
@@ -159,6 +161,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.total > 0 {
 			msg.cpu = msg.cpuUsage(m.system)
 		}
+		m.cpuHistory = appendSample(m.cpuHistory, msg.cpu)
+		m.ramHistory = appendSample(m.ramHistory, msg.ram)
 		m.system, m.sysLoading = msg, false
 		return m, nil
 	case portsInfo:
@@ -260,6 +264,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if (m.shell != nil || m.readOnly()) && m.visiblePanels() != previousPanels {
 		if !m.visiblePanels()[PanelSys] {
 			m.system = systemInfo{cpu: -1, ram: -1}
+			m.cpuHistory, m.ramHistory = nil, nil
 		}
 		cmd = tea.Batch(cmd, m.refreshPanels(previousPanels))
 	}

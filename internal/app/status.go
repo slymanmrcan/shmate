@@ -241,7 +241,9 @@ func (m Model) panelControls(w int) []statusControl {
 			key = strings.TrimPrefix(m.directShortcuts[action], "ctrl+")
 		}
 		text := label
-		if menu && kind == m.menuPanel {
+		if action == "menu" {
+			text = m.theme.SelectedRow.Render(key + " " + label)
+		} else if menu && kind == m.menuPanel {
 			text = m.theme.SelectedRow.Render("[" + key + " " + label + "]")
 		} else {
 			if visible[kind] {
@@ -255,6 +257,9 @@ func (m Model) panelControls(w int) []statusControl {
 		items = append(items, statusControl{action: action, text: text, end: width})
 		total += width
 	}
+	if !menu {
+		add("menu", "Menu", 0)
+	}
 	for _, kind := range AllPanels() {
 		add(panelNames[kind].action, panelNames[kind].menu, kind)
 	}
@@ -265,7 +270,6 @@ func (m Model) panelControls(w int) []statusControl {
 			add("hide", "Hide", 0)
 		}
 		add("reset", "Reset", 0)
-		add("menu", "Menu", 0)
 	}
 	gap := min(5, (w-4-total)/(len(items)-1))
 	x := (w - total - gap*(len(items)-1)) / 2

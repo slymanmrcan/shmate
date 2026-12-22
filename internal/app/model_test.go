@@ -183,6 +183,84 @@ func TestIgnoreUnrelatedMouseEvents(t *testing.T) {
 	}
 }
 
+func TestDrawerTabsAndPortHeading(t *testing.T) {
+	for _, size := range []Rect{{80, 24}, {120, 36}} {
+		m := resize(modelWithFiles(), size.W, size.H)
+		m.ports = fixturePorts()
+		r := m.rects()
+		click := func(label string) {
+			t.Helper()
+			header := strings.Split(ansi.Strip(m.View().Content), "\n")[r.Term.H+1]
+			before, _, ok := strings.Cut(header, label)
+			if !ok {
+				t.Fatalf("missing %q in %q", label, header)
+			}
+			m = clickAt(m, lipgloss.Width(before), r.Term.H+1)
+		}
+		for _, kind := range []PanelKind{PanelDisk, PanelCmds, PanelPorts} {
+			click(panelNames[kind].menu)
+			if m.bottom != kind || m.focus != FocusTerm || m.rects() != r {
+				t.Fatalf("switching to %s changed focus or pane sizes", kind.Label())
+			}
+		}
+		m = clickAt(m, 5, r.Term.H+2)
+		if m.focus != FocusTerm {
+			t.Fatal("column headings selected a socket")
+		}
+		m = clickAt(m, 5, r.Term.H+4)
+		if m.focus != FocusPanel || m.activePanel != PanelPorts || m.selectedRow[PanelPorts] != 1 {
+			t.Fatal("the second displayed port should be selected")
+		}
+		m = press(m, "^G")
+		click("Disk")
+		if m.focus != FocusPanel || m.activePanel != PanelDisk || m.bottom != PanelDisk {
+			t.Fatal("the menu should use the focused tab's visible width")
+		}
+		m.mouse = false
+		click("Ports")
+		if m.bottom != PanelDisk {
+			t.Fatal("a disabled mouse switched tabs")
+		}
+	}
+}
+
+func TestDividerUsesVisibleSnapshots(t *testing.T) {
+	m := modelWithFiles()
+	m.Mode = ModeSafe
+	m.directory.total, m.directory.used = 100, 75
+	m.system = systemInfo{cpu: 24, ram: 100}
+	divider := func() string {
+		t.Helper()
+		r := m.rects()
+		row := ansi.Strip(m.drawerDivider(r, false))
+		if lipgloss.Width(row) != r.Term.W {
+			t.Fatalf("expected %d cells in %q", r.Term.W, row)
+		}
+		return row
+	}
+	for _, w := range []int{80, 97, 98, 120, 160} {
+		m = resize(m, w, 36)
+		row := divider()
+		for _, want := range []string{"CPU", "24%", "RAM", "100%", "DISK", "75%"} {
+			if !strings.Contains(row, want) {
+				t.Fatalf("missing %q in %q", want, row)
+			}
+		}
+	}
+	m = press(m, "^G", "2")
+	if row := divider(); strings.Contains(row, "CPU") || !strings.Contains(row, "DISK") {
+		t.Fatalf("hidden System still on divider: %q", row)
+	}
+	m = press(m, "^G", "1")
+	if divider() != strings.Repeat(m.theme.Glyphs.HRule, m.rects().Term.W) {
+		t.Fatal("drawer alone should not show hidden sources")
+	}
+	m = press(m, "^G", "4")
+	if !strings.Contains(divider(), "75%") {
+		t.Fatal("Disk can supply storage without Files")
+	}
+}
+
 func modelWithFiles() Model {
 	m := NewModel()
 	m.directory = directoryInfo{path: "/test", files: []fileRow{

@@ -38,14 +38,61 @@ func (m Model) panelTitle(kind PanelKind) lipgloss.Style {
 	}
 }
 
-func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
-	innerW := r.W - 2
+func (m Model) panelHeading(kind PanelKind, focused bool, width int) string {
 	titleStyle, label := m.panelTitle(kind), kind.Label()
 	if focused {
 		titleStyle = titleStyle.Reverse(true)
 		label = m.theme.Glyphs.Active + " " + label
 	}
 	title := titleStyle.Render(label)
+	if n := m.rowCount(kind); n > 0 && (kind == PanelPorts || kind == PanelFiles && m.preview == nil) {
+		count := fmt.Sprint(n)
+		if kind == PanelFiles && m.directory.truncated || kind == PanelPorts && m.ports.partial {
+			count += "+"
+		}
+		if focused {
+			count = fmt.Sprintf("%d/%s", m.selectedRow[kind]+1, count)
+		}
+		if lipgloss.Width(title)+len(count)+2 <= width {
+			title += "  " + m.theme.Muted.Render(count)
+		}
+	}
+	return title
+}
+
+// Leave room for the Ports count and focus marker. Tab starts stay put
+// when switching panels, except when a long selection count needs space.
+func (m Model) drawerTabs(focused bool) (string, []statusControl) {
+	var title strings.Builder
+	var tabs []statusControl
+	end := 1 // left padding
+	for _, tab := range []struct {
+		kind  PanelKind
+		start int
+	}{{PanelPorts, 1}, {PanelDisk, 16}, {PanelCmds, 26}} {
+		kind := tab.kind
+		name := panelNames[kind]
+		text := m.theme.Muted.Render(name.menu)
+		if kind == m.bottom {
+			edge := m.panelTitle(kind).Render
+			text = edge("[") + m.panelHeading(kind, focused, m.rects().Bottom.W) + edge("]")
+		}
+		start := tab.start
+		if kind != PanelPorts {
+			start = max(start, end+1)
+		}
+		title.WriteString(strings.Repeat(" ", start-end))
+		title.WriteString(text)
+		end = start + lipgloss.Width(text)
+		if kind != m.bottom {
+			tabs = append(tabs, statusControl{action: name.action, text: text, start: start, end: end})
+		}
+	}
+	return title.String(), tabs
+}
+
+func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
+	innerW := r.W - 2
 	state := "RO"
 	if (kind == PanelFiles || kind == PanelDisk) && m.dirLoading && m.directory.path == "" ||
 		kind == PanelPorts && m.portsLoading && len(m.ports.rows) == 0 || kind == PanelSys && m.sysLoading && m.system.memory == "" {
@@ -55,22 +102,14 @@ func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 	if !m.mouse {
 		action = m.hint(m.menuLabel()+" "+m.shortcuts[panelNames[kind].action], "Close")
 	}
+	var title string
+	if kind == m.bottom {
+		title, _ = m.drawerTabs(focused)
+	} else {
+		title = m.panelHeading(kind, focused, innerW-lipgloss.Width(action)-len(state)-3)
+	}
 	if lipgloss.Width(title)+lipgloss.Width(action)+len(state)+3 <= innerW {
 		action = m.theme.Muted.Render(state+"  ") + action
-	}
-	// Keep the title and close control in place, then use available space for
-	// the cursor position and the live sampling interval.
-	if n := m.rowCount(kind); n > 0 && (kind == PanelPorts || kind == PanelFiles && m.preview == nil) {
-		count := fmt.Sprint(n)
-		if kind == PanelFiles && m.directory.truncated || kind == PanelPorts && m.ports.partial {
-			count += "+"
-		}
-		if focused {
-			count = fmt.Sprintf("%d/%s", m.selectedRow[kind]+1, count)
-		}
-		if lipgloss.Width(title)+len(count)+lipgloss.Width(action)+3 <= innerW {
-			title += "  " + m.theme.Muted.Render(count)
-		}
 	}
 	if m.pendingTicks[kind] && (kind == PanelSys || kind == PanelPorts) {
 		interval := systemInterval
@@ -82,7 +121,11 @@ func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 			action = live + action
 		}
 	}
+	gap := innerW - lipgloss.Width(title) - lipgloss.Width(action)
 	header := m.justifyLine(title, action, innerW)
+	if gap >= 5 {
+		header = title + " " + m.theme.RepeatH(gap-2, focused) + " " + action
+	}
 
 	density := ResolveDensity(m.density, r.W)
 	if m.density == DensityAuto && (kind == m.bottom || kind == PanelFiles && r.W < 44) {
@@ -145,22 +188,30 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 		field := func(label, value string) string {
 			return m.justifyLine(m.theme.Label.Render(label), value, w)
 		}
-		metric := func(label, value string, pct int) string {
-			if pct >= 0 && w >= 30 && w >= len(value)+14 {
-				bar, _ := m.usageBar(pct)
-				return m.justifyLine(m.theme.Label.Render(label)+"  "+bar, value, w)
+		metric := func(label, detail string, pct int, history []int, style lipgloss.Style) string {
+			value := "--"
+			if pct >= 0 {
+				value = fmt.Sprintf("%d%%", pct)
 			}
-			return field(label, value)
+			if detail != "" && detail != "-" && len(value)+len(detail)+6 <= w {
+				value += "  " + detail
+			}
+			left := m.theme.Label.Render(label)
+			if len(history) > 0 && w >= 6+trendWidth+len(value) {
+				left += "  " + style.Render(m.trend(history))
+			}
+			return m.justifyLine(left, value, w)
 		}
-		cpu := "-"
-		if m.system.cpu >= 0 {
-			cpu = fmt.Sprintf("%d%%", m.system.cpu)
+		rows = append(rows,
+			metric("CPU", fmt.Sprintf("%d logical", runtime.NumCPU()), m.system.cpu, m.cpuHistory, m.theme.OK),
+			metric("RAM", m.system.memory, m.system.ram, m.ramHistory, m.theme.Info),
+		)
+		if h >= 12 {
+			rows = append(rows, m.theme.RepeatH(w, false))
 		}
 		rows = append(rows,
 			field("HOST", m.truncate(m.host, w-6)),
 			field("OS", runtime.GOOS+" / "+runtime.GOARCH),
-			metric("CPU", fmt.Sprintf("%s  %d logical", cpu, runtime.NumCPU()), m.system.cpu),
-			metric("RAM", m.system.memory, m.system.ram),
 		)
 		if runtime.GOOS == "linux" {
 			rows = append(rows,
@@ -184,9 +235,8 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 			rows = append(rows, m.theme.Warn.Render("Storage unavailable"))
 			break
 		}
-		pct := int(float64(info.used) * 100 / float64(info.total))
 		rows = append(rows,
-			m.diskUsage(pct, w),
+			m.diskUsage(info.usedPercent(), w),
 			m.justifyLine(m.theme.Accent.Render("Used"), formatBytes(info.used), w),
 			m.justifyLine(m.theme.Accent.Render("Available"), formatBytes(info.available), w),
 			m.justifyLine(m.theme.Accent.Render("Total"), formatBytes(info.total), w),
@@ -292,9 +342,23 @@ func (m Model) formatFileRow(f fileRow, d Density, w int, selected bool) string 
 	return m.justifyLine(style.Render(" "+marker+" "+name), m.theme.Muted.Render(meta), w)
 }
 
+func (m Model) trend(history []int) string {
+	levels := m.theme.Glyphs.Trend
+	var out strings.Builder
+	out.WriteString(strings.Repeat(" ", trendWidth-len(history)))
+	for _, pct := range history {
+		if pct < 0 {
+			out.WriteByte(' ')
+		} else {
+			out.WriteRune(levels[min(pct*len(levels)/100, len(levels)-1)])
+		}
+	}
+	return out.String()
+}
+
 func (m Model) usageBar(pct int) (string, lipgloss.Style) {
 	const width = 8
-	filled := min(width, pct*width/100)
+	filled := min(width, max(0, pct)*width/100)
 	style := m.theme.OK
 	switch {
 	case pct >= 90:
@@ -330,6 +394,11 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 		return lines
 	}
 	top, first, count := m.listWindow(PanelPorts, h, focused)
+	const endpointWidth = 28
+	if top > 0 && !m.ports.partial {
+		header := m.justifyLine("  TYPE  PID / PROCESS", m.justifyLine("SCOPE", "ADDRESS", endpointWidth), w)
+		lines = append(lines, m.theme.Muted.Render(header))
+	}
 	sel := m.selectedRow[PanelPorts]
 	for i := first; i < min(first+count, len(m.ports.rows)); i++ {
 		row := m.ports.rows[i]
@@ -344,9 +413,13 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 		if w >= 51 && len(local) <= w-30 {
 			scope, _ := row.bindScope()
 			if !selected {
-				scope = m.theme.Muted.Render(scope)
+				style := m.theme.Muted
+				if scope == "ANY" {
+					style = m.theme.Warn
+				}
+				scope = style.Render(scope)
 			}
-			right = m.justifyLine(scope, local, max(28, len(local)+7))
+			right = m.justifyLine(scope, local, max(endpointWidth, len(local)+7))
 		}
 		if !selected {
 			proto = m.theme.OK.Bold(true).Render(proto)

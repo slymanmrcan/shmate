@@ -42,7 +42,7 @@ func (m Model) renderBody(r LayoutRects) string {
 	}
 	if r.Bottom.H > 0 {
 		focused := active(m.bottom)
-		left = lipgloss.JoinVertical(lipgloss.Left, left, m.theme.RepeatH(r.Term.W, focused),
+		left = lipgloss.JoinVertical(lipgloss.Left, left, m.drawerDivider(r, focused),
 			m.renderSplitPane(m.bottom, r.Bottom, focused))
 	}
 
@@ -69,6 +69,37 @@ func (m Model) renderBody(r LayoutRects) string {
 		rule = strings.Join(lines, "\n")
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, rule, strings.Join(right, "\n"))
+}
+
+// Reuse the divider cell row and the open panels' snapshots. Closing a
+// data source also removes its readings, without changing the PTY size.
+func (m Model) drawerDivider(r LayoutRects, focused bool) string {
+	w := r.Bottom.W
+	var meters []string
+	add := func(name string, pct int) {
+		bar, style := m.usageBar(pct)
+		value := m.theme.Muted.Render("  --")
+		if pct >= 0 {
+			value = style.Bold(true).Render(fmt.Sprintf("%3d%%", pct))
+		}
+		if w >= 68 {
+			value = bar + " " + value
+		}
+		meters = append(meters, m.theme.Bold.Render(name)+" "+value)
+	}
+	if r.System.W > 0 {
+		add("CPU", m.system.cpu)
+		add("RAM", m.system.ram)
+	}
+	if r.Files.W > 0 || m.bottom == PanelDisk {
+		add("DISK", m.directory.usedPercent())
+	}
+	if len(meters) == 0 {
+		return m.theme.RepeatH(w, focused)
+	}
+	strip := " " + strings.Join(meters, " "+m.theme.RepeatH(2, focused)+" ") + " "
+	space := w - lipgloss.Width(strip)
+	return m.theme.RepeatH(space/2, focused) + strip + m.theme.RepeatH(space-space/2, focused)
 }
 
 func (m Model) renderTerminal(r Rect) string {
@@ -117,7 +148,7 @@ func (m Model) renderOverview(r Rect) string {
 		}
 		if d := m.directory; d.total > 0 {
 			field("Disk free", formatBytes(d.available)+" / "+formatBytes(d.total))
-			lines = append(lines, m.diskUsage(int(float64(d.used)*100/float64(d.total)), w))
+			lines = append(lines, m.diskUsage(d.usedPercent(), w))
 		}
 	}
 	if visible[PanelPorts] && (!m.portsLoading || len(m.ports.rows) > 0) && !m.ports.unavailable {

@@ -170,6 +170,8 @@ Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazd
 
 **Ctrl+G** ardından bir tuşa bas veya panel adına tıkla. Files ve System sağda açılır. Ports, Disk ve Commands alt bölmeyi paylaşır.
 
+Güncel kaynak kodunda alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel değiştirebilirsin. Açık sekmeye tıklamak o panele odaklanır. Ayırıcı satır, System açıkken CPU ve RAM kullanımını, Files veya Disk açıkken geçerli dizinin bulunduğu diskin doluluğunu gösterir. Yeterli alan varsa System’de son sekiz CPU ve RAM ölçümünü de görebilirsin.
+
 | Tuş | İşlem |
 | --- | --- |
 | `1` Files | Boyut, izin ve sahip bilgileriyle en fazla 256 öğe göster. |

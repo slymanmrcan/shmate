@@ -135,8 +135,8 @@ func (m Model) listWindow(kind PanelKind, height int, focused bool) (top, first,
 			top++ // divider
 		}
 	case PanelPorts:
-		if m.ports.partial {
-			top = 1
+		if m.ports.partial || height >= 5 && len(m.ports.rows) > 0 {
+			top = 1 // warning or column headings
 		}
 		if focused && height-top >= 3 {
 			height-- // selected endpoint details
