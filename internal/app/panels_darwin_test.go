@@ -20,9 +20,21 @@ func TestDarwinMemory(t *testing.T) {
 	}
 }
 
+func TestIOStat(t *testing.T) {
+	const first = "  cpu    load average\n us sy id   1m   5m   15m\n  9 4 87  2.4 2.1 3.2\n"
+	if parseIOStat(first+" 12  6 82  2.4 2.1 3.2\n") != 18 {
+		t.Fatal("expected busy CPU from the second sample")
+	}
+	for _, s := range []string{"", first, first + "1 2 101 4 5 6", first + "1 2 bad 4 5 6"} {
+		if parseIOStat(s) != -1 {
+			t.Errorf("accepted bad sample %q", s)
+		}
+	}
+}
+
 func TestLsofPorts(t *testing.T) {
 	listener := "f9\ntIPv4\nPTCP\nn127.0.0.1:8080\n"
-	got := parseLsofPorts("p12\n" + listener + "p13\n" + listener +
+	got := parseLsofPorts("p12\ncserver\n" + listener + "p13\nctest\x1b\n" + listener +
 		"f4\ntIPv6\nPTCP\nn[::1]:443\n" +
 		"f5\ntIPv4\nPUDP\nn*:53\n" +
 		"f6\ntIPv6\nPUDP\nn*:5353\n" +
@@ -36,6 +48,9 @@ func TestLsofPorts(t *testing.T) {
 	}
 	if got.partial || got.unavailable || !slices.Equal(got.rows, want) {
 		t.Fatalf("unexpected lsof rows: %+v", got)
+	}
+	if !slices.Equal(got.owners[want[3]], []string{"12/server", "13/test?"}) {
+		t.Fatal("shared endpoint lost process information")
 	}
 }
 

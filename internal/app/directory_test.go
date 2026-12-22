@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 func TestDirectoryInfo(t *testing.T) {
@@ -54,5 +56,35 @@ func TestDirectorySelectionAfterRefresh(t *testing.T) {
 	m = next.(Model)
 	if m.selectedRow[PanelFiles] != 0 || !strings.Contains(m.View().Content, "item") {
 		t.Fatal("selection did not follow directory change")
+	}
+}
+
+func TestDelayedShellDirectoryChange(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("after", 0700); err != nil {
+		t.Fatal(err)
+	}
+	m := testShell(t)
+	m.panelLayout = panelLayout{filesOpen: true}
+	next, cmd := m.Update(refreshPanelsMsg{})
+	m = next.(Model)
+	initial, ok := cmd().(tea.BatchMsg)
+	if !ok || len(initial) != 2 {
+		t.Fatal("Files must recheck the shell directory after its initial snapshot")
+	}
+	next, _ = m.Update(initial[0]())
+	m = next.(Model)
+	m.shell.screen.SendText("sleep 1 && cd after")
+	next, cmd = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	next, cmd = next.Update(cmd())
+	next, _ = next.Update(cmd())
+	if filepath.Base(next.(Model).directory.path) == "after" {
+		t.Fatal("expected the fast refresh to precede the directory change")
+	}
+	tick := initial[1]()
+	next, cmd = next.Update(tick)
+	next, _ = next.Update(cmd().(tea.BatchMsg)[0]())
+	if got := filepath.Base(next.(Model).directory.path); got != "after" {
+		t.Fatalf("Files still shows %q after delayed cd", got)
 	}
 }

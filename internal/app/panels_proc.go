@@ -5,4 +5,8 @@ package app
 import "os"
 
 func systemSnapshot() systemInfo { return readSystem(os.DirFS("/proc")) }
-func portsSnapshot() portsInfo   { return readPorts(os.DirFS("/proc/net")) }
+func portsSnapshot() portsInfo {
+	info := readPorts(os.DirFS("/proc/net"))
+	info.readOwners("/proc")
+	return info
+}

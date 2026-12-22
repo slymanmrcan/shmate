@@ -62,12 +62,23 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.openMenu()
 		case m.focus == FocusPanel || m.readOnly():
 			if key == m.shortcuts["refresh"] {
+				m.preview = nil
 				return m.refreshPanels(panelSet{})
 			}
 			if key == m.shortcuts["quit"] {
 				return m.requestQuit()
 			}
 			if m.focus == FocusPanel {
+				if m.preview != nil && m.preview.handleKey(key, m.rects().Files) {
+					return nil
+				}
+				if m.preview != nil && (key == "esc" || key == "backspace") {
+					m.preview = nil
+					return nil
+				}
+				if key == "enter" && m.activePanel == PanelFiles && !m.readOnly() {
+					return m.openPreview()
+				}
 				m.handlePanelKey(key)
 			} else if key == "tab" {
 				m.toggleFocus()
@@ -132,8 +143,21 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) {
 		{m.bottom, r.Bottom, 0, r.Term.H + 1},
 	} {
 		right := pane.left + pane.rect.W
-		if pane.rect.W == 0 || y != pane.top || x <= pane.left || x >= right-1 {
+		if pane.rect.W == 0 || y < pane.top || y >= pane.top+pane.rect.H || x <= pane.left || x >= right-1 {
 			continue
+		}
+		if y > pane.top {
+			if pane.kind == PanelFiles && m.preview != nil || m.focus == FocusPrefix {
+				return
+			}
+			focused := m.focus == FocusPanel && m.activePanel == pane.kind
+			top, first, count := m.listWindow(pane.kind, pane.rect.H-1, focused)
+			row := y - pane.top - 1 - top
+			if row >= 0 && row < count && first+row < m.rowCount(pane.kind) {
+				m.selectedRow[pane.kind] = first + row
+				m.focus, m.activePanel = FocusPanel, pane.kind
+			}
+			return
 		}
 		if x >= right-4 {
 			m.activateControl(panelNames[pane.kind].action)
@@ -141,6 +165,40 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) {
 			m.focus, m.activePanel = FocusPanel, pane.kind
 		}
 		return
+	}
+}
+
+// Scrolling never changes where typed keys are sent.
+func (m *Model) handleWheel(msg tea.MouseWheelMsg) {
+	if !m.mouse || m.focus != FocusPanel || msg.Mod != 0 || msg.X < 0 || msg.X >= m.width {
+		return
+	}
+	r := m.rects()
+	switch m.activePanel {
+	case PanelFiles:
+		if msg.X <= r.Term.W || msg.Y < 0 || msg.Y >= r.Files.H {
+			return
+		}
+	case PanelPorts, PanelCmds:
+		if msg.X >= r.Bottom.W || msg.Y <= r.Term.H || msg.Y > r.Term.H+r.Bottom.H {
+			return
+		}
+	default:
+		return
+	}
+	var key string
+	switch msg.Button {
+	case tea.MouseWheelUp:
+		key = "up"
+	case tea.MouseWheelDown:
+		key = "down"
+	default:
+		return
+	}
+	if m.preview != nil {
+		m.preview.handleKey(key, r.Files)
+	} else {
+		m.handlePanelKey(key)
 	}
 }
 

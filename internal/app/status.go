@@ -79,6 +79,13 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			hints = append(hints, hint(m.shortcuts["refresh"], "Refresh"))
 		}
 		hints = append(hints, hint(m.shortcuts["close"], "Close panel"))
+		if kind == PanelFiles && !m.readOnly() {
+			if m.preview != nil {
+				hints = []string{hint("Esc", "Files"), hint("j/k", "Scroll"), hint("PgUp/PgDn", "Page"), hint("g/G", "Ends")}
+			} else if m.rowCount(kind) > 0 && m.directory.files[m.selectedRow[kind]].regular != nil {
+				hints = []string{hint("Esc", back), hint("Enter", "Preview"), hint("j/k", "Move"), hint("Tab", "Next"), hint(m.shortcuts["refresh"], "Refresh")}
+			}
+		}
 	default: // FocusTerm
 		if !rects.Narrow {
 			return m.renderTerminalBar(w, quit)
@@ -105,13 +112,22 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 	// Preserve space for complete shortcuts before adding a hostname.
 	free := w - lipgloss.Width(label) - lipgloss.Width(shortcuts) - 7
 	if free >= 10 && m.focus == FocusPanel {
-		label += "  " + m.theme.Muted.Render(m.truncate(m.host, free-2))
+		label += "  " + m.sessionLabel(free-2)
 	}
 	middle := w - lipgloss.Width(label) - 7
 	if m.focus == FocusQuitConfirm || m.focus == FocusPrefix {
 		quit = ""
 	}
 	return m.frameStatus([]string{label, lipgloss.PlaceHorizontal(middle, lipgloss.Center, m.truncate(shortcuts, middle))}, quit)
+}
+
+func (m Model) sessionLabel(width int) string {
+	badge := ""
+	if m.ssh {
+		badge = m.theme.AccentBld.Render("SSH") + " "
+		width -= 4
+	}
+	return badge + m.theme.Muted.Render(m.truncate(m.host, width))
 }
 
 func (m Model) renderTerminalBar(w int, quit string) string {
@@ -126,7 +142,7 @@ func (m Model) renderTerminalBar(w int, quit string) string {
 		title = "SAFE"
 	}
 	top := line(b.TopLeft+b.Top) + " " + m.productionBadge() + m.theme.SelectedRow.Render(m.theme.Glyphs.Active+" "+title) +
-		"  " + m.theme.Muted.Render(m.truncate(m.host, 20)) + "  " + m.theme.Bold.Render(help) + " "
+		"  " + m.sessionLabel(20) + "  " + m.theme.Bold.Render(help) + " "
 	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(quit)-5)) + " " + quit + " " + line(b.Top+b.Top+b.TopRight)
 	return top + "\n" + m.renderPanelRow(w) + "\n" + line(b.BottomLeft+strings.Repeat(b.Bottom, w-2)+b.BottomRight)
 }

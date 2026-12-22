@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,7 +14,16 @@ import (
 )
 
 func systemSnapshot() systemInfo {
-	info := systemInfo{memory: "-"}
+	info := systemInfo{memory: "-", cpu: -1, ram: -1}
+	// With zero disk columns the second CPU sample covers one second.
+	// The first is the average since boot. Keep release builds CGO-free.
+	ctx, cancel := context.WithTimeout(context.Background(), 1800*time.Millisecond)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/usr/sbin/iostat", "-n", "0", "-c", "2", "-w", "1")
+	cmd.Env = []string{"LC_ALL=C"}
+	if out, err := cmd.Output(); err == nil {
+		info.cpu = parseIOStat(string(out))
+	}
 	total, totalErr := unix.SysctlUint64("hw.memsize")
 	free, freeErr := unix.SysctlUint32("vm.page_free_count")
 	fileBacked, fileErr := unix.SysctlUint32("vm.page_pageable_external_count")
@@ -22,17 +32,31 @@ func systemSnapshot() systemInfo {
 	}
 	// Estimate usage excluding free pages and the file cache.
 	available := (uint64(free) + uint64(fileBacked)) * uint64(os.Getpagesize())
-	if total > 0 && available <= total {
-		info.memory = formatBytes(total-available) + " / " + formatBytes(total)
-	}
+	info.setMemory(total, available)
 	return info
+}
+
+func parseIOStat(data string) int {
+	lines := strings.Split(strings.TrimSpace(data), "\n")
+	if len(lines) < 4 || !strings.HasPrefix(strings.Join(strings.Fields(lines[1]), " "), "us sy id ") {
+		return -1
+	}
+	fields := strings.Fields(lines[len(lines)-1])
+	if len(fields) != 6 {
+		return -1
+	}
+	idle, err := strconv.Atoi(fields[2])
+	if err != nil || idle < 0 || idle > 100 {
+		return -1
+	}
+	return 100 - idle
 }
 
 func portsSnapshot() portsInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	// Numeric, machine-readable fields only. Filter TCP in lsof and UDP below.
-	cmd := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-iUDP", "-FftPn")
+	// Request only the executable name, never command arguments.
+	cmd := exec.CommandContext(ctx, "/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-iUDP", "-FpcftPn")
 	out, err := cmd.StdoutPipe()
 	if err != nil || cmd.Start() != nil {
 		return portsInfo{unavailable: true}
@@ -51,7 +75,7 @@ func portsSnapshot() portsInfo {
 
 func parseLsofPorts(data string) portsInfo {
 	var info portsInfo
-	var family, proto string
+	var family, proto, pid, name string
 	seen := make(map[portRow]bool)
 	for record := range strings.Lines(data) {
 		line, complete := strings.CutSuffix(record, "\n")
@@ -64,6 +88,10 @@ func parseLsofPorts(data string) portsInfo {
 		}
 		value := line[1:]
 		switch line[0] {
+		case 'p':
+			pid, name, family, proto = value, "", "", ""
+		case 'c':
+			name = value
 		case 'f':
 			family, proto = "", ""
 		case 't':
@@ -90,6 +118,7 @@ func parseLsofPorts(data string) portsInfo {
 				continue
 			}
 			row := portRow{proto, local}
+			info.addOwner(row, pid, name)
 			if seen[row] {
 				continue // shared descriptors can appear in several processes
 			}

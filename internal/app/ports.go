@@ -7,9 +7,12 @@ import (
 	"io"
 	"io/fs"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const maxPortRows = 256
@@ -19,9 +22,85 @@ type portRow struct {
 	local netip.AddrPort
 }
 
+func (r portRow) bindScope() (string, string) {
+	addr := r.local.Addr().Unmap()
+	if addr.IsLoopback() {
+		return "LOCAL", "loopback"
+	}
+	if addr.IsUnspecified() {
+		return "ANY", "all interfaces"
+	}
+	return "BOUND", "specific address"
+}
+
 type portsInfo struct {
 	rows                 []portRow
+	owners               map[portRow][]string
+	inodes               map[string]portRow
 	partial, unavailable bool
+}
+
+func (info *portsInfo) addOwner(row portRow, pid, name string) {
+	n, err := strconv.ParseUint(pid, 10, 31)
+	if err != nil || n == 0 {
+		return
+	}
+	if info.owners == nil {
+		info.owners = make(map[portRow][]string)
+	}
+	label := pid
+	if name != "" {
+		label += "/" + displayText(name)
+	}
+	owners := info.owners[row]
+	if len(owners) < 32 && !slices.Contains(owners, label) {
+		info.owners[row] = append(owners, label)
+	}
+}
+
+// Match socket inodes to visible descriptors. A process can disappear or
+// deny access at any step. Keep its endpoint even when attribution fails.
+func (info *portsInfo) readOwners(proc string) {
+	if len(info.inodes) == 0 {
+		return
+	}
+	root, err := os.Open(proc)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	deadline := time.Now().Add(200 * time.Millisecond)
+	remaining := 16384
+	entries, _ := root.Readdirnames(4096)
+	for _, pid := range entries {
+		if remaining <= 0 || time.Now().After(deadline) {
+			return
+		}
+		if _, err := strconv.ParseUint(pid, 10, 31); err != nil {
+			continue
+		}
+		dir := filepath.Join(proc, pid, "fd")
+		fds, err := os.Open(dir)
+		if err != nil {
+			continue
+		}
+		names, _ := fds.Readdirnames(remaining)
+		fds.Close()
+		remaining -= len(names)
+		for i, fd := range names {
+			if i%64 == 0 && time.Now().After(deadline) {
+				return
+			}
+			target, err := os.Readlink(filepath.Join(dir, fd))
+			if err != nil {
+				continue
+			}
+			if row, ok := info.inodes[target]; ok {
+				comm, _ := os.ReadFile(filepath.Join(proc, pid, "comm"))
+				info.addOwner(row, pid, strings.TrimSuffix(string(comm), "\n"))
+			}
+		}
+	}
 }
 
 // Read only local socket tables. A bind address says nothing about firewall
@@ -49,6 +128,7 @@ func readPorts(netDir fs.FS) portsInfo {
 	}
 	info.unavailable = tables == 0
 	info.sortRows()
+	info.rows = slices.Compact(info.rows)
 	return info
 }
 
@@ -83,7 +163,16 @@ func (info *portsInfo) readTable(r io.Reader, proto string) bool {
 			info.partial = true
 			continue
 		}
-		info.rows = append(info.rows, portRow{proto, local})
+		row := portRow{proto, local}
+		if len(fields) > 9 {
+			if inode, err := strconv.ParseUint(fields[9], 10, 64); err == nil && inode != 0 {
+				if info.inodes == nil {
+					info.inodes = make(map[string]portRow)
+				}
+				info.inodes["socket:["+fields[9]+"]"] = row
+			}
+		}
+		info.rows = append(info.rows, row)
 		if len(info.rows) == maxPortRows {
 			break
 		}

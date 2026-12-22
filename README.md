@@ -128,6 +128,34 @@ Press **Ctrl+G** then a key, or click a panel name. Files and System open on the
 
 With a panel focused, use **Tab** or **Shift+Tab** to move between panels, arrows or **j/k** to scroll and **Esc** to return. When the footer shows **Ctrl + number**, use **Ctrl+1–5**, **Ctrl+9** and **Ctrl+0** directly. Below 80×24 the panels hide until you resize.
 
+### In development for v1.1
+
+These changes are in the source checkout. The v1.0.0 downloads above retain the previous behavior. Run `make run` from the checkout to try them.
+
+- **Files** follows delayed directory changes too. In interactive mode, press **Ctrl+G**, then **Tab**, then **1**. Select a regular text file and press **Enter** to preview up to 64 KiB. Scroll with **j/k**, **PgUp/PgDn** or **g/G**. **Esc** returns to the list, then **Esc** returns to the shell. Symlinks, special files, NUL bytes and invalid UTF-8 are rejected. The preview can show secrets. Both read-only launch modes keep file contents hidden.
+- **System** updates CPU usage and RAM every two seconds. Linux calculates CPU usage from consecutive samples, so the first reading shows `-`. macOS uses a one-second sample from `/usr/sbin/iostat`.
+- **Ports** updates every three seconds. Focus it with **Ctrl+G**, then **Tab**, then **3** to see the bind scope and visible PIDs and process names. A dash means the owner is unknown. Shared endpoints can have multiple owners. Permissions, scan limits and processes exiting during a refresh can leave that list incomplete.
+
+Automatic checks pause when the corresponding panels are hidden, including in Zen mode.
+
+The footer marks interactive SSH sessions with **SSH**. Focus a list to see your position. **LOCAL** means loopback, **ANY** means all interfaces for that address family and **BOUND** means a specific address. Click a file, port or command to select it. The wheel scrolls the focused list or preview. Clicking never opens a file or runs a command.
+
+### Start automatically on SSH login (v1.1 development build)
+
+On the **server**, install the current checkout with `make install` or put the new binary in a permanent location. Run this once as the account that logs in. Substitute your installed path if different.
+
+```sh
+"$HOME/.local/bin/shmate" --enable-ssh
+```
+
+Leave this connection open and try a second `ssh user@server`. Closing shmate returns to the original login shell. Ordinary remote commands, SCP, SFTP and local terminals skip startup. To skip it for one login, use `ssh -t user@server 'env SHMATE_DISABLE=1 "$SHELL" -il'`. To remove the startup block on the server, run
+
+```sh
+"$HOME/.local/bin/shmate" --disable-ssh
+```
+
+Setup uses `$SHELL`. Bash uses the first existing login file in the order `~/.bash_profile`, `~/.bash_login`, `~/.profile`, creating `~/.profile` if necessary. Zsh uses `.zlogin` in the exported `ZDOTDIR` or your home directory. The command prints the affected path. It records the absolute binary path, so rerun setup after moving the executable. Existing profile commands can run twice because shmate opens its own login shell. Use `SHMATE_ACTIVE` to skip repeated initialization. See [operating boundaries](SECURITY.md#operating-boundaries).
+
 ## Startup layout
 
 Copy [config.example.json](config.example.json) to `~/.config/shmate/config.json` and restart. Set `"bottom": "disk"` to replace Ports, `"mouse": false` for native selection or customize `shortcuts`. Quit confirmation is on by default.
@@ -135,7 +163,7 @@ Copy [config.example.json](config.example.json) to `~/.config/shmate/config.json
 <details>
 <summary>Refresh, data sources and limits</summary>
 
-Panels refresh when opened or on request. Files and Disk also refresh shortly after Enter. Linux uses `/proc`, which can reflect host resources inside containers. macOS uses `/usr/sbin/lsof` for the shell directory and visible sockets. Its RAM estimate subtracts free and file-backed pages from physical memory using `sysctl`.
+Panels refresh when opened or on request. Files and Disk also refresh shortly after Enter. The development build checks the shell directory every two seconds while either is visible, skipping the directory listing if the path is unchanged. Linux uses `/proc`, which can reflect host resources inside containers. macOS uses `/usr/sbin/lsof` for the shell directory and visible sockets. Its RAM estimate subtracts free and file-backed pages from physical memory using `sysctl`.
 
 `256+` and `Partial list` indicate incomplete results. Socket reads are capped at 1 MiB per Linux table or macOS snapshot. Permissions may hide sockets. A local binding alone cannot tell you whether a port is reachable remotely. Keep your existing permissions.
 

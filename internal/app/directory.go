@@ -22,18 +22,24 @@ import (
 type fileRow struct {
 	name, size, perm, owner string
 	dir, err                bool
+	regular                 os.FileInfo
 }
 
 type directoryInfo struct {
-	path                   string
+	path, rawPath          string
+	unchanged              bool
 	files                  []fileRow
 	truncated, unreadable  bool
 	total, available, used uint64
 }
 
-// Read only when a panel opens, after a submitted command, or on explicit
-// refresh. Neither a slow filesystem nor process lookup should block typing.
 func (m *Model) refreshDirectory() tea.Cmd {
+	return m.queryDirectory(false)
+}
+
+// A delayed cd may finish long after the Enter refresh. On a timer, check
+// only the shell path unless it changed. Never block input on filesystem I/O.
+func (m *Model) queryDirectory(checkPath bool) tea.Cmd {
 	visible := m.visiblePanels()
 	files, disk := visible[PanelFiles], visible[PanelDisk]
 	if (!m.readOnly() && m.shell == nil) || (!files && !disk) {
@@ -52,13 +58,16 @@ func (m *Model) refreshDirectory() tea.Cmd {
 		}
 	}
 	pid := m.shell.cmd.Process.Pid
-	firstLookup := m.directory.path == ""
+	previous := m.directory.rawPath
 	return func() tea.Msg {
 		path := shellDirectory(pid)
-		if runtime.GOOS == "darwin" && firstLookup && path == "" {
+		if runtime.GOOS == "darwin" && previous == "" && path == "" {
 			// A cold lsof can time out as the login shell starts. Retry once.
 			time.Sleep(250 * time.Millisecond)
 			path = shellDirectory(pid)
+		}
+		if checkPath && path == previous {
+			return directoryInfo{unchanged: true}
 		}
 		return readDirectory(path, files)
 	}
@@ -90,6 +99,7 @@ func readDirectory(path string, files bool) directoryInfo {
 		return info
 	}
 	info.path = displayText(path)
+	info.rawPath = path
 	var stat syscall.Statfs_t
 	if syscall.Statfs(path, &stat) == nil && stat.Blocks >= stat.Bfree {
 		block := uint64(stat.Bsize)
@@ -133,6 +143,7 @@ func readDirectory(path string, files bool) directoryInfo {
 		if meta, err := entry.Info(); err == nil {
 			if meta.Mode().IsRegular() {
 				row.size = formatBytes(uint64(meta.Size()))
+				row.regular = meta
 			}
 			row.perm = meta.Mode().Perm().String()[1:]
 			if stat, ok := meta.Sys().(*syscall.Stat_t); ok {

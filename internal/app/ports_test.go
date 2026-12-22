@@ -1,7 +1,11 @@
 package app
 
 import (
+	"fmt"
 	"net/netip"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -44,13 +48,19 @@ func TestSocketTableLimits(t *testing.T) {
 		t.Fatal("missing tables must not look empty")
 	}
 	const row = "0: 0100007F:01BB 00000000:0000 0A\n"
+	var many strings.Builder
+	many.WriteString(socketHeader)
+	for i := 1; i <= maxPortRows+1; i++ {
+		fmt.Fprintf(&many, "0: 0100007F:%04X 00000000:0000 0A\n", i)
+	}
 	for _, test := range []struct {
 		text  string
 		count int
 	}{
 		{socketHeader + row, 1},
 		{socketHeader + "invalid\n0: ZZZZZZZZ:AAAA 0:0 0A\n" + row, 1},
-		{socketHeader + strings.Repeat(row, maxPortRows+1), maxPortRows},
+		{many.String(), maxPortRows},
+		{socketHeader + strings.Repeat(row, maxPortRows+1), 1}, // same endpoint, many sockets
 		{socketHeader + strings.Repeat("0: 0100007F:01BB 0100007F:ABCD 01\n", 40000) + row, 0},
 	} {
 		got := readPorts(fstest.MapFS{"tcp": {Data: []byte(test.text)}})
@@ -58,6 +68,55 @@ func TestSocketTableLimits(t *testing.T) {
 			t.Errorf("partial=%t unavailable=%t count=%d, want %d",
 				got.partial, got.unavailable, len(got.rows), test.count)
 		}
+	}
+}
+
+func TestProcOwners(t *testing.T) {
+	const record = "0: 0100007F:01BB 00000000:0000 0A 0:0 0:0 0 1000 0 12345 1\n"
+	info := readPorts(fstest.MapFS{"tcp": {Data: []byte(socketHeader + record)}})
+	dir := t.TempDir()
+	for _, pid := range []string{"11", "12"} {
+		fd := filepath.Join(dir, pid, "fd")
+		if err := os.MkdirAll(fd, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, pid, "comm"), []byte("demo\x1b\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		for name, target := range map[string]string{"1": "socket:[12345]", "2": "socket:[12345]", "3": "socket:[54321]"} {
+			if err := os.Symlink(target, filepath.Join(fd, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	info.readOwners(filepath.Join(dir, "missing"))
+	if len(info.rows) != 1 || len(info.owners) != 0 {
+		t.Fatal("missing process data should preserve endpoints")
+	}
+	info.readOwners(dir)
+	owners := info.owners[info.rows[0]]
+	slices.Sort(owners)
+	if !slices.Equal(owners, []string{"11/demo?", "12/demo?"}) {
+		t.Fatalf("unexpected owners %q", owners)
+	}
+}
+
+func TestPortIdentityOnLiveUpdate(t *testing.T) {
+	m := NewModel()
+	m.ports = fixturePorts()
+	m = press(m, "^G", "Tab", "3", "G")
+	row := m.ports.rows[1]
+	info := portsInfo{rows: []portRow{row}}
+	info.addOwner(row, "123", "db")
+	next, _ := m.Update(info)
+	m = next.(Model)
+	if m.selectedRow[PanelPorts] != 0 || !strings.Contains(m.View().Content, "loopback  PID 123/db") {
+		t.Fatal("refresh lost selected endpoint or process details")
+	}
+	next, _ = m.Update(fixturePorts())
+	m = next.(Model)
+	if m.selectedRow[PanelPorts] != 1 || strings.Contains(m.View().Content, "123/db") {
+		t.Fatal("reordering switched endpoint or retained a stale process")
 	}
 }
 

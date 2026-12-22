@@ -656,3 +656,82 @@ func TestDiskUsageColors(t *testing.T) {
 		}
 	}
 }
+
+func TestSSHPanelIndicators(t *testing.T) {
+	t.Setenv("SSH_CONNECTION", "192.0.2.1 5123 192.0.2.2 22")
+	t.Setenv("SSH_TTY", "/dev/pts/1")
+	for _, size := range []Rect{{80, 24}, {120, 36}, {160, 45}} {
+		m := resize(modelWithFiles(), size.W, size.H)
+		m.ports = fixturePorts()
+		m.pendingTicks = panelSet{PanelSys: true, PanelPorts: true}
+		m.Mode = ModeProduction
+		m.host = strings.Repeat("h", 100)
+		frame := ansi.Strip(m.View().Content)
+		for _, want := range []string{"SSH hhh", "PROD", "FILES  7", "PORTS  2", "2s  RO", "3s  RO", "LOCAL", "ANY"} {
+			if !strings.Contains(frame, want) {
+				t.Fatalf("missing %q at %v\n%s", want, size, frame)
+			}
+		}
+		if strings.Contains(frame, "192.0.2.") || lipgloss.Width(frame) != size.W || lipgloss.Height(frame) != size.H {
+			t.Fatal("unexpected SSH information or size")
+		}
+		m = press(m, "Tab", "G")
+		if !strings.Contains(ansi.Strip(m.View().Content), "FILES  7/7") {
+			t.Fatal("missing position in focused list")
+		}
+	}
+	t.Setenv("SSH_TTY", "")
+	if NewModel().ssh {
+		t.Fatal("non-PTY environment should not show an SSH label")
+	}
+}
+
+func TestMouseListSelectionAndWheel(t *testing.T) {
+	m := resize(modelWithFiles(), 80, 24)
+	m.ports = fixturePorts()
+	m.ports.partial = true
+	r := m.rects()
+	x := r.Term.W + 4
+	wheel := func(x, y int, button tea.MouseButton) {
+		next, _ := m.Update(tea.MouseWheelMsg{X: x, Y: y, Button: button})
+		m = next.(Model)
+	}
+	wheel(x, 3, tea.MouseWheelDown)
+	if m.focus != FocusTerm || m.selectedRow[PanelFiles] != 0 {
+		t.Fatal("scroll stole shell focus")
+	}
+	m = clickAt(m, x, 4)
+	if m.focus != FocusPanel || m.activePanel != PanelFiles || m.selectedRow[PanelFiles] != 1 || m.preview != nil {
+		t.Fatal("click should select the second file without opening it")
+	}
+	wheel(1, 1, tea.MouseWheelDown)
+	if m.selectedRow[PanelFiles] != 1 {
+		t.Fatal("wheel outside list changed selection")
+	}
+	wheel(x, 4, tea.MouseWheelDown)
+	if m.selectedRow[PanelFiles] != 2 {
+		t.Fatal("file wheel did not move selection")
+	}
+	m = clickAt(m, 5, r.Term.H+2)
+	if m.activePanel != PanelFiles {
+		t.Fatal("partial warning is not a socket")
+	}
+	m = clickAt(m, 5, r.Term.H+4)
+	if m.activePanel != PanelPorts || m.selectedRow[PanelPorts] != 1 {
+		t.Fatal("wrong endpoint selected after partial warning")
+	}
+	wheel(5, r.Term.H+4, tea.MouseWheelUp)
+	if m.selectedRow[PanelPorts] != 0 {
+		t.Fatal("socket wheel did not move selection")
+	}
+	m = press(m, "5")
+	m = clickAt(m, 4, r.Term.H+4)
+	if m.activePanel != PanelCmds || m.selectedRow[PanelCmds] != 1 {
+		t.Fatal("reference heading blocked selection")
+	}
+	m.mouse = false
+	wheel(4, r.Term.H+4, tea.MouseWheelDown)
+	if m.selectedRow[PanelCmds] != 1 {
+		t.Fatal("disabled mouse changed selection")
+	}
+}

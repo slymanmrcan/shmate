@@ -120,7 +120,7 @@ func (m Model) renderOverview(r Rect) string {
 			lines = append(lines, m.diskUsage(int(float64(d.used)*100/float64(d.total)), w))
 		}
 	}
-	if visible[PanelPorts] && !m.portsLoading && !m.ports.unavailable {
+	if visible[PanelPorts] && (!m.portsLoading || len(m.ports.rows) > 0) && !m.ports.unavailable {
 		count := fmt.Sprint(len(m.ports.rows))
 		if m.ports.partial {
 			count += " (partial)"

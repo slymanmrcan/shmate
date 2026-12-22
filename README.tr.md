@@ -128,6 +128,34 @@ Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazd
 
 Panelde **Tab** veya **Shift+Tab** ile panel değiştir, oklarla veya **j/k** ile kaydır, **Esc** ile geri dön. Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5**, **Ctrl+9** ve **Ctrl+0** doğrudan çalışır. Terminal 80×24’ün altına düşerse paneller yeniden büyütene kadar gizlenir.
 
+### v1.1 için geliştirilen özellikler
+
+Bu özellikler kaynak kodda mevcut. Yukarıdaki v1.0.0 paketleri önceki davranışı koruyor. Denemek için proje dizininde `make run` çalıştır.
+
+- **Files** gecikmeli dizin değişikliklerini de takip eder. Etkileşimli modda **Ctrl+G**, ardından **Tab** ve **1** ile Files’a geç. Normal bir metin dosyası seçip **Enter** ile ilk 64 KiB’ı görüntüle. **j/k**, **PgUp/PgDn** veya **g/G** ile gezin. İlk **Esc** listeye, ikinci **Esc** kabuğa döner. Sembolik bağlantılar, özel dosyalar, sıfır baytı içeren veya geçersiz UTF-8 metinler açılmaz. Önizlemede hassas bilgiler görünebilir. Her iki salt okunur modda da dosya içeriği gizli kalır.
+- **System** işlemci ve RAM kullanımını iki saniyede bir yeniler. Linux’ta işlemci yüzdesi ardışık iki ölçümden hesaplanır, ilk ölçümde `-` görünür. macOS’ta `/usr/sbin/iostat` ile bir saniyelik örnek alınır.
+- **Ports** üç saniyede bir yenilenir. **Ctrl+G**, ardından **Tab** ve **3** ile paneli seçerek soketin hangi adreslerde dinlediğini, görülebilen süreçlerin adlarını ve PID’lerini incele. `-` işareti süreç bilgisinin bulunamadığını gösterir. Aynı adres ve portu birden fazla süreç paylaşabilir. İzinler, tarama sınırları veya ölçüm sırasında kapanan süreçler nedeniyle liste eksik kalabilir.
+
+Zen modu dahil, ilgili panel gizliyken otomatik kontroller durur.
+
+Alt çubukta SSH oturumları **SSH** etiketiyle görünür. Listeye odaklandığında seçili sırayı ve toplamı görürsün. Ports’ta **LOCAL** yerel geri döngü adresini, **ANY** ilgili adres ailesindeki tüm arayüzleri, **BOUND** belirli bir adresi gösterir. Dosyayı, portu veya komut örneğini tıklayarak seçebilirsin. Fare tekerleği odaklandığın listeyi veya önizlemeyi kaydırır. Tıklama dosya açmaz ve komut çalıştırmaz.
+
+### SSH girişinde otomatik başlatma (v1.1 geliştirme sürümü)
+
+**Sunucuda** güncel kaynak kodu `make install` ile kur veya yeni çalıştırılabilir dosyayı kalıcı bir yere kopyala. SSH ile kullandığın hesapta aşağıdaki komutu bir kez çalıştır. Farklı bir dizine kurduysan yolu değiştir.
+
+```sh
+"$HOME/.local/bin/shmate" --enable-ssh
+```
+
+Mevcut bağlantıyı açık tutup ikinci bir terminalden `ssh user@server` ile dene. shmate’i kapattığında ilk giriş kabuğuna dönersin. Normal uzaktan komutlar, SCP, SFTP ve yerel terminalde otomatik açılmaz. Tek seferliğine atlamak için `ssh -t user@server 'env SHMATE_DISABLE=1 "$SHELL" -il'` kullan. Otomatik başlatmayı kaldırmak için sunucuda şu komutu çalıştır.
+
+```sh
+"$HOME/.local/bin/shmate" --disable-ssh
+```
+
+Kurulum `$SHELL` değerine bakar. Bash için sırayla `~/.bash_profile`, `~/.bash_login` ve `~/.profile` dosyalarından mevcut olan ilkini kullanır. Hiçbiri yoksa `~/.profile` oluşturur. Zsh için dışa aktarılmış `ZDOTDIR` dizinindeki, bu değişken yoksa ev dizinindeki `.zlogin` dosyasını kullanır. Değişen dosyanın yolunu ekrana yazar. Çalıştırılabilir dosyanın tam yolunu kaydettiği için dosyayı taşırsan etkinleştirme komutunu tekrarla. shmate kendi giriş kabuğunu açtığından profildeki diğer komutlar iki kez çalışabilir. Tekrarı önlemek için `SHMATE_ACTIVE` değişkenini kontrol edebilirsin. [Güvenlik notları](SECURITY.md#operating-boundaries).
+
 ## Açılış düzeni
 
 [Örnek ayarları](config.example.json) `~/.config/shmate/config.json` dosyasına kopyalayıp shmate’i yeniden başlat. Disk ile açmak için `"bottom": "disk"`, terminalin kendi metin seçimi için `"mouse": false` kullan. Kısayolları `shortcuts` altında değiştirebilirsin. Çıkış onayı varsayılan olarak açık.
@@ -135,7 +163,7 @@ Panelde **Tab** veya **Shift+Tab** ile panel değiştir, oklarla veya **j/k** il
 <details>
 <summary>Yenileme, veri kaynakları ve sınırlar</summary>
 
-Paneller açılınca veya sen istediğinde yenilenir. Files ve Disk, Enter’a bastıktan kısa süre sonra da yenilenir. Linux’ta `/proc` verileri konteyner içinde ana makinenin kaynaklarını gösterebilir. macOS’ta kabuk dizini ve görünür soketler için `/usr/sbin/lsof` kullanılır. RAM tahmini için `sysctl` ile okunan fiziksel bellekten boş ve dosya önbelleğine ayrılan sayfalar düşülür.
+Paneller açılınca veya sen istediğinde yenilenir. Files ve Disk, Enter’a bastıktan kısa süre sonra da yenilenir. Geliştirme sürümü bu iki panelden biri görünürken kabuğun dizinini iki saniyede bir kontrol eder. Dizin değişmediyse dosyaları yeniden listelemez. Linux’ta `/proc` verileri konteyner içinde ana makinenin kaynaklarını gösterebilir. macOS’ta kabuk dizini ve görünür soketler için `/usr/sbin/lsof` kullanılır. RAM tahmini için `sysctl` ile okunan fiziksel bellekten boş ve dosya önbelleğine ayrılan sayfalar düşülür.
 
 `256+` ve `Partial list` listenin eksik olduğunu belirtir. Soket verisi Linux’ta tablo başına, macOS’ta sorgu başına 1 MiB ile sınırlıdır. Hesabın bazı soketleri göremeyebilir. Listelenen bir port internete açık olmayabilir. Erişim yetkilerini genişletme.
 

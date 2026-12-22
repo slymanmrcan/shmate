@@ -2,6 +2,7 @@ package app
 
 import (
 	"os"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
@@ -56,12 +57,16 @@ type Model struct {
 	directory         directoryInfo
 	dirLoading        bool
 	dirRefreshPending bool
+	preview           *filePreview
+	previewLoading    bool
 	system            systemInfo
 	sysLoading        bool
 	ports             portsInfo
 	portsLoading      bool
+	pendingTicks      panelSet
 
 	host  string
+	ssh   bool
 	shell *shellSession
 	Err   error
 
@@ -78,6 +83,7 @@ func NewModel() Model {
 	}
 	startup := panelLayout{filesOpen: true, systemOpen: true, bottom: PanelPorts}
 	return Model{
+		system:          systemInfo{cpu: -1, ram: -1},
 		width:           120,
 		height:          36,
 		panelLayout:     startup,
@@ -91,6 +97,7 @@ func NewModel() Model {
 		density:         DensityAuto,
 		selectedRow:     map[PanelKind]int{PanelFiles: 0, PanelPorts: 0, PanelCmds: 0},
 		host:            displayText(host),
+		ssh:             os.Getenv("SSH_TTY") != "" && os.Getenv("SSH_CONNECTION") != "",
 		theme:           ui.DefaultTheme(colorprofile.Unknown, true),
 		darkBackground:  true,
 	}
@@ -136,28 +143,55 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case refreshPanelsMsg:
 		cmd = m.refreshPanels(panelSet{})
 		return m, cmd
+	case panelTick:
+		cmd = m.pollPanel(PanelKind(msg))
+		return m, cmd
 	case refreshDirectoryMsg:
 		cmd = m.refreshDirectory()
 		return m, cmd
 	case systemInfo:
+		if !previousPanels[PanelSys] {
+			m.sysLoading = false
+			return m, nil
+		}
+		if msg.total > 0 {
+			msg.cpu = msg.cpuUsage(m.system)
+		}
 		m.system, m.sysLoading = msg, false
 		return m, nil
 	case portsInfo:
+		sel := m.selectedRow[PanelPorts]
+		if sel < len(m.ports.rows) {
+			if i := slices.Index(msg.rows, m.ports.rows[sel]); i >= 0 {
+				sel = i
+			}
+		}
 		m.ports, m.portsLoading = msg, false
-		m.selectedRow[PanelPorts] = min(m.selectedRow[PanelPorts], max(0, len(msg.rows)-1))
+		m.selectedRow[PanelPorts] = min(sel, max(0, len(msg.rows)-1))
 		return m, nil
 	case directoryInfo:
 		m.dirLoading = false
-		if m.directory.path != msg.path {
-			m.selectedRow[PanelFiles] = 0
+		if !msg.unchanged {
+			m.preview = nil
+			if m.directory.rawPath != msg.rawPath || m.directory.path != msg.path {
+				m.selectedRow[PanelFiles] = 0
+			}
+			m.selectedRow[PanelFiles] = min(m.selectedRow[PanelFiles], max(0, len(msg.files)-1))
+			m.directory = msg
 		}
-		m.selectedRow[PanelFiles] = min(m.selectedRow[PanelFiles], max(0, len(msg.files)-1))
-		m.directory = msg
 		if m.dirRefreshPending {
 			m.dirRefreshPending = false
 			cmd = m.refreshDirectory()
 		}
 		return m, cmd
+	case previewLoaded:
+		m.previewLoading = false
+		if m.preview == msg.request && m.preview != nil {
+			m.preview.text, m.preview.notice = msg.text, msg.notice
+			m.preview.limited = msg.limited
+			m.preview.wrap(m.rects().Files)
+		}
+		return m, nil
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case shellOutput:
@@ -188,6 +222,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.handleKey(msg)
 	case tea.MouseClickMsg:
 		m.handleClick(msg)
+	case tea.MouseWheelMsg:
+		m.handleWheel(msg)
 	case tea.PasteMsg:
 		if m.focus == FocusTerm && m.shell != nil {
 			m.shell.screen.Paste(msg.Content)
@@ -204,6 +240,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.focus = FocusTerm
 		}
 	}
+	if m.focus != FocusPanel || m.activePanel != PanelFiles || rects.Files.W == 0 {
+		m.preview = nil
+	} else if m.preview != nil {
+		m.preview.wrap(rects.Files)
+	}
 	if m.shell != nil {
 		if err := m.shell.resize(rects.Term); err != nil {
 			m.Err = err
@@ -211,6 +252,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	if (m.shell != nil || m.readOnly()) && m.visiblePanels() != previousPanels {
+		if !m.visiblePanels()[PanelSys] {
+			m.system = systemInfo{cpu: -1, ram: -1}
+		}
 		cmd = tea.Batch(cmd, m.refreshPanels(previousPanels))
 	}
 	return m, cmd

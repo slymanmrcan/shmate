@@ -1,6 +1,10 @@
 package app
 
-import tea "charm.land/bubbletea/v2"
+import (
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+)
 
 // PanelKind identifies one of the 5 read-only auxiliary panels.
 type PanelKind int
@@ -36,6 +40,41 @@ func AllPanels() []PanelKind {
 
 type panelSet [len(panelNames)]bool
 
+type panelTick PanelKind
+
+const (
+	systemInterval = 2 * time.Second
+	portsInterval  = 3 * time.Second
+)
+
+// A pending tick survives a quick hide/restore. Once hidden it expires without
+// reading data or scheduling another tick. Files and Disk share one CWD check.
+func (m *Model) scheduleTick(kind PanelKind, interval time.Duration) tea.Cmd {
+	if m.pendingTicks[kind] {
+		return nil
+	}
+	m.pendingTicks[kind] = true
+	return tea.Tick(interval, func(time.Time) tea.Msg { return panelTick(kind) })
+}
+
+func (m *Model) pollPanel(kind PanelKind) tea.Cmd {
+	m.pendingTicks[kind] = false
+	visible := m.visiblePanels()
+	if kind == PanelFiles && m.shell != nil && (visible[PanelFiles] || visible[PanelDisk]) {
+		var check tea.Cmd
+		if !m.dirLoading {
+			check = m.queryDirectory(true)
+		}
+		return tea.Batch(check, m.scheduleTick(kind, 2*time.Second))
+	}
+	if (kind == PanelSys || kind == PanelPorts) && visible[kind] {
+		// Request just this panel, keeping its timer even on a slow snapshot.
+		visible[kind] = false
+		return m.refreshPanels(visible)
+	}
+	return nil
+}
+
 func (m Model) visiblePanels() (visible panelSet) {
 	r := m.rects()
 	visible[PanelFiles] = r.Files.W > 0
@@ -50,19 +89,28 @@ func (m Model) visiblePanels() (visible panelSet) {
 // Each query runs independently so a slow directory cannot stall the other pane.
 func (m *Model) refreshPanels(before panelSet) tea.Cmd {
 	now := m.visiblePanels()
-	var dir, sys, ports tea.Cmd
+	var dir, sys, ports, cwdTick, sysTick, portsTick tea.Cmd
 	if now[PanelFiles] && !before[PanelFiles] || now[PanelDisk] && !before[PanelDisk] {
 		dir = m.refreshDirectory()
+		if m.shell != nil {
+			cwdTick = m.scheduleTick(PanelFiles, 2*time.Second)
+		}
 	}
-	if now[PanelSys] && !before[PanelSys] && !m.sysLoading {
-		m.sysLoading = true
-		sys = func() tea.Msg { return systemSnapshot() }
+	if now[PanelSys] && !before[PanelSys] {
+		sysTick = m.scheduleTick(PanelSys, systemInterval)
+		if !m.sysLoading {
+			m.sysLoading = true
+			sys = func() tea.Msg { return systemSnapshot() }
+		}
 	}
-	if now[PanelPorts] && !before[PanelPorts] && !m.portsLoading {
-		m.portsLoading = true
-		ports = func() tea.Msg { return portsSnapshot() }
+	if now[PanelPorts] && !before[PanelPorts] {
+		portsTick = m.scheduleTick(PanelPorts, portsInterval)
+		if !m.portsLoading {
+			m.portsLoading = true
+			ports = func() tea.Msg { return portsSnapshot() }
+		}
 	}
-	return tea.Batch(dir, sys, ports)
+	return tea.Batch(dir, sys, ports, cwdTick, sysTick, portsTick)
 }
 
 func (m Model) rowCount(kind PanelKind) int {
@@ -76,4 +124,27 @@ func (m Model) rowCount(kind PanelKind) int {
 	default:
 		return 0
 	}
+}
+
+// Shared by drawing and hit testing. Height excludes the pane title.
+func (m Model) listWindow(kind PanelKind, height int, focused bool) (top, first, count int) {
+	switch kind {
+	case PanelFiles:
+		top = 1 // path
+		if height >= 9 {
+			top++ // divider
+		}
+	case PanelPorts:
+		if m.ports.partial {
+			top = 1
+		}
+		if focused && height-top >= 3 {
+			height-- // selected endpoint details
+		}
+	case PanelCmds:
+		top = 1 // reference notice
+	}
+	count = max(0, height-top)
+	first = max(0, m.selectedRow[kind]+1-count)
+	return top, first, count
 }

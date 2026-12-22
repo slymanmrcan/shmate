@@ -6,6 +6,8 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -35,6 +37,10 @@ func TestSocketSnapshot(t *testing.T) {
 		{"udp", netip.MustParseAddrPort(udp.LocalAddr().String())},
 	} {
 		if slices.Contains(got.rows, want) {
+			owner := strconv.Itoa(os.Getpid()) + "/"
+			if !slices.ContainsFunc(got.owners[want], func(s string) bool { return strings.HasPrefix(s, owner) }) {
+				t.Errorf("missing process for our own %s listener", want.proto)
+			}
 			continue
 		}
 		if got.partial && len(got.rows) == maxPortRows {
@@ -56,10 +62,14 @@ func TestPanelRefresh(t *testing.T) {
 	if cmd == nil || !m.portsLoading || m.sysLoading || m.refreshPanels(panelSet{}) != nil {
 		t.Fatal("expected only one pending socket snapshot")
 	}
-	next, cmd = m.Update(cmd())
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok || len(batch) != 2 || !m.pendingTicks[PanelPorts] {
+		t.Fatal("expected a single snapshot and timer")
+	}
+	next, cmd = m.Update(batch[0]())
 	m = next.(Model)
 	if cmd != nil || m.portsLoading {
-		t.Fatal("snapshot should complete without polling")
+		t.Fatal("snapshot completion should not start a second timer")
 	}
 	m = press(m, "^G", "2")
 	if !m.sysLoading || m.portsLoading {
@@ -68,5 +78,43 @@ func TestPanelRefresh(t *testing.T) {
 	m = press(m, "^G", "z")
 	if m.refreshPanels(panelSet{}) != nil {
 		t.Fatal("Zen should not trigger any reads")
+	}
+	for _, kind := range []PanelKind{PanelSys, PanelPorts, PanelFiles} {
+		next, cmd := m.Update(panelTick(kind))
+		m = next.(Model)
+		if cmd != nil || m.pendingTicks[kind] {
+			t.Fatalf("hidden %v still polling", kind)
+		}
+	}
+}
+
+func TestVisibleTimers(t *testing.T) {
+	m := NewModel()
+	m.Mode = ModeProduction
+	next, _ := m.Update(refreshPanelsMsg{})
+	m = next.(Model)
+	if m.pendingTicks != (panelSet{PanelSys: true, PanelPorts: true}) {
+		t.Fatal("expected System and Ports timers only in production")
+	}
+	next, _ = m.Update(panelTick(PanelSys))
+	m = next.(Model)
+	if !m.sysLoading || !m.pendingTicks[PanelSys] || m.refreshPanels(m.visiblePanels()) != nil {
+		t.Fatal("slow read should keep one timer")
+	}
+	next, _ = m.Update(systemInfo{total: 100, busy: 30})
+	next, _ = next.Update(portsInfo{})
+	next, cmd := next.Update(panelTick(PanelSys))
+	m = next.(Model)
+	if cmd == nil || !m.sysLoading || m.portsLoading {
+		t.Fatal("system tick should only read system data")
+	}
+	next, _ = m.Update(systemInfo{total: 200, busy: 75})
+	m = next.(Model)
+	if m.system.cpu != 45 {
+		t.Fatalf("unexpected usage %d", m.system.cpu)
+	}
+	m = resize(m, 79, 24)
+	if m.pollPanel(PanelSys) != nil || m.pollPanel(PanelPorts) != nil || m.system.total != 0 {
+		t.Fatal("narrow mode should pause polling and discard CPU baseline")
 	}
 }

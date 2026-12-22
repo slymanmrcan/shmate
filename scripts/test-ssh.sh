@@ -50,8 +50,15 @@ set -eu
 cd "$(dirname "$0")"
 export HOME="$PWD" SHELL=/bin/bash
 before=$(stty -g)
-./shmate
+# Exercise the login hook only in this temporary home. The outer shell must
+# still be available when shmate exits and the original TTY must be restored.
+./shmate --enable-ssh
+printf '%s\n' '[ -n "${SHMATE_ACTIVE-}" ] || echo "Back in login shell"' > "$HOME/after"
+cat "$HOME/after" >> "$HOME/.profile"
+/bin/bash -il
 [ "$(stty -g)" = "$before" ]
+./shmate --disable-ssh
+cmp "$HOME/.profile" "$HOME/after"
 NO_COLOR=1 LC_ALL=C SHELL=/missing ./shmate --production
 [ "$(stty -g)" = "$before" ]
 echo 'SSH terminal restored'
@@ -67,11 +74,20 @@ mux new-session -d -x 120 -y 36 env TERM=xterm-256color ssh -tt -F /dev/null \
     -o IdentitiesOnly=yes -o IdentityAgent=none -i "$work/client" -p "$port" 127.0.0.1 "sh ${work##*/}/run"
 mux set-option remain-on-exit on
 wait_for "127.0.0.1:$port"
+wait_for "SSH "
 wait_for "RAM"
-mux send-keys 'cd fixture' Enter
+wait_for "/sshd"
+mux send-keys 'sleep 1 && cd fixture' Enter
 wait_for 'panel-check.txt'
 mux send-keys 'printf "kept-%s\n" line'
 wait_for 'kept-%s'
+mux send-keys C-g Tab 1 Enter
+wait_for 'ssh fixture'
+wait_for 'Esc Files'
+mux send-keys Escape
+wait_for 'Enter Preview'
+mux send-keys Escape
+wait_for '1 Files'
 mux send-keys C-g 4
 wait_for 'Available'
 mux send-keys C-g 3
@@ -93,6 +109,8 @@ wait_for 'kept-line'
 mux send-keys C-g q
 wait_for 'Quit shmate and close its shell?'
 mux send-keys Y
+wait_for 'Back in login shell'
+mux send-keys 'exit' Enter
 wait_for 'PROD'
 wait_for 'Read-only. No shell'
 wait_for 'Monochrome'

@@ -7,8 +7,8 @@ The [design specification](../DESIGN.md) describes the target product. The [quic
 | 0 | Done | Scope and design | The [brief](BRIEF.md) and [four-pane layout](../DESIGN.md) define the default experience. The [right split reference](references/layout-a-right-split.png) illustrates visual styling. |
 | 1 | Done | Interactive UI preview | Pass the keyboard and size checks below with sample data. Run unit tests, vet and native and Linux builds. |
 | 2 | Done | Interactive terminal | Shell input, scrollback, full-screen apps, resizing and exit tested on macOS and over SSH on Linux. |
-| 3 | In progress | Read-only Files | The first 256 entries follow the shell directory. Add pinning, browsing, sorting, filtering and a sanitized 64 KiB preview. Verify empty directories, denied access, symlinks and binary files. |
-| 4 | In progress | Live Sys, Ports and Disk | Host, shell, RAM, filesystem and TCP/UDP snapshots are available on Linux and macOS. Linux adds load and uptime. Add visible-only timed updates, process attribution where permitted and mount enumeration. Test restricted process data and missing files. Refresh only visible panels, stop polling in Zen and keep disk scans explicit and cancellable. |
+| 3 | In progress | Read-only Files | The first 256 entries follow the shell directory, including delayed changes. Interactive sessions support a sanitized 64 KiB text preview. Pinning, browsing, sorting and filtering remain open. |
+| 4 | In progress | Live Sys, Ports and Disk | Visible System and Ports panels refresh every 2 and 3 seconds respectively. Both platforms show CPU and RAM usage and visible socket owners. Linux adds load and uptime. Mount enumeration and cancellable disk scans remain open. |
 | 5 | Planned | Command references | Load a searchable catalog with risk labels and flag details. Insert reviewed text only on explicit request. Test that insertion cannot submit a line or execute a command. |
 | 6 | Verified on Linux ARM64 | Linux and SSH validation | OpenSSH over loopback in disposable Debian, including terminal restoration and resizing. See the coverage and limits below. |
 
@@ -53,6 +53,8 @@ Local checks on macOS arm64 with zsh covered Unicode input, Ctrl+C, Ctrl+D, a pa
 
 - Start a new session at 120×36. Files and Sys show the local directory and shell details.
 - Run `cd internal/app` from the project root. Compare Files with `ls -a`. Verify that changing focus or the layout keeps the same shell PID.
+- Run `sleep 1 && cd ..` and check the directory again without a manual refresh. In Files, select a text file, press Enter, scroll and press Esc. Repeat in each read-only mode and verify that Enter never displays contents.
+- Start and stop a local listener. With Ports visible, check the endpoint, PID and process name across updates. Hide panels with Zen and confirm that recurring reads stop.
 - If Disk is closed, open it with `^G 4`. Compare the current filesystem totals with `df -h .`. Use `^G r` to refresh.
 - On Linux, compare Sys with `/proc/loadavg`, `/proc/meminfo` and `/proc/uptime`. Refresh with `^G r`. Verify that values reflect the current namespace and host configuration.
 - Compare Ports with `ss -lntu` in the same Linux network namespace or `/usr/sbin/lsof -nP -iTCP -sTCP:LISTEN -iUDP` on macOS. Exclude connected and unbound UDP sockets. Check partial and unavailable states with fixtures.
@@ -62,7 +64,7 @@ Local checks on macOS arm64 with zsh covered Unicode input, Ctrl+C, Ctrl+D, a pa
 
 On 2026-12-13, the Go 1.26.0 Linux ARM64 build ran as a regular user over OpenSSH 9.2p1 on Debian 12.15. The client and server used TCP loopback inside one network-isolated container. The client ran in tmux with `TERM=xterm-256color` and the inner shell was Bash. This covers SSH transport and PTY negotiation. Separate machines and network latency were outside the test.
 
-The repeatable test in `scripts/test-ssh.sh` checks the SSH listener in Ports, directory tracking, a partially typed command across panel switches, a resize from 120×36 to 79×23 and back, `less`, confirmed exit, read-only production mode with a missing shell, and `stty -g` restoration. See [test prerequisites](../CONTRIBUTING.md#build-and-test).
+The repeatable test in `scripts/test-ssh.sh` checks Bash automatic startup and removal in a temporary home, the SSH listener and process in Ports, delayed directory tracking, file preview, a partially typed command across panel switches, a resize from 120×36 to 79×23 and back, `less`, confirmed exit, read-only production mode with a missing shell, and `stty -g` restoration. See [test prerequisites](../CONTRIBUTING.md#build-and-test).
 
 Additional checks covered UTF-8 input, paste, completion, history, cursor movement, Ctrl+C, Ctrl+D, Vim during resize, failed shell startup and `--safe`. The production session used `NO_COLOR=1 LC_ALL=C`. Panel values were compared with `ss`, `df` and `/proc`. Two-second idle samples showed no additional CPU ticks for shmate with panels visible or hidden. After a separate client disconnect, shmate and Bash exited. The test used a child reaper because the container's PID 1 was `sleep`.
 
