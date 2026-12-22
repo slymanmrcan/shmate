@@ -56,8 +56,12 @@ case "$version" in
     'shmate v'*|'shmate dev') ;;
     *) echo "Unexpected version: $version" >&2; exit 1 ;;
 esac
+expected_version=${RELEASE_TAG-}
 if [ "${GITHUB_REF_TYPE-}" = tag ]; then
-    [ "$version" = "shmate $GITHUB_REF_NAME" ] || { echo "Wrong release version: $version" >&2; exit 1; }
+    expected_version=$GITHUB_REF_NAME
+fi
+if [ -n "$expected_version" ]; then
+    [ "$version" = "shmate $expected_version" ] || { echo "Wrong release version: $version" >&2; exit 1; }
 fi
 
 # A failed upgrade must leave the old file and no temporary directories.

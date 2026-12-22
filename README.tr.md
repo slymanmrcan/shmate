@@ -11,7 +11,7 @@
   <a href="#güncelleme">Güncelleme</a> ·
   <a href="#kısayollar">Kısayollar</a> ·
   <a href="https://slymanmrcan.github.io/shmate/">Etkileşimli demo</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0">v1.2.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/latest">Son sürüm</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -19,10 +19,10 @@
 
 ## Hızlı başlangıç
 
-**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
+**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [son kararlı sürümü](https://github.com/slymanmrcan/shmate/releases/latest) normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release
 ```
 
 <details>
@@ -40,7 +40,7 @@ else
   hash=$(shasum -a 256 < "$file")
 fi
 [ "${hash%% *}" = 6521c0c9ecd57935491d427f34cdb21a56330439eb5ffe7985163abe3151f454 ]
-sh "$file" --release v1.2.0
+sh "$file" --release
 INSTALL
 ```
 
@@ -97,16 +97,16 @@ shmate açılışta veya arka planda güncelleme aramaz. Yalnızca `shmate updat
 - **İnternete kapalı sunucuda** yeni sürümün `install.sh`, `SHA256SUMS` ve uygun `.tar.gz` dosyasını aynı dizine aktar. Bu dizinde `sh ./install.sh --from-dir .` çalıştır. Geri dönmek için önceki güvenilir paketle tekrarla. SSH otomatik başlatmayı açtıysan v1.0.0’a dönmeden önce `shmate --disable-ssh` çalıştır.
 - **Özel dizinde** `shmate update` çalıştırdığın dosyanın yolunu kullanır. Betikle tekrar kurarken aynı `SHMATE_INSTALL_DIR` değerini ver.
 
-### v1.0.0’dan v1.2.0’a geçiş
+### v1.0.0’dan güncelleme
 
 v1.0.0’da `shmate update` yok. Kurulum betiğini kullandıysan sunucuda aynı kullanıcıyla aşağıdaki komutları bir kez çalıştır. Eski sürümü kaldırmana veya `sudo` kullanmana gerek yok. Betik `~/.local/bin/shmate` dosyasını değiştirir. Ayarların ve SSH profilin korunur.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release
 "$HOME/.local/bin/shmate" --version
 ```
 
-`shmate v1.2.0` çıktısını gördükten sonra canlı sunucuda `"$HOME/.local/bin/shmate" --production` ile aç. Güncelleme SSH girişinde otomatik başlatmayı etkinleştirmez.
+Sürümü doğruladıktan sonra canlı sunucuda `"$HOME/.local/bin/shmate" --production` ile aç. Güncelleme SSH girişinde otomatik başlatmayı etkinleştirmez.
 
 ## Diğer kurulum yöntemleri
 
@@ -128,7 +128,7 @@ Kurulumdan sonra `shmate` veya `shmate --production` ile aç.
 **macOS veya Linux’ta kaynaktan çalıştırma** · Go 1.26.0 veya daha yeni bir sürüm kullan.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@v1.2.0
+go run github.com/slymanmrcan/shmate/cmd/shmate@latest
 ```
 
 <details>

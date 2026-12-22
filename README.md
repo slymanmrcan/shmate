@@ -11,7 +11,7 @@
   <a href="#updating">Updating</a> ·
   <a href="#keyboard">Shortcuts</a> ·
   <a href="https://slymanmrcan.github.io/shmate/">Interactive demo</a> ·
-  <a href="https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0">v1.2.0</a> ·
+  <a href="https://github.com/slymanmrcan/shmate/releases/latest">Latest release</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
@@ -19,10 +19,10 @@
 
 ## Quick start
 
-**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.2.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.2.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
+**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install the [latest stable release](https://github.com/slymanmrcan/shmate/releases/latest) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release
 ```
 
 <details>
@@ -40,7 +40,7 @@ else
   hash=$(shasum -a 256 < "$file")
 fi
 [ "${hash%% *}" = 6521c0c9ecd57935491d427f34cdb21a56330439eb5ffe7985163abe3151f454 ]
-sh "$file" --release v1.2.0
+sh "$file" --release
 INSTALL
 ```
 
@@ -97,16 +97,16 @@ shmate never checks for updates at startup or in the background. Only `shmate up
 - **Offline servers** can use the new release’s `install.sh`, `SHA256SUMS` and matching `.tar.gz` in one directory. Run `sh ./install.sh --from-dir .` there. Repeat with the previous trusted package to roll back. If you enabled SSH startup, run `shmate --disable-ssh` before rolling back to v1.0.0.
 - **Custom installs** update at the path of the running executable. When reinstalling with the script, use the same `SHMATE_INSTALL_DIR` as before.
 
-### From v1.0.0 to v1.2.0
+### Upgrading from v1.0.0
 
 v1.0.0 has no `shmate update` command. If you used the installer, run these commands once on the server as the same user. No uninstall or `sudo` is required. The installer replaces `~/.local/bin/shmate` and preserves your settings and SSH profile.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release v1.2.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh | sh -s -- --release
 "$HOME/.local/bin/shmate" --version
 ```
 
-Once you see `shmate v1.2.0`, use `"$HOME/.local/bin/shmate" --production` on a production server. Upgrading leaves SSH auto-start disabled unless you enable it yourself.
+After verifying the version, use `"$HOME/.local/bin/shmate" --production` on a production server. Upgrading leaves SSH auto-start disabled unless you enable it yourself.
 
 ## Other installation methods
 
@@ -125,10 +125,10 @@ Launch with `shmate` or `shmate --production`.
 
 </details>
 
-**macOS or Linux from source** · Try this release with Go 1.26.0 or newer.
+**macOS or Linux from source** · Try the latest release with Go 1.26.0 or newer.
 
 ```sh
-go run github.com/slymanmrcan/shmate/cmd/shmate@v1.2.0
+go run github.com/slymanmrcan/shmate/cmd/shmate@latest
 ```
 
 <details>

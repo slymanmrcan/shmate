@@ -9,8 +9,32 @@ on:
 permissions:
   contents: read
 
+# Choose the next patch only after the preceding main push has finished.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.ref || github.run_id }}
+  queue: max
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: sh scripts/test-next-release.sh
+      - id: next
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted && github.actor != 'github-actions[bot]'
+        run: |
+          tag=$(sh scripts/next-release.sh)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: version
+    env:
+      RELEASE_TAG: ${{ needs.version.outputs.tag }}
     strategy:
       fail-fast: false
       matrix:
@@ -21,10 +45,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Go embeds a version from local Git metadata. No remote tag until publication.
+      - name: Tag the exact commit locally for packaging
+        if: env.RELEASE_TAG != ''
+        run: git tag "$RELEASE_TAG" "$GITHUB_SHA"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # Exercise the minimum series without downgrading the release compiler.
-          go-version: ${{ github.ref_type == 'tag' && '1.27.5' || '1.26.x' }}
+          go-version: ${{ (env.RELEASE_TAG != '' || github.ref_type == 'tag') && '1.27.5' || '1.26.x' }}
       - name: Check formatting and dependencies
         run: |
           files=$(gofmt -l cmd internal)
@@ -44,8 +71,13 @@ jobs:
           sh scripts/test-install.sh bin
           cd bin
           shasum -a 256 -c SHA256SUMS
+      - name: Check the Homebrew formula with the packaged checksums
+        if: runner.os == 'Linux' && env.RELEASE_TAG != ''
+        run: |
+          ruby scripts/update-formula.rb "$RELEASE_TAG" bin/SHA256SUMS
+          ruby -c Formula/shmate.rb
       - name: Save verified release files
-        if: runner.os == 'Linux' && github.ref_type == 'tag'
+        if: runner.os == 'Linux' && (env.RELEASE_TAG != '' || github.ref_type == 'tag')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shmate-packages
@@ -57,3 +89,60 @@ jobs:
             bin/shmate-linux-arm64.tar.gz
             bin/shmate-darwin-amd64.tar.gz
             bin/shmate-darwin-arm64.tar.gz
+
+  publish:
+    needs: [version, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.version.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the tested packages and publish a stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A retry of just this job can carry an older version output.
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          if [[ "$TAG" == "$latest" || "$(printf '%s\n' "$TAG" "$latest" | sort -V | tail -1)" != "$TAG" ]]; then
+            echo "Already covered by $latest"
+            exit 0
+          fi
+          # Never attach these binaries to a tag created by another publisher.
+          ref=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .ref")
+          if [[ -n "$ref" ]]; then
+            echo "::error::Tag $TAG already exists. Re-run the full workflow to recalculate the version."
+            exit 1
+          fi
+          gh run download "$GITHUB_RUN_ID" -n shmate-packages -D dist
+          cd dist
+          sha256sum --check --strict SHA256SUMS
+          gh release create "$TAG" --target "$GITHUB_SHA" --latest \
+            --title "shmate $TAG" --generate-notes \
+            --notes 'Run `shmate update`, then restart shmate. Check the installed version with `shmate --version`.' \
+            install.sh SHA256SUMS shmate-{linux,darwin}-{amd64,arm64}.tar.gz
+      - name: Update Homebrew on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A newer push owns the next formula update. Never force-push.
+          tip=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "main has advanced, leaving the formula to the next run"
+            exit 0
+          fi
+          # Also support retrying after publication succeeded but this step failed.
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$TAG"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh release download "$TAG" -p SHA256SUMS -D "$RUNNER_TEMP/checksums"
+          ruby scripts/update-formula.rb "$TAG" "$RUNNER_TEMP/checksums/SHA256SUMS"
+          ruby -c Formula/shmate.rb
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Update Homebrew to $TAG" -- Formula/shmate.rb
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/main

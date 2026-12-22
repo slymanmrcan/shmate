@@ -21,13 +21,19 @@ The formatting check should print no filenames. The race detector requires a sup
 
 Run `sh scripts/test-install.sh bin` after packaging to check offline installation, PATH hints, updates and rejected checksums. The tests use a temporary home and simulate release downloads. The Go updater test builds a small local Git fixture and uses simulated GitHub responses.
 
-Use stable tags of the form `vMAJOR.MINOR.PATCH`. Build from a clean tagged checkout with Git metadata available. The CLI reads the version from Go build information. Tag CI checks that the packaged `shmate --version` matches the tag. The updater rejects an executable with a different module version or target platform.
+Build from a clean tagged checkout with Git metadata available. The CLI reads the version from Go build information. CI checks that the installed `shmate --version` matches the intended release. The updater rejects an executable with a different module version or target platform.
 
 For the SSH test, use a disposable Linux environment with Bash, tmux, less, an OpenSSH client and `/usr/sbin/sshd`. Run `sh scripts/test-ssh.sh bin/shmate` in the checkout after `make build` as a regular user with a login-enabled account. The test starts a loopback-only SSH server with temporary keys in a private directory under your home. It does not use your SSH agent or modify your SSH settings.
 
-Pushing a `v*` tag runs CI on Linux and macOS. After both jobs pass, download the tag run’s `shmate-packages` artifact and verify it with `sha256sum -c SHA256SUMS`. Attach the six files inside the artifact to the GitHub release. Publication is a separate step.
+## Releases
 
-After publishing, update the version and four archive checksums in `Formula/shmate.rb`. Keep the install examples in both READMEs and the version, metadata and install links in `docs/index.html` in sync. GitHub Pages serves `docs/` from `main`.
+Each push to `main` queues a patch release. CI picks the next stable `vMAJOR.MINOR.PATCH` tag and applies it locally to the pushed commit before building. After both Linux and macOS pass, the publish job checks the Linux job's `shmate-packages` artifact and publishes those six files as the latest GitHub release. Pull requests and manual tag pushes run checks only.
+
+Run `sh scripts/test-next-release.sh` to test version selection. If a runner was unavailable, re-run the failed jobs in Actions. Re-running a commit already covered by a stable release leaves the release unchanged.
+
+The install links in the READMEs and GitHub Pages follow the latest stable release. When changing `install.sh`, update its pinned commit and checksum in the guides and the pinned commit in `docs/index.html`.
+
+After publication, the Actions bot commits the new version and four archive checksums to `Formula/shmate.rb` if the released commit is still at the tip of `main`. This commit does not trigger another release. Run `git pull --ff-only` before starting your next change on `main`.
 
 ## Code map
 
