@@ -19,7 +19,9 @@ make package
 
 The formatting check should print no filenames. The race detector requires a supported host with a C compiler. Linux and macOS packages use `CGO_ENABLED=0`. They include a copy of the [MIT license](LICENSE), the project guides and the license notices for linked modules. To verify the archives run `(cd bin && sha256sum -c SHA256SUMS)` on Linux or `(cd bin && shasum -a 256 -c SHA256SUMS)` on macOS.
 
-Run `sh scripts/test-install.sh bin` after packaging to check offline installation, updates and rejected checksums. The tests use a temporary home and simulate release downloads.
+Run `sh scripts/test-install.sh bin` after packaging to check offline installation, PATH hints, updates and rejected checksums. The tests use a temporary home and simulate release downloads. The Go updater test builds a small local Git fixture and uses simulated GitHub responses.
+
+Use stable tags of the form `vMAJOR.MINOR.PATCH`. Build from a clean tagged checkout with Git metadata available. The CLI reads the version from Go build information. Tag CI checks that the packaged `shmate --version` matches the tag. The updater rejects an executable with a different module version or target platform.
 
 For the SSH test, use a disposable Linux environment with Bash, tmux, less, an OpenSSH client and `/usr/sbin/sshd`. Run `sh scripts/test-ssh.sh bin/shmate` in the checkout after `make build` as a regular user with a login-enabled account. The test starts a loopback-only SSH server with temporary keys in a private directory under your home. It does not use your SSH agent or modify your SSH settings.
 

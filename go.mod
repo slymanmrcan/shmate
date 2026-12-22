@@ -10,6 +10,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.12.0
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/creack/pty v1.1.24
+	golang.org/x/mod v0.44.0
 	golang.org/x/sys v0.47.0
 )
 

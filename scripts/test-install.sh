@@ -17,10 +17,28 @@ case $(uname -m) in
     *) exit 1 ;;
 esac
 name=shmate-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch
-sh "$installer" --from-dir "$packages"
+(umask 002 && sh "$installer" --from-dir "$packages") > "$work/output"
+[ -z "$(find "$HOME/.local/bin" -type d -perm -020 -print)" ]
+grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$work/output"
+grep -Fq '~/.bashrc' "$work/output"
+grep -Fq '~/.zshrc' "$work/output"
+[ ! -e "$HOME/.bashrc" ]
+[ ! -e "$HOME/.zshrc" ]
+[ ! -e "$HOME/.profile" ]
 [ -x "$target" ]
 cmp "$packages/$name" "$target"
 "$target" --help | grep -q -- '--production'
+PATH="$HOME/.local/bin:$PATH" sh "$installer" --from-dir "$packages" > "$work/output"
+grep -Fq 'Run shmate in an interactive terminal.' "$work/output"
+if grep -q 'export PATH' "$work/output"; then exit 1; fi
+version=$("$target" --version)
+case "$version" in
+    'shmate v'*|'shmate dev') ;;
+    *) echo "Unexpected version: $version" >&2; exit 1 ;;
+esac
+if [ "${GITHUB_REF_TYPE-}" = tag ]; then
+    [ "$version" = "shmate $GITHUB_REF_NAME" ] || { echo "Wrong release version: $version" >&2; exit 1; }
+fi
 
 # A failed upgrade must leave the old file and no temporary directories.
 expect_failure() {
@@ -59,7 +77,9 @@ export expected_path=latest/download
 expect_failure --release '../wrong'
 expect_failure --release ''
 export SHMATE_INSTALL_DIR="$work/custom bin"
-sh "$installer" --release
+sh "$installer" --release > "$work/output"
+grep -Fq "$SHMATE_INSTALL_DIR" "$work/output"
+if grep -Fq '$HOME/.local/bin' "$work/output"; then exit 1; fi
 cmp "$packages/$name" "$SHMATE_INSTALL_DIR/shmate"
 export expected_path=download/v0.1.0-alpha
 printf 'old version' > "$SHMATE_INSTALL_DIR/shmate"

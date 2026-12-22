@@ -87,7 +87,8 @@ main() {
     if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
         fail "Refusing to replace a symlink or special file at $target"
     fi
-    mkdir -p "$dest"
+    # Newly created install directories must also be safe for in-place updates.
+    (umask 077 && mkdir -p "$dest")
     stage=$(mktemp -d "$dest/.shmate.XXXXXXXX")
     trap 'rm -rf "$stage"' EXIT
     trap 'exit 1' HUP INT TERM
@@ -108,7 +109,16 @@ main() {
     printf 'Installed %s\n' "$target"
     case :${PATH-}: in
         *:"$dest":*) printf 'Run shmate in an interactive terminal.\n' ;;
-        *) printf 'Run %s or add %s to PATH.\n' "$target" "$dest" ;;
+        *)
+            if [ "$dest" = "${HOME-}/.local/bin" ]; then
+                printf '%s\n' 'This user-only installation needs no sudo.' \
+                    'For this terminal, run:' '  export PATH="$HOME/.local/bin:$PATH"' \
+                    'For future sessions, add that line to ~/.bashrc (Bash) or ~/.zshrc (Zsh).'
+            else
+                printf 'Add this directory to PATH in your shell profile: %s\n' "$dest"
+            fi
+            printf '%s\n' 'No shell profile was changed.'
+            ;;
     esac
 }
 

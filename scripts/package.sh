@@ -7,6 +7,13 @@ stage=$(mktemp -d "$out/.package.XXXXXXXX")
 trap 'rm -rf "$stage"' EXIT
 export LC_ALL=C COPYFILE_DISABLE=1
 
+goroot=$(go env GOROOT)
+go_license=$goroot/LICENSE
+# Homebrew keeps the Go license beside its libexec directory.
+if [ ! -f "$go_license" ] && [ "${goroot##*/}" = libexec ]; then
+    go_license=$goroot/../LICENSE
+fi
+
 package() {
     os=$1
     arch=$2
@@ -25,7 +32,7 @@ package() {
     sort -u "$stage/deps" > "$stage/modules"
     {
         echo "Go standard library and runtime ($(go env GOVERSION))"
-        cat "$(go env GOROOT)/LICENSE"
+        cat "$go_license"
         while read -r module root; do
             [ -n "$module" ] || continue
             printf '\n\n%s\n' "$module"
