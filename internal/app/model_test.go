@@ -17,7 +17,7 @@ func press(m Model, keys ...string) Model {
 	for _, key := range keys {
 		msg := tea.KeyPressMsg{Code: []rune(key)[0], Text: key}
 		switch key {
-		case "^G", "^O":
+		case "^G", "^O", "^Q":
 			msg = tea.KeyPressMsg{Code: rune(key[1] - 'A' + 'a'), Mod: tea.ModCtrl}
 		case "Shift+Tab":
 			msg = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
@@ -273,6 +273,84 @@ func TestQuitWithoutConfirmation(t *testing.T) {
 	}
 }
 
+func TestQuickQuit(t *testing.T) {
+	term := NewModel()
+	panel := press(term, "^G", "Tab")
+	panel.preview = &filePreview{name: "example", text: "preview"}
+	safe := NewModel()
+	safe.Mode = ModeSafe
+	for _, origin := range []Model{term, panel, safe, press(term, "^G", "z"), resize(term, 20, 10)} {
+		m := press(origin, "^Q")
+		if m.focus != FocusQuitConfirm || m.returnFocus != origin.focus || m.rects() != origin.rects() {
+			t.Fatal("Ctrl+Q should ask before closing, without resizing")
+		}
+		if got := press(m, "^Q", "Esc"); got.focus != origin.focus || got.preview != origin.preview {
+			t.Fatal("cancel should restore the original view")
+		}
+		if _, cmd := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"}); cmd == nil || cmd() != tea.Quit() {
+			t.Fatal("y should confirm quick quit")
+		}
+	}
+	key := tea.KeyPressMsg{Code: 'q', Mod: tea.ModCtrl}
+	term.confirmQuit = false
+	if _, cmd := term.Update(key); cmd == nil || cmd() != tea.Quit() {
+		t.Fatal("Ctrl+Q should respect confirm_quit")
+	}
+	key.IsRepeat = true
+	if _, cmd := term.Update(key); cmd != nil {
+		t.Fatal("repeated key should not trigger quit")
+	}
+	term.shortcuts["menu"] = "ctrl+q"
+	if press(term, "^Q").focus != FocusPrefix {
+		t.Fatal("a configured menu key must take priority")
+	}
+}
+
+func TestQuitButtons(t *testing.T) {
+	// Find the buttons in the rendered terminal, independently of the hit boxes.
+	button := func(m Model, row int, label string) tea.MouseClickMsg {
+		t.Helper()
+		line := strings.Split(ansi.Strip(m.View().Content), "\n")[row]
+		before, _, ok := strings.Cut(line, label)
+		if !ok {
+			t.Fatalf("missing %q on row %d: %s", label, row, line)
+		}
+		return tea.MouseClickMsg{X: lipgloss.Width(before), Y: row, Button: tea.MouseLeft}
+	}
+	t.Setenv("LC_ALL", "C")
+	for _, size := range []Rect{{80, 24}, {121, 36}} {
+		term := resize(NewModel(), size.W, size.H)
+		prod := term
+		prod.Mode = ModeProduction
+		for _, origin := range []Model{term, press(term, "^G", "Tab"), press(term, "^G"), prod, press(prod, "^G")} {
+			click := button(origin, size.H-3, "Quit]")
+			next, cmd := origin.Update(click)
+			m := next.(Model)
+			if cmd != nil || m.focus != FocusQuitConfirm {
+				t.Fatal("clicking Quit should open the prompt")
+			}
+			if next, cmd := m.Update(click); cmd != nil || next.(Model).focus != FocusQuitConfirm {
+				t.Fatal("a double click must not confirm quit")
+			}
+			next, cmd = m.Update(button(m, size.H-2, "Cancel]"))
+			if cmd != nil || next.(Model).focus != m.returnFocus || next.(Model).focus == FocusPrefix {
+				t.Fatal("Cancel should restore input focus")
+			}
+			if _, cmd := m.Update(button(m, size.H-2, "Quit]")); cmd == nil || cmd() != tea.Quit() {
+				t.Fatal("clicking Y Quit should exit")
+			}
+			origin.confirmQuit = false
+			if _, cmd := origin.Update(click); cmd == nil || cmd() != tea.Quit() {
+				t.Fatal("quit button ignored confirm_quit")
+			}
+			origin.mouse = false
+			if _, cmd := origin.Update(click); cmd != nil {
+				t.Fatal("quit button active with mouse disabled")
+			}
+		}
+	}
+}
+
 func TestDefaultQuitConfirmation(t *testing.T) {
 	for _, origin := range []Model{NewModel(), press(NewModel(), "^G", "Tab", "Tab"), press(NewModel(), "^G", "z"), resize(NewModel(), 40, 15)} {
 		m := press(origin, "^G", "q")
@@ -311,7 +389,7 @@ func TestQuitWhileResizing(t *testing.T) {
 		t.Fatalf("missing narrow exit controls: %q", bar)
 	}
 	m = press(m, "Esc")
-	if m.focus != FocusTerm || !strings.Contains(ansi.Strip(m.View().Content), "Ctrl+G q Quit") {
+	if m.focus != FocusTerm || !strings.Contains(ansi.Strip(m.View().Content), "Ctrl+Q Quit") {
 		t.Fatal("cancel after resize should return to the visible terminal")
 	}
 }
@@ -503,7 +581,7 @@ func TestStatusShortcuts(t *testing.T) {
 			if len(lines) != 3 || !strings.HasPrefix(lines[0], "┌") || !strings.HasSuffix(lines[2], "┘") {
 				t.Fatalf("missing status frame: %q", bar)
 			}
-			if strings.Count(bar, "Ctrl+G q Quit") > 1 {
+			if strings.Count(bar, " Quit]") > 1 {
 				t.Errorf("duplicate quit shortcut at %d columns: %s", w, bar)
 			}
 			for _, line := range lines {
@@ -517,10 +595,10 @@ func TestStatusShortcuts(t *testing.T) {
 				}
 			}
 		}
-		check("Ctrl+G Menu", "Ctrl+G then key", "1 Files", "2 System", "3 Ports", "4 Disk", "5 Commands", "z Hide", "0 Reset", "Ctrl+G q Quit")
+		check("Ctrl+G Menu", "Ctrl+G then key", "1 Files", "2 System", "3 Ports", "4 Disk", "5 Commands", "z Hide", "0 Reset", "Ctrl+Q Quit", "Ctrl+G then Tab to focus a panel")
 		next, _ := m.Update(tea.KeyboardEnhancementsMsg{Flags: 1})
 		m = next.(Model)
-		check("Ctrl + number", "1 Files", "9 Hide", "0 Reset", "Ctrl+G Menu", "Ctrl+G q Quit")
+		check("Ctrl + number", "1 Files", "9 Hide", "0 Reset", "Ctrl+G Menu", "Ctrl+Q Quit")
 		m = press(m, "^G", "z")
 		check("9 Restore", "0 Reset")
 		m = press(m, "^G", "z")
@@ -529,10 +607,10 @@ func TestStatusShortcuts(t *testing.T) {
 		m = press(m, "1", "^G", "Left")
 		check("Enter Open", "z Hide", "Esc Cancel")
 		m = press(m, "Enter", "^G", "Tab")
-		check("Esc Terminal", "Tab Next pane", "r Refresh", "x Close panel", "Ctrl+G q Quit")
+		check("Esc Terminal", "Tab Next pane", "r Refresh", "x Close panel", "[q Quit]")
 		m.confirmQuit = true
 		m = press(m, "^G", "q")
-		check("Quit shmate and close its shell?", "Y Quit", "Enter/Esc Cancel")
+		check("Quit shmate and close its shell?", "Running jobs may stop", "Y Quit", "Enter/Esc Cancel")
 	}
 }
 

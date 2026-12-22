@@ -45,7 +45,14 @@ func run(args ...string) error {
   shmate --version     Print the installed version offline.
   shmate update        Check GitHub and install a newer stable release.
   shmate --enable-ssh  Start on interactive SSH logins for this Bash or Zsh user.
-  shmate --disable-ssh Remove the SSH startup block from the login profile.`)
+  shmate --disable-ssh Remove the SSH startup block from the login profile.
+
+Default keys:
+  Ctrl+G             Open the panel menu. Esc returns.
+  Ctrl+Q             Quit shmate at the shell prompt. In a panel, use q.
+  Ctrl+G then q      Quit shmate while another program owns the terminal.
+  Ctrl+G twice       Send Ctrl+G to the program in the terminal.
+  Y                  Confirm quit. Esc or Enter cancels.`)
 		return nil
 	}
 	if len(args) == 1 && args[0] == "--version" {

@@ -42,6 +42,7 @@ type Model struct {
 	shortcuts       map[string]string
 	directShortcuts map[string]string
 	ctrlDigits      bool
+	foregroundJob   bool
 	mouse           bool
 	confirmQuit     bool
 	zen             bool
@@ -120,7 +121,7 @@ func (m Model) rects() LayoutRects {
 }
 
 type refreshPanelsMsg struct{}
-type refreshDirectoryMsg struct{}
+type afterEnterMsg struct{}
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
@@ -146,7 +147,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case panelTick:
 		cmd = m.pollPanel(PanelKind(msg))
 		return m, cmd
-	case refreshDirectoryMsg:
+	case afterEnterMsg:
+		m.foregroundJob = m.shell.hasForegroundJob()
 		cmd = m.refreshDirectory()
 		return m, cmd
 	case systemInfo:
@@ -196,6 +198,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 	case shellOutput:
 		if len(msg.data) != 0 {
+			m.foregroundJob = m.shell.hasForegroundJob()
 			before := m.shell.screen.ScrollbackLen()
 			if _, err := m.shell.screen.Write(msg.data); err != nil {
 				m.Err = err
@@ -221,7 +224,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		cmd = m.handleKey(msg)
 	case tea.MouseClickMsg:
-		m.handleClick(msg)
+		cmd = m.handleClick(msg)
 	case tea.MouseWheelMsg:
 		m.handleWheel(msg)
 	case tea.PasteMsg:
@@ -240,7 +243,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.focus = FocusTerm
 		}
 	}
-	if m.focus != FocusPanel || m.activePanel != PanelFiles || rects.Files.W == 0 {
+	// Canceling a menu or quit prompt should restore the open preview.
+	panelFocused := m.focus == FocusPanel ||
+		(m.focus == FocusPrefix || m.focus == FocusQuitConfirm) && m.returnFocus == FocusPanel
+	if !panelFocused || m.activePanel != PanelFiles || rects.Files.W == 0 {
 		m.preview = nil
 	} else if m.preview != nil {
 		m.preview.wrap(rects.Files)

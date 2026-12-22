@@ -32,15 +32,18 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 	gap := "  "
 	hint := m.hint
 	menu := m.menuLabel()
-	quit := hint(menu+" "+m.shortcuts["quit"], "Quit")
+	quit := m.quitControl(w)
 	switch m.focus {
 	case FocusHistory:
 		label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d", m.scroll))
 		hints = []string{hint("Esc", "Terminal"), hint("j/k", "Line"), hint("PgUp/PgDn", "Page")}
 		if rects.Narrow {
-			hints = []string{quit, hint("Esc", "Terminal")}
+			hints = []string{quit.text, hint("Esc", "Terminal")}
 		}
 	case FocusQuitConfirm:
+		if !rects.Narrow {
+			return m.renderQuitPrompt(w)
+		}
 		label = m.theme.Warn.Render("Quit shmate and close its shell?")
 		hints = []string{hint("Y", "Quit"), hint("Enter/Esc", "Cancel")}
 		if m.readOnly() || w < 60 {
@@ -54,13 +57,16 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		}
 	case FocusPrefix:
 		if !rects.Narrow && m.returnFocus != FocusHistory {
-			return m.renderPanelMenu(rects)
+			return m.renderPanelMenu(rects, quit)
 		}
 		label = m.theme.Warn.Render(menu) + "  " + m.theme.Bold.Render("Next key")
 		if w >= 48 && !m.readOnly() && m.returnFocus != FocusHistory {
 			hints = append(hints, hint(m.shortcuts["history"], "History"))
 		}
-		hints = append(hints, hint(m.shortcuts["quit"], "Quit"), hint("Esc", "Cancel"))
+		if rects.Narrow {
+			hints = append(hints, quit.text)
+		}
+		hints = append(hints, hint("Esc", "Cancel"))
 	case FocusPanel:
 		kind := m.activePanel
 		if w < 90 {
@@ -91,7 +97,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			return m.renderTerminalBar(w, quit)
 		}
 		label = m.theme.Warn.Render(fmt.Sprintf("narrow  %dx%d min", minCols, minRows))
-		hints = []string{quit}
+		hints = []string{quit.text}
 	}
 
 	shortcuts := strings.Join(hints, gap)
@@ -103,9 +109,13 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			label = m.theme.Warn.Render(menu)
 		}
 		if m.readOnly() && m.focus == FocusTerm {
-			label, shortcuts = m.theme.Info.Render("SAFE"), hint(m.shortcuts["quit"], "Quit")
+			label = m.theme.Info.Render("SAFE")
 		}
-		return lipgloss.PlaceHorizontal(w, lipgloss.Left, m.truncate(m.productionBadge()+label+" "+shortcuts, w))
+		bar := m.productionBadge() + label + " " + shortcuts
+		if m.focus == FocusTerm && lipgloss.Width(bar) > w {
+			bar = m.productionBadge() + shortcuts
+		}
+		return lipgloss.PlaceHorizontal(w, lipgloss.Left, m.truncate(bar, w))
 	}
 
 	label = m.productionBadge() + label
@@ -115,9 +125,6 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		label += "  " + m.sessionLabel(free-2)
 	}
 	middle := w - lipgloss.Width(label) - 7
-	if m.focus == FocusQuitConfirm || m.focus == FocusPrefix {
-		quit = ""
-	}
 	return m.frameStatus([]string{label, lipgloss.PlaceHorizontal(middle, lipgloss.Center, m.truncate(shortcuts, middle))}, quit)
 }
 
@@ -130,11 +137,11 @@ func (m Model) sessionLabel(width int) string {
 	return badge + m.theme.Muted.Render(m.truncate(m.host, width))
 }
 
-func (m Model) renderTerminalBar(w int, quit string) string {
+func (m Model) renderTerminalBar(w int, quit statusControl) string {
 	b := m.theme.StatusBorder
 	line := m.theme.DividerInactive.Render
 	help := m.menuLabel() + " then key"
-	if m.ctrlDigits {
+	if m.ctrlDigits && !m.programFocused() {
 		help = "Ctrl + number"
 	}
 	title := "TERM"
@@ -143,26 +150,94 @@ func (m Model) renderTerminalBar(w int, quit string) string {
 	}
 	top := line(b.TopLeft+b.Top) + " " + m.productionBadge() + m.theme.SelectedRow.Render(m.theme.Glyphs.Active+" "+title) +
 		"  " + m.sessionLabel(20) + "  " + m.theme.Bold.Render(help) + " "
-	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(quit)-5)) + " " + quit + " " + line(b.Top+b.Top+b.TopRight)
-	return top + "\n" + m.renderPanelRow(w) + "\n" + line(b.BottomLeft+strings.Repeat(b.Bottom, w-2)+b.BottomRight)
+	bottom := line(b.BottomLeft)
+	if m.programFocused() {
+		bottom += line(b.Bottom) + " " + m.hint(m.menuLabel()+" twice", "to send "+m.menuLabel()+" to the app") + " "
+	} else if !m.zen && m.activePanel != 0 {
+		focus := m.menuLabel() + " then " + m.focusLabel()
+		if m.readOnly() {
+			focus = "Tab"
+		}
+		bottom += line(b.Bottom) + " " + m.hint(focus, "to focus a panel") + "   " + m.hint("Esc", "to return") + " "
+	}
+	bottom += line(strings.Repeat(b.Bottom, w-lipgloss.Width(bottom)-1) + b.BottomRight)
+	return m.statusTop(top, quit) + "\n" + m.renderPanelRow(w) + "\n" + bottom
 }
 
-type panelControl struct {
+type statusControl struct {
 	action, text string
 	start, end   int // zero-based columns, end exclusive
 }
 
+func (c statusControl) contains(x int) bool { return x >= c.start && x < c.end }
+
+func (m Model) quitControl(w int) statusControl {
+	key := m.shortcuts["quit"]
+	if m.focus == FocusHistory || m.focus == FocusTerm && !m.readOnly() {
+		key = m.menuLabel() + " " + key
+		if m.quickQuitEnabled() {
+			key = "Ctrl+Q"
+		}
+	}
+	var text string
+	if m.mouse && !m.rects().Narrow {
+		text = m.theme.Warn.Bold(true).Render("[" + key + " Quit]")
+	} else {
+		text = m.hint(key, "Quit")
+	}
+	return statusControl{text: text, start: w - 4 - lipgloss.Width(text), end: w - 4}
+}
+
+// Keep Quit in the same corner across the terminal, panel and menu views.
+func (m Model) statusTop(left string, quit statusControl) string {
+	b := m.theme.StatusBorder
+	line := m.theme.DividerInactive.Render
+	if m.focus == FocusPrefix {
+		line = m.theme.Accent.Render
+	}
+	left = m.truncate(left, quit.start-1)
+	left += line(strings.Repeat(b.Top, quit.start-lipgloss.Width(left)-1))
+	return left + " " + quit.text + " " + line(b.Top+b.Top+b.TopRight)
+}
+
+func (m Model) confirmControls(w int) (yes, cancel statusControl) {
+	yes.text = m.theme.Warn.Bold(true).Render("[Y Quit]")
+	cancel.text = m.theme.SelectedRow.Render("[Enter/Esc Cancel]")
+	cancel.end = w - 2
+	cancel.start = cancel.end - lipgloss.Width(cancel.text)
+	yes.end = cancel.start - 3
+	yes.start = yes.end - lipgloss.Width(yes.text)
+	return yes, cancel
+}
+
+func (m Model) renderQuitPrompt(w int) string {
+	b := m.theme.StatusBorder
+	line := m.theme.DividerInactive.Render
+	title := "Quit shmate?"
+	top := line(b.TopLeft)
+	if !m.readOnly() {
+		title = "Quit shmate and close its shell?"
+		top += line(b.Top) + " " + m.theme.Warn.Render("Running jobs may stop") + " "
+	}
+	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-1) + b.TopRight)
+	yes, cancel := m.confirmControls(w)
+	row := line(b.Left) + " " + m.productionBadge() + m.theme.Bold.Render(title)
+	row += strings.Repeat(" ", yes.start-lipgloss.Width(row)) + yes.text + "   " + cancel.text + " " + line(b.Right)
+	return top + "\n" + row + "\n" + line(b.BottomLeft+strings.Repeat(b.Bottom, w-2)+b.BottomRight)
+}
+
 // Both rendering and mouse hit testing use the same cell positions.
-func (m Model) panelControls(w int) []panelControl {
+func (m Model) panelControls(w int) []statusControl {
 	menu := m.focus == FocusPrefix
+	direct := !menu && m.ctrlDigits && !m.programFocused()
 	visible := m.visiblePanels()
-	var items []panelControl
+	var items []statusControl
 	total := 0
 	add := func(action, label string, kind PanelKind) {
 		key := m.shortcuts[action]
 		if action == "menu" {
 			key = m.menuLabel()
-		} else if !menu && m.ctrlDigits {
+		} else if direct {
 			key = strings.TrimPrefix(m.directShortcuts[action], "ctrl+")
 		}
 		text := label
@@ -177,7 +252,7 @@ func (m Model) panelControls(w int) []panelControl {
 			}
 		}
 		width := lipgloss.Width(text)
-		items = append(items, panelControl{action: action, text: text, end: width})
+		items = append(items, statusControl{action: action, text: text, end: width})
 		total += width
 	}
 	for _, kind := range AllPanels() {
@@ -217,7 +292,7 @@ func (m Model) renderPanelRow(w int) string {
 	return row + strings.Repeat(" ", w-1-x) + line(b.Right)
 }
 
-func (m Model) frameStatus(sections []string, quit string) string {
+func (m Model) frameStatus(sections []string, quit statusControl) string {
 	b := m.theme.StatusBorder
 	line := m.theme.DividerInactive
 	rules := make([]string, len(sections))
@@ -225,19 +300,13 @@ func (m Model) frameStatus(sections []string, quit string) string {
 		rules[i] = strings.Repeat(b.Top, lipgloss.Width(section)+2)
 	}
 	bottom := b.BottomLeft + strings.Join(rules, b.MiddleBottom) + b.BottomRight
-	// Keep the exit key in the same corner without crowding the panel shortcuts.
-	if quit != "" {
-		last := len(rules) - 1
-		width := max(0, lipgloss.Width(rules[last])-lipgloss.Width(quit)-4)
-		rules[last] = strings.Repeat(b.Top, width) + " " + quit + " " + b.Top + b.Top
-	}
-	top := b.TopLeft + strings.Join(rules, b.MiddleTop) + b.TopRight
+	top := line.Render(b.TopLeft + rules[0] + b.MiddleTop)
 	row := line.Render(b.Left) + " " + strings.Join(sections, " "+line.Render(b.Left)+" ") + " " + line.Render(b.Right)
-	return line.Render(top) + "\n" + row + "\n" + line.Render(bottom)
+	return m.statusTop(top, quit) + "\n" + row + "\n" + line.Render(bottom)
 }
 
 // Use the existing three footer rows so opening the menu never resizes the shell.
-func (m Model) renderPanelMenu(rects LayoutRects) string {
+func (m Model) renderPanelMenu(rects LayoutRects, quit statusControl) string {
 	w := rects.Status.W
 	b := m.theme.StatusBorder
 	line := m.theme.Accent.Render
@@ -245,9 +314,8 @@ func (m Model) renderPanelMenu(rects LayoutRects) string {
 	if m.visiblePanels()[m.menuPanel] {
 		action = "Close"
 	}
-	help := m.hint(m.theme.Glyphs.Arrows, "Select") + "   " + m.hint("Enter", action) + "   " + m.hint("Esc", "Cancel")
-	top := line(b.TopLeft+b.Top) + " " + m.productionBadge() + m.theme.Bold.Render(m.menuLabel()+"  Panels") + " "
-	top += line(strings.Repeat(b.Top, w-lipgloss.Width(top)-lipgloss.Width(help)-4)) + " " + help + " " + line(b.Top+b.TopRight)
+	help := m.hint(m.theme.Glyphs.Arrows, "Select") + "  " + m.hint("Enter", action) + "  " + m.hint("Esc", "Cancel")
+	top := line(b.TopLeft+b.Top) + " " + m.productionBadge() + m.theme.Bold.Render(m.menuLabel()+"  Panels") + "  " + help + " "
 
 	row := m.renderPanelRow(w)
 
@@ -260,10 +328,9 @@ func (m Model) renderPanelMenu(rects LayoutRects) string {
 	if !m.readOnly() && m.returnFocus == FocusTerm && (m.shell == nil || !m.shell.screen.IsAltScreen()) {
 		actions = append(actions, m.hint(m.shortcuts["history"], "History"))
 	}
-	actions = append(actions, m.hint(m.shortcuts["quit"], "Quit"))
 	keys := strings.Join(actions, "  ")
 	bottom := line(b.BottomLeft+b.Bottom) + " " + keys + " " + line(strings.Repeat(b.Bottom, w-lipgloss.Width(keys)-5)+b.BottomRight)
-	return top + "\n" + row + "\n" + bottom
+	return m.statusTop(top, quit) + "\n" + row + "\n" + bottom
 }
 
 func (m Model) hint(key, label string) string {

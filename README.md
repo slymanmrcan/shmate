@@ -162,6 +162,12 @@ Both `--safe` and `--production` show the startup directory, ignore pasted input
 
 ## Keyboard
 
+**To quit**, press **Ctrl+G**, release, then press **q** and **y**. In a panel or read-only mode, press **q** then **y**. **Esc** or **Enter** cancels. If shmate started automatically on SSH login, quitting returns you to your original shell.
+
+**In the current source build**, press **Ctrl+Q** when the footer shows **Ctrl+Q Quit**. With the mouse enabled, you can also click **Quit**, then **Y Quit** or **Cancel**. Both shortcuts are new since v1.1.0.
+
+**Using tmux and other programs** · With terminal focus, **Ctrl+B** and **Ctrl+A** pass through by default. The current source build also passes **Ctrl+Q** and distinct **Ctrl+digit** events to a detected foreground program. Press **Ctrl+G** once for shmate’s menu or twice to send Ctrl+G to the program. Press **Ctrl+G** then **Ctrl+Q** to send Ctrl+Q to the shell prompt. If an outer program captures Ctrl+G first, choose an unused binding for `shortcuts.menu` in your [configuration](config.example.json).
+
 Press **Ctrl+G** then a key, or click a panel name. Files and System open on the right. Ports, Disk and Commands share the bottom pane.
 
 | Key | Action |

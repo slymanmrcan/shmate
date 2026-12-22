@@ -162,6 +162,12 @@ Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazd
 
 ## Kısayollar
 
+**Çıkmak için** **Ctrl+G**’ye basıp bırak, ardından **q** ve **y** tuşlarına bas. Panelde veya salt okunur modda **q** ve **y** yeterli. **Esc** veya **Enter** çıkışı iptal eder. SSH girişinde otomatik açıldıysa shmate kapanınca ilk kabuğuna dönersin.
+
+**Güncel kaynak kodunda** alt çubukta **Ctrl+Q Quit** görüyorsan doğrudan **Ctrl+Q** ile çıkış isteyebilirsin. Fare açıksa **Quit**’e, ardından **Y Quit** veya **Cancel**’a tıkla. Bu iki kolaylık v1.1.0 paketinde yok.
+
+**tmux ve diğer programlarla kullanım** · Terminal odaktayken **Ctrl+B** ve **Ctrl+A** serbest. Güncel kaynak sürümünde shmate ön planda başka bir program algıladığında **Ctrl+Q** ve terminalin ayrı ilettiği **Ctrl+rakam** tuşlarını da o programa bırakır. shmate menüsü için **Ctrl+G**’ye bir kez, içerideki programa Ctrl+G göndermek için iki kez bas. Normal kabuğa Ctrl+Q göndermek için **Ctrl+G** ardından **Ctrl+Q** kullan. Dışarıdaki bir program Ctrl+G’yi yakalıyorsa [ayarlardan](config.example.json) `shortcuts.menu` değerini kullanılmayan bir tuşa değiştir.
+
 **Ctrl+G** ardından bir tuşa bas veya panel adına tıkla. Files ve System sağda açılır. Ports, Disk ve Commands alt bölmeyi paylaşır.
 
 | Tuş | İşlem |

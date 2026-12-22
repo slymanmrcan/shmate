@@ -9,7 +9,9 @@ server=
 port=$((20000 + $$ % 20000))
 
 mux() { tmux -S "$work/tmux" -f /dev/null "$@"; }
+inner() { tmux -S "$work/inner" -f /dev/null "$@"; }
 cleanup() {
+    inner kill-server 2>/dev/null || :
     mux kill-server 2>/dev/null || :
     if [ -n "$server" ]; then
         kill "$server" 2>/dev/null || :
@@ -81,6 +83,10 @@ mux send-keys 'sleep 1 && cd fixture' Enter
 wait_for 'panel-check.txt'
 mux send-keys 'printf "kept-%s\n" line'
 wait_for 'kept-%s'
+mux send-keys C-q
+wait_for 'Running jobs may stop'
+mux send-keys Escape
+wait_for 'Ctrl+Q Quit'
 mux send-keys C-g Tab 1 Enter
 wait_for 'ssh fixture'
 wait_for 'Esc Files'
@@ -98,15 +104,49 @@ mux send-keys 'stty size' Enter
 wait_for '24 84'
 mux resize-window -x 79 -y 23
 wait_for 'narrow'
+wait_for 'Ctrl+Q Quit'
 mux send-keys 'stty size' Enter
 wait_for '22 79'
 mux resize-window -x 120 -y 36
 wait_for 'FILES'
 mux send-keys 'less panel-check.txt' Enter
 wait_for 'ssh fixture'
+wait_for 'Ctrl+G q Quit'
 mux send-keys q
 wait_for 'kept-line'
+wait_for 'Ctrl+Q Quit'
+
+# Both a line-oriented foreground job and a nested tmux own direct shortcuts.
+mux send-keys 'cat' Enter
+wait_for 'Ctrl+G twice'
+mux send-keys C-q 'still-in-cat' Enter
+wait_for 'still-in-cat'
+mux send-keys C-c
+wait_for 'Ctrl+Q Quit'
+mux send-keys 'tmux -S "$HOME/inner" -f /dev/null new -s nested' Enter
+wait_for '[nested]'
+inner set-option -g status-left 'window-#I '
+inner bind-key -n C-1 display-message 'inner-ctrl-1'
+inner bind-key -n C-q display-message 'inner-ctrl-q'
+inner bind-key -n C-g display-message 'inner-ctrl-g'
+mux send-keys C-b c
+wait_for 'window-1'
+mux send-keys -l "$(printf '\033[49;5u')"
+wait_for 'inner-ctrl-1'
+wait_for 'FILES'
+mux send-keys C-q
+wait_for 'inner-ctrl-q'
+mux send-keys C-g C-g
+wait_for 'inner-ctrl-g'
+mux send-keys C-b d
+wait_for 'Ctrl+Q Quit'
+inner kill-server
+
 mux send-keys C-g q
+wait_for 'Quit shmate and close its shell?'
+mux send-keys Escape
+wait_for 'Ctrl+Q Quit'
+mux send-keys C-q
 wait_for 'Quit shmate and close its shell?'
 mux send-keys Y
 wait_for 'Back in login shell'

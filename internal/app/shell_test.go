@@ -76,7 +76,7 @@ func TestShellInputRouting(t *testing.T) {
 		next, _ := m.Update(msg)
 		m = next.(Model)
 	}
-	m = press(m, "^G", "^G", "^G")
+	m = press(m, "^Q", "Esc", "^G", "^Q", "^G", "^G", "^G")
 	next, _ := m.Update(tea.PasteMsg{Content: "ignored"})
 	m = press(next.(Model), "Esc")
 	if m.focus != FocusTerm {
@@ -85,8 +85,74 @@ func TestShellInputRouting(t *testing.T) {
 	m.shortcuts["menu"] = "ctrl+o"
 	m = press(m, "^G", "^O", "^O")
 	screen.Close()
-	if data := <-got; data != "qş\t\x1b1234590\r\x03\x1b[Atest paste\x07\x07\x0f" {
+	if data := <-got; data != "qş\t\x1b1234590\r\x03\x1b[Atest paste\x11\x07\x07\x0f" {
 		t.Fatalf("unexpected PTY input %q", data)
+	}
+}
+
+func TestCtrlQPassthrough(t *testing.T) {
+	m := NewModel()
+	screen := cvt.NewEmulator(m.rects().Term.W, m.rects().Term.H)
+	m.shell = &shellSession{screen: screen}
+	defer screen.Close()
+	got := make(chan string, 1)
+	go func() {
+		data, _ := io.ReadAll(screen)
+		got <- string(data)
+	}()
+	m.shortcuts["quit"] = "e"
+	m = press(m, "^Q")
+	m.shortcuts["quit"] = "q"
+	_, _ = screen.WriteString("\x1b[?1049h")
+	m = press(m, "^Q")
+	if m.focus != FocusTerm || !strings.Contains(ansi.Strip(m.View().Content), "Ctrl+G q Quit") ||
+		press(m, "^G", "q").focus != FocusQuitConfirm {
+		t.Fatal("alternate screen should keep Ctrl+Q and show the menu exit")
+	}
+	screen.Close()
+	if data := <-got; data != "\x11\x11" {
+		t.Fatalf("expected two literal Ctrl+Q events, got %q", data)
+	}
+}
+
+func TestNestedTerminalShortcuts(t *testing.T) {
+	m := NewModel()
+	screen := cvt.NewEmulator(m.rects().Term.W, m.rects().Term.H)
+	m.shell = &shellSession{screen: screen}
+	defer screen.Close()
+	got := make(chan string, 1)
+	go func() {
+		data, _ := io.ReadAll(screen)
+		got <- string(data)
+	}()
+	_, _ = screen.WriteString("\x1b[?1049h")
+	for _, key := range []tea.KeyPressMsg{
+		{Code: 'b', Mod: tea.ModCtrl | tea.ModCapsLock},
+		{Code: 'c', Text: "c"},
+		{Code: 'a', Mod: tea.ModCtrl},
+		{Code: '1', Mod: tea.ModCtrl | tea.ModNumLock},
+		{Code: '9', Mod: tea.ModCtrl},
+		{Code: 'q', Mod: tea.ModCtrl},
+	} {
+		next, cmd := m.Update(key)
+		m = next.(Model)
+		if cmd != nil || m.focus != FocusTerm || m.zen || m.panelLayout != m.startup {
+			t.Fatalf("nested shortcut intercepted: %v", key)
+		}
+	}
+	m = press(m, "^G", "^G")
+	bar := ansi.Strip(m.renderStatusBar(m.rects()))
+	if strings.Contains(bar, "Ctrl + number") || !strings.Contains(bar, "Ctrl+G twice") || !strings.Contains(bar, "z Hide") {
+		t.Fatalf("wrong nested shortcuts: %s", bar)
+	}
+	m = press(m, "^G", "Tab", "^G", "^G", "Esc")
+	_, _ = screen.WriteString("\x1b[?1049l")
+	screen.Close()
+	if data := <-got; data != "\x02c\x01\x1b[49;5u\x1b[57;5u\x11\x07" {
+		t.Fatalf("unexpected nested PTY input %q", data)
+	}
+	if !strings.Contains(ansi.Strip(m.renderStatusBar(m.rects())), "Ctrl + number") || press(m, "^Q").focus != FocusQuitConfirm {
+		t.Fatal("direct shortcuts should return with the shell")
 	}
 }
 
@@ -261,7 +327,7 @@ func TestFunctionKeyRouting(t *testing.T) {
 	before := m.visiblePanels()
 	for _, mode := range []string{"", "\x1b[?1049h"} {
 		_, _ = screen.WriteString(mode)
-		for code := rune(tea.KeyF1); code <= tea.KeyF8; code++ {
+		for code := rune(tea.KeyF1); code <= tea.KeyF12; code++ {
 			next, _ := m.Update(tea.KeyPressMsg{Code: code})
 			m = next.(Model)
 			if m.visiblePanels() != before || m.focus != FocusTerm {
@@ -270,7 +336,7 @@ func TestFunctionKeyRouting(t *testing.T) {
 		}
 	}
 	screen.Close()
-	keys := "\x1bOP\x1bOQ\x1bOR\x1bOS\x1b[15~\x1b[17~\x1b[18~\x1b[19~"
+	keys := "\x1bOP\x1bOQ\x1bOR\x1bOS\x1b[15~\x1b[17~\x1b[18~\x1b[19~\x1b[20~\x1b[21~\x1b[23~\x1b[24~"
 	if got := <-output; got != keys+keys {
 		t.Fatalf("unexpected PTY function keys: %q", got)
 	}

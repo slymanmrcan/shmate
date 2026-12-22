@@ -239,6 +239,10 @@ Interactive sessions start with shell focus. In `--safe` and `--production` the 
 | Ctrl+G | Pass a literal Ctrl+G to the shell. |
 | q | Request exit. Y confirms and Esc or Enter cancels by default. Setting `confirm_quit` to false skips the prompt. |
 
+Ctrl+Q requests exit at the shell prompt unless the quit key is remapped or Ctrl+Q is the menu key. Press Ctrl+G then Ctrl+Q to send a literal Ctrl+Q to the shell. Clicking Quit uses the same confirmation setting. The confirmation buttons appear on a different row so double-clicking Quit cannot confirm it.
+
+With terminal focus, a separate foreground process group or an alternate screen gives the inner program priority over direct shortcuts. Ctrl+Q and distinct Ctrl+digits go to that program. Only the configured menu key remains reserved. Press it twice to send it literally. The footer switches back to menu bindings until the shell regains control.
+
 With terminal focus, function keys, Tab and ordinary text go to the shell. With panel focus, Tab and Shift+Tab move between visible panels, 1–5 select a panel, x closes it, r refreshes visible data and q exits shmate. Esc or Ctrl+C returns to the terminal. Use arrows or j/k in lists and g/G to jump to the ends. Closing a focused panel moves focus to the next visible one, or to the terminal if none remain.
 
 In terminal focus the footer lists all five panels, underlines open panels and shows Hide or Restore, Reset and Menu. When the terminal reports key disambiguation or sends a distinct Ctrl+digit event, show direct bindings for the panels (Ctrl+1–5), Hide (Ctrl+9) and Reset (Ctrl+0). Otherwise show the menu bindings. Never infer a modifier from a digit or a legacy control byte.

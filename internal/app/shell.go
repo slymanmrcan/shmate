@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 	"github.com/creack/pty"
+	"golang.org/x/sys/unix"
 )
 
 type shellSession struct {
@@ -126,8 +127,24 @@ func shellReadError(err error) error {
 	return fmt.Errorf("read shell: %w", err)
 }
 
+// The login shell leads its own process group. A foreground job can take
+// over the PTY without switching to the alternate screen (e.g. another ssh).
+func (s *shellSession) hasForegroundJob() bool {
+	if s.master == nil {
+		return false
+	}
+	group, err := unix.IoctlGetInt(int(s.master.Fd()), unix.TIOCGPGRP)
+	return err == nil && group > 0 && group != s.cmd.Process.Pid
+}
+
 func (s *shellSession) sendKey(msg tea.KeyPressMsg) {
 	key := cvt.KeyPressEvent(msg)
 	key.IsRepeat = false
+	// CVT drops distinct Ctrl+digits. Keep the modifier in CSI u form
+	// instead of sending a bare number or guessing a legacy control byte.
+	if key.Mod == tea.ModCtrl && key.Code >= '0' && key.Code <= '9' {
+		s.screen.SendText(fmt.Sprintf("\x1b[%d;5u", key.Code))
+		return
+	}
 	s.screen.SendKey(key)
 }

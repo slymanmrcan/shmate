@@ -45,6 +45,7 @@ Local checks on macOS arm64 with zsh covered Unicode input, Ctrl+C, Ctrl+D, a pa
 
 - Compare `stty size` with the terminal rectangle before and after opening, resizing, hiding and closing panels.
 - Check typing, Unicode, paste, Tab completion, arrows, Ctrl+R, Ctrl+C, Ctrl+L and literal `^G ^G`. Panel shortcuts must never leak into the shell.
+- Run tmux inside shmate. Check Ctrl+B then c and Ctrl+B then d. The footer should show the menu bindings until detach. Repeat with shmate inside tmux and check that the outer client can still change windows.
 - Run `less` and `vim` on a test file. Check cursor movement, alternate screen restoration and redraw after resizing.
 - Check shell EOF, shell startup failure and confirmed application exit. The parent terminal must recover its cursor and input mode and the child process must be reaped.
 

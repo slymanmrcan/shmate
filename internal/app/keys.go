@@ -9,10 +9,16 @@ import (
 func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	// Some terminals send distinct Ctrl+digits without a capability report.
 	// Never infer Ctrl from a bare digit, Escape or a legacy control byte.
-	mods := msg.Mod &^ (tea.ModCapsLock | tea.ModNumLock | tea.ModScrollLock)
-	if mods == tea.ModCtrl && msg.Code >= '0' && msg.Code <= '9' && len(m.directShortcuts) > 0 {
+	msg.Mod &^= tea.ModCapsLock | tea.ModNumLock | tea.ModScrollLock
+	digit := msg.Mod == tea.ModCtrl && msg.Code >= '0' && msg.Code <= '9'
+	key := msg.String()
+	// A job can start or stop without printing anything between keystrokes.
+	if m.focus == FocusTerm && m.shell != nil && (digit || key == "ctrl+q") {
+		m.foregroundJob = m.shell.hasForegroundJob()
+	}
+	if digit && len(m.directShortcuts) > 0 {
 		m.ctrlDigits = true
-		if !m.rects().Narrow && m.canUsePanels() {
+		if !m.programFocused() && !m.rects().Narrow && m.canUsePanels() {
 			key := "ctrl+" + string(msg.Code)
 			for action, binding := range m.directShortcuts {
 				if binding != key {
@@ -25,7 +31,12 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 	}
-	key := msg.String()
+	if key == "ctrl+q" && m.focus != FocusPrefix && m.quickQuitEnabled() {
+		if msg.IsRepeat || m.focus == FocusQuitConfirm {
+			return nil
+		}
+		return m.requestQuit()
+	}
 	switch m.focus {
 	case FocusHistory:
 		if key == m.shortcuts["menu"] {
@@ -86,14 +97,21 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		case m.shell != nil:
 			m.shell.sendKey(msg)
 			if msg.Code == tea.KeyEnter && !m.shell.screen.IsAltScreen() {
-				if visible := m.visiblePanels(); visible[PanelFiles] || visible[PanelDisk] {
-					// Allow the shell to finish a directory change first.
-					return tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return refreshDirectoryMsg{} })
-				}
+				// Give the shell time to change directory or start a silent job.
+				return tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return afterEnterMsg{} })
 			}
 		}
 	}
 	return nil
+}
+
+// Only the configured menu prefix stays reserved inside another program.
+func (m Model) programFocused() bool {
+	return m.focus == FocusTerm && m.shell != nil && (m.foregroundJob || m.shell.screen.IsAltScreen())
+}
+
+func (m Model) quickQuitEnabled() bool {
+	return m.shortcuts["quit"] == "q" && m.shortcuts["menu"] != "ctrl+q" && !m.programFocused()
 }
 
 func (m Model) canUsePanels() bool {
@@ -112,25 +130,43 @@ func (m *Model) activateControl(action string) {
 	m.handleLayoutKey(m.shortcuts[action])
 }
 
-func (m *Model) handleClick(msg tea.MouseClickMsg) {
+func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 	r := m.rects()
 	x, y := msg.X, msg.Y
-	if !m.mouse || r.Narrow || !m.canUsePanels() || msg.Button != tea.MouseLeft || msg.Mod != 0 ||
+	if !m.mouse || r.Narrow || msg.Button != tea.MouseLeft || msg.Mod != 0 ||
 		x < 0 || x >= m.width || y < 0 || y >= m.height {
-		return
+		return nil
+	}
+	if m.focus == FocusQuitConfirm {
+		if y == m.height-2 {
+			yes, cancel := m.confirmControls(r.Status.W)
+			switch {
+			case yes.contains(x):
+				return tea.Quit
+			case cancel.contains(x):
+				m.focus = m.returnFocus
+			}
+		}
+		return nil
+	}
+	if y == m.height-3 && m.quitControl(r.Status.W).contains(x) {
+		return m.requestQuit()
+	}
+	if !m.canUsePanels() {
+		return nil
 	}
 	if y == m.height-2 && (m.focus == FocusTerm || m.focus == FocusPrefix) {
 		for _, item := range m.panelControls(r.Status.W) {
-			if x >= item.start && x < item.end {
+			if item.contains(x) {
 				m.activateControl(item.action)
-				return
+				break
 			}
 		}
-		return
+		return nil
 	}
 	if x < r.Term.W && y < r.Term.H {
 		m.focus = FocusTerm
-		return
+		return nil
 	}
 	// The close button occupies three cells before the right padding.
 	for _, pane := range []struct {
@@ -148,7 +184,7 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) {
 		}
 		if y > pane.top {
 			if pane.kind == PanelFiles && m.preview != nil || m.focus == FocusPrefix {
-				return
+				return nil
 			}
 			focused := m.focus == FocusPanel && m.activePanel == pane.kind
 			top, first, count := m.listWindow(pane.kind, pane.rect.H-1, focused)
@@ -157,15 +193,16 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) {
 				m.selectedRow[pane.kind] = first + row
 				m.focus, m.activePanel = FocusPanel, pane.kind
 			}
-			return
+			return nil
 		}
 		if x >= right-4 {
 			m.activateControl(panelNames[pane.kind].action)
 		} else {
 			m.focus, m.activePanel = FocusPanel, pane.kind
 		}
-		return
+		break
 	}
+	return nil
 }
 
 // Scrolling never changes where typed keys are sent.
@@ -214,7 +251,10 @@ func (m *Model) requestQuit() tea.Cmd {
 	if !m.confirmQuit {
 		return tea.Quit
 	}
-	m.returnFocus, m.focus = m.focus, FocusQuitConfirm
+	if m.focus != FocusPrefix {
+		m.returnFocus = m.focus
+	}
+	m.focus = FocusQuitConfirm
 	return nil
 }
 
@@ -237,7 +277,8 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	case key == m.shortcuts["refresh"]:
 		return m.refreshPanels(panelSet{})
-	case key == m.shortcuts["menu"] && m.shell != nil:
+	case m.focus == FocusTerm && m.shell != nil && (key == m.shortcuts["menu"] || key == "ctrl+q"):
+		// Repeat the prefix to send it literally. Ctrl+Q can resume output.
 		m.shell.sendKey(msg)
 		return nil
 	case key == m.shortcuts["history"] && m.focus == FocusTerm && m.shell != nil && !m.shell.screen.IsAltScreen():
