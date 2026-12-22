@@ -19,10 +19,10 @@
 
 ## Hızlı başlangıç
 
-**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
+**Linux ve macOS · x86-64 veya ARM64** · Yerel terminalinde veya SSH ile bağlandıktan sonra [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) sürümünü normal kullanıcı olarak kur. Bu komut [kurulum betiğini](https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh) doğrudan çalıştırır. Betik arşivi sürümün `SHA256SUMS` listesiyle karşılaştırır.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
 ```
 
 <details>
@@ -30,7 +30,7 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.s
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/f0bfc9cfadaa7e26a30d45ed50226568a4d0ea7b/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
@@ -39,7 +39,7 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
   hash=$(shasum -a 256 < "$file")
 fi
-[ "${hash%% *}" = f2aa0ee12266633901c8a7a68b14ef2ca010108ce9c06e0ad0ab9831046e3664 ]
+[ "${hash%% *}" = 6521c0c9ecd57935491d427f34cdb21a56330439eb5ffe7985163abe3151f454 ]
 sh "$file" --release v1.1.0
 INSTALL
 ```
@@ -52,14 +52,25 @@ Bu komut, indirilen betiğin SHA-256 değerini kontrol eder. Sağlama toplamı t
 
 Betik, shmate’i varsayılan olarak kendi program dizinine (`$HOME/.local/bin`) kurar. Örneğin `ubuntu` kullanıcısı **Installed /home/ubuntu/.local/bin/shmate** mesajını görür. Bu kurulum için `sudo` gerekmez. Betik diğer kullanıcıların programlarına veya kabuk profillerine dokunmaz.
 
-Komutu tam yol yazmadan kullanmak için mevcut terminalde çalıştır.
+**Şu anki oturumda** komut bulunamıyorsa çalıştır.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
+```
+
+**Yeni SSH oturumlarında** bu ayar kendiliğinden kalıcı olmaz. Bazı sistemler girişte `~/.local/bin` dizinini zaten ekler. İkinci bir SSH bağlantısı açıp önce kontrol et.
+
+```sh
 command -v shmate
 ```
 
-`command -v shmate` kurduğun dosyayı göstermeli. Yeni oturumlar için aynı `export` satırını Bash’te `~/.bashrc`, Zsh’te `~/.zshrc` dosyasına bir kez ekle. SSH ile açılan Bash bu dosyayı okumuyorsa satırı kullandığın giriş profiline ekle (Ubuntu’da genellikle `~/.profile`). Özel kurulumda `$HOME/.local/bin` yerine seçtiğin dizini kullan.
+Kurulu dosyanın yolunu görüyorsan başka işlem gerekmez. Çıktı yoksa kurulumun gösterdiği kalıcı ayar komutunu **bir kez** çalıştır. Örneğin Bash giriş profilin `~/.profile` ise şu komutu kullan.
+
+```sh
+printf '\n%s\n' 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
+```
+
+Tekrar bağlanıp `shmate --version` ile doğrula. Bash girişte sırasıyla `~/.bash_profile`, `~/.bash_login` ve `~/.profile` dosyalarından okuyabildiği ilkini kullanır. Betik bu dosyayı, Zsh içinse `~/.zshrc` veya `$ZDOTDIR/.zshrc` dosyasını önerir. Özel kurulumda `$HOME/.local/bin` yerine seçtiğin dizini kullan.
 
 **Canlı sunucuda** salt okunur panelleri aç. **PROD** etiketi oturum boyunca görünür. v0.2.0 veya daha yenisini kullan. **v0.1.0 bu seçeneği yok sayıp kabuk açar.**
 
@@ -76,7 +87,7 @@ PATH ayarını atladıysan `"$HOME/.local/bin/shmate" --production` çalıştır
 v1.0.0’da `shmate update` yok. Kurulum betiğini kullandıysan sunucuda aynı kullanıcıyla aşağıdaki komutları bir kez çalıştır. Eski sürümü kaldırmana veya `sudo` kullanmana gerek yok. Betik `~/.local/bin/shmate` dosyasını değiştirir. Ayarların ve SSH profilin korunur.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
 "$HOME/.local/bin/shmate" --version
 ```
 

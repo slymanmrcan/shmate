@@ -19,10 +19,10 @@
 
 ## Quick start
 
-**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
+**Linux and macOS · x86-64 or ARM64** · Run locally or connect over SSH first. Install [v1.1.0](https://github.com/slymanmrcan/shmate/releases/tag/v1.1.0) as a regular user. This runs the [installer](https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh) directly. It checks the archive against the release’s `SHA256SUMS`.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
 ```
 
 <details>
@@ -30,7 +30,7 @@ curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.s
 
 ```sh
 sh -eu <<'INSTALL'
-url=https://raw.githubusercontent.com/slymanmrcan/shmate/f0bfc9cfadaa7e26a30d45ed50226568a4d0ea7b/install.sh
+url=https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh
 file=$(mktemp)
 trap 'rm -f -- "$file"' EXIT
 curl -qfsS --proto '=https' --max-time 60 "$url" -o "$file"
@@ -39,7 +39,7 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
   hash=$(shasum -a 256 < "$file")
 fi
-[ "${hash%% *}" = f2aa0ee12266633901c8a7a68b14ef2ca010108ce9c06e0ad0ab9831046e3664 ]
+[ "${hash%% *}" = 6521c0c9ecd57935491d427f34cdb21a56330439eb5ffe7985163abe3151f454 ]
 sh "$file" --release v1.1.0
 INSTALL
 ```
@@ -52,14 +52,25 @@ The pinned SHA-256 checks the downloaded script. Checksums alone cannot authenti
 
 An **Installed** message showing `/home/ubuntu/.local/bin/shmate` means shmate is installed for the `ubuntu` account. The installer defaults to `$HOME/.local/bin` so you can install without `sudo`. It leaves other users’ programs and your shell profiles alone.
 
-To use the short command in the current terminal, run
+**For the current session**, run this if the shell cannot find shmate.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
+```
+
+**For future SSH sessions**, first check whether your login profile already adds `~/.local/bin`. The export above lasts only for this session. Open a second SSH connection and run
+
+```sh
 command -v shmate
 ```
 
-`command -v shmate` should print the path you installed. For future sessions, add the same `export` line once to `~/.bashrc` for Bash or `~/.zshrc` for Zsh. If your SSH login shell skips `~/.bashrc`, add the line to your active Bash login profile (usually `~/.profile` on Ubuntu). Substitute your chosen directory for `$HOME/.local/bin` if you installed elsewhere.
+If you see the installed path, you're done. If nothing prints, run the installer's suggested command **once**. For example, if your Bash login profile is `~/.profile`, use
+
+```sh
+printf '\n%s\n' 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
+```
+
+Reconnect and check `shmate --version`. Bash reads the first readable file among `~/.bash_profile`, `~/.bash_login` and `~/.profile`, in that order. The installer suggests that file for Bash and `~/.zshrc` or `$ZDOTDIR/.zshrc` for Zsh. For a custom install, substitute your chosen directory for `$HOME/.local/bin`.
 
 **On a production host**, open read-only panels with a persistent **PROD** label. Use v0.2.0 or newer. **v0.1.0 ignores the flag and opens a shell.**
 
@@ -76,7 +87,7 @@ Without a PATH change, run `"$HOME/.local/bin/shmate" --production`. For an inte
 v1.0.0 has no `shmate update` command. If you used the installer, run these commands once on the server as the same user. No uninstall or `sudo` is required. The installer replaces `~/.local/bin/shmate` and preserves your settings and SSH profile.
 
 ```sh
-curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/v1.1.0/install.sh | sh -s -- --release v1.1.0
+curl -qfsS https://raw.githubusercontent.com/slymanmrcan/shmate/98089b55ed2ebf76f65c4d9611df2958178e61d3/install.sh | sh -s -- --release v1.1.0
 "$HOME/.local/bin/shmate" --version
 ```
 
