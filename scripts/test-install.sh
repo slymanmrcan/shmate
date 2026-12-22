@@ -17,14 +17,34 @@ case $(uname -m) in
     *) exit 1 ;;
 esac
 name=shmate-$(uname -s | tr '[:upper:]' '[:lower:]')-$arch
-(umask 002 && sh "$installer" --from-dir "$packages") > "$work/output"
+(umask 002 && SHELL=/bin/bash sh -s -- --from-dir "$packages" < "$installer") > "$work/output"
 [ -z "$(find "$HOME/.local/bin" -type d -perm -020 -print)" ]
+grep -Fq 'For this session only' "$work/output"
 grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$work/output"
-grep -Fq '~/.bashrc' "$work/output"
-grep -Fq '~/.zshrc' "$work/output"
+grep -Fq 'command -v shmate' "$work/output"
+grep -Fq '>> ~/.profile' "$work/output"
 [ ! -e "$HOME/.bashrc" ]
 [ ! -e "$HOME/.zshrc" ]
 [ ! -e "$HOME/.profile" ]
+# The printed command must preserve literal variables until the next login.
+printf '# original' > "$HOME/.profile"
+sed -n '/^  printf /p' "$work/output" | sh
+printf '%s\n' '# original' 'export PATH="$HOME/.local/bin:$PATH"' > "$work/expected"
+cmp "$HOME/.profile" "$work/expected"
+[ "$(sh -c '. "$HOME/.profile" && command -v shmate')" = "$target" ]
+for file in .bash_login .bash_profile; do
+    : > "$HOME/$file"
+    SHELL=/bin/bash sh "$installer" --from-dir "$packages" > "$work/output"
+    grep -Fq ">> ~/$file" "$work/output"
+    [ ! -s "$HOME/$file" ]
+done
+SHELL=/bin/zsh ZDOTDIR='' sh "$installer" --from-dir "$packages" > "$work/output"
+grep -Fq '>> ~/.zshrc' "$work/output"
+[ ! -e "$HOME/.zshrc" ]
+SHELL=/bin/zsh ZDOTDIR="$work/zsh dir" sh "$installer" --from-dir "$packages" > "$work/output"
+grep -Fq '>> "$ZDOTDIR/.zshrc"' "$work/output"
+SHELL=/bin/fish sh "$installer" --from-dir "$packages" > "$work/output"
+if grep -Fq '>>' "$work/output"; then exit 1; fi
 [ -x "$target" ]
 cmp "$packages/$name" "$target"
 "$target" --help | grep -q -- '--production'

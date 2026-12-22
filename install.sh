@@ -69,6 +69,34 @@ install_archive() {
     tar -xOzf "$stage/$archive" "$name/shmate" > "$stage/shmate"
 }
 
+path_hint() {
+    # Print a command the user can opt into. stdin may be the installer itself.
+    login_shell=${SHELL-}
+    case ${login_shell##*/} in
+        bash)
+            # A Bash login reads only the first readable profile.
+            profile='~/.profile'
+            if [ -r "$HOME/.bash_profile" ]; then
+                profile='~/.bash_profile'
+            elif [ -r "$HOME/.bash_login" ]; then
+                profile='~/.bash_login'
+            fi
+            ;;
+        zsh)
+            profile='~/.zshrc'
+            if [ -n "${ZDOTDIR-}" ]; then profile='"$ZDOTDIR/.zshrc"'; fi
+            ;;
+        sh|dash) profile='~/.profile' ;;
+        *) printf '%s\n' 'For future logins, add ~/.local/bin to PATH in your shell settings.'; return ;;
+    esac
+    line='export PATH="$HOME/.local/bin:$PATH"'
+    printf '%s\n' 'For this session only, run' "  $line" \
+        'Want shmate on future SSH logins?' \
+        '  In a new SSH session, run: command -v shmate' \
+        '  If it prints nothing, run this once and reconnect:' \
+        "  printf '\n%s\n' '$line' >> $profile"
+}
+
 main() {
     case ${1-} in
         -h|--help) usage; return ;;
@@ -108,12 +136,12 @@ main() {
     mv -f "$stage/shmate" "$target"
     printf 'Installed %s\n' "$target"
     case :${PATH-}: in
-        *:"$dest":*) printf 'Run shmate in an interactive terminal.\n' ;;
+        *:"$dest":*) printf '%s\n' 'Run shmate in an interactive terminal.' \
+            'After reconnecting, check your PATH with: command -v shmate' ;;
         *)
             if [ "$dest" = "${HOME-}/.local/bin" ]; then
-                printf '%s\n' 'This user-only installation needs no sudo.' \
-                    'For this terminal, run:' '  export PATH="$HOME/.local/bin:$PATH"' \
-                    'For future sessions, add that line to ~/.bashrc (Bash) or ~/.zshrc (Zsh).'
+                printf '%s\n' 'This user-only installation needs no sudo.'
+                path_hint
             else
                 printf 'Add this directory to PATH in your shell profile: %s\n' "$dest"
             fi
