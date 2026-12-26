@@ -114,7 +114,23 @@
         <p>Runs the <a href="https://github.com/slymanmrcan/shmate/blob/685ba76abd38e09dabd05e5c745cea3be6341235/install.sh">installer</a> directly. Prefer to <a href="https://github.com/slymanmrcan/shmate#quick-start">verify it first</a>?</p>
         <h3>02 &nbsp; Launch after installation</h3>
         <div class="snippet"><code>"$HOME/.local/bin/shmate"</code><button class="copy">Copy</button></div>
-        <p>For read-only panels, add <code>--production</code> when launching. <a href="https://github.com/slymanmrcan/shmate#add-shmate-to-path">Set up PATH for future SSH sessions</a>. <a href="https://github.com/slymanmrcan/shmate#updating">Upgrading?</a> On v1.1.0 or later, run <code>shmate update</code> and restart shmate. On v1.0.0, run the installer once.</p>
+        <p>For read-only panels, add <code>--production</code> when launching. <a href="https://github.com/slymanmrcan/shmate#add-shmate-to-path">Set up PATH for future SSH sessions</a>.</p>
+        <details>
+          <summary>Start automatically on SSH login</summary>
+          <p>To open an interactive shell on each SSH login, run this once on the server as your Bash or Zsh user.</p>
+          <div class="snippet"><code>"$HOME/.local/bin/shmate" --enable-ssh</code><button class="copy">Copy</button></div>
+          <p>Keep this session open and test a second SSH login. To <a href="https://github.com/slymanmrcan/shmate#start-automatically-on-ssh-login">turn off automatic startup</a>, run the following command.</p>
+          <div class="snippet"><code>"$HOME/.local/bin/shmate" --disable-ssh</code><button class="copy">Copy</button></div>
+        </details>
+        <details>
+          <summary>Update shmate or fix a directory permission error</summary>
+          <p>For shmate v1.1.0 or later installed with the script, run these commands as the same user, without <code>sudo</code>. Restart shmate after updating. On v1.0.0, run the installer once.</p>
+          <div class="snippet"><code>shmate update
+shmate --version</code><button class="copy">Copy</button></div>
+          <p>If you see <code>directory writable by group or others</code>, check <code>command -v shmate</code>. Use this fix only for your own <code>$HOME/.local/bin/shmate</code> in an unshared directory. It removes group and other write access to the directory.</p>
+          <div class="snippet"><code>chmod go-w "$HOME/.local/bin" &amp;&amp; "$HOME/.local/bin/shmate" update</code><button class="copy">Copy</button></div>
+          <p>Leave shared and system directories unchanged. <a href="https://github.com/slymanmrcan/shmate#updating">Other installation methods and update options</a></p>
+        </details>
         <details>
           <summary>Install with Homebrew instead</summary>
           <p>This project maintains its own <a href="https://github.com/slymanmrcan/shmate/blob/main/Formula/shmate.rb">Homebrew formula</a>. Review it before trusting it. Skip the trust command on older versions of Homebrew that do not support it.</p>

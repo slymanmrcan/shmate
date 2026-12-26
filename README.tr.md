@@ -48,6 +48,16 @@ Bu komut, indirilen betiğin SHA-256 değerini kontrol eder. Sağlama toplamı t
 
 </details>
 
+**Hemen açmak için** `"$HOME/.local/bin/shmate"` çalıştır. `sudo` gerekmez.
+
+**Her SSH girişinde açılsın mı?** Bash veya Zsh kullanıyorsan sunucuda bir kez çalıştır. Bu seçenek etkileşimli kabuk açar.
+
+```sh
+"$HOME/.local/bin/shmate" --enable-ssh
+```
+
+Mevcut bağlantıyı açık tutup ikinci bir SSH oturumunda dene. [Otomatik açılışı kapatmak](#ssh-girişinde-otomatik-başlatma) için `"$HOME/.local/bin/shmate" --disable-ssh` çalıştır.
+
 ### PATH ayarı
 
 Betik, shmate’i varsayılan olarak kendi program dizinine (`$HOME/.local/bin`) kurar. Örneğin `ubuntu` kullanıcısı **Installed /home/ubuntu/.local/bin/shmate** mesajını görür. Bu kurulum için `sudo` gerekmez. Betik diğer kullanıcıların programlarına veya kabuk profillerine dokunmaz.
@@ -84,12 +94,27 @@ PATH ayarını atladıysan `"$HOME/.local/bin/shmate" --production` çalıştır
 
 ### v1.1.0 ve üzeri
 
-Kurulum betiğiyle yüklediysen sunucuda aynı kullanıcıyla çalıştır.
+Betikle kurduysan sunucuda aynı kullanıcıyla, `sudo` kullanmadan güncelle. Ardından shmate’i kapatıp yeniden aç.
 
 ```sh
 shmate update
 shmate --version
 ```
+
+<details>
+<summary>Güncelleme izin hatası veriyor (directory writable by group or others)</summary>
+
+`refusing to update in a directory writable by group or others` hatasını görürsen önce `command -v shmate` ile kurulum yolunu kontrol et.
+
+Yol `$HOME/.local/bin/shmate` ise ve klasörü yalnızca sen kullanıyorsan grubun ve diğer kullanıcıların klasöre yazma iznini kaldırıp tekrar dene.
+
+```sh
+chmod go-w "$HOME/.local/bin" && "$HOME/.local/bin/shmate" update
+```
+
+Paylaşılan klasörlerin veya sistem dizinlerinin izinlerini değiştirme. Kişisel kurulumlarda `shmate` dosyası sana ait olmalı. Dosya ve klasör için yazma izni yalnızca sahibinde olmalı.
+
+</details>
 
 shmate açılışta veya arka planda güncelleme aramaz. Yalnızca `shmate update` GitHub’dan sürüm bilgisi ister. Daha yeni bir kararlı sürüm varsa uygun paketi indirir, SHA-256 değerini, sürümü ve platformu doğrular. Çalıştırdığın dosyayı aynı yerde değiştirir. İndirme veya doğrulama başarısız olursa eski dosya korunur. Açık oturumlar eski sürümle devam eder. Yeni sürümü bir sonraki açılışta kullanırsın.
 
@@ -213,6 +238,8 @@ Mevcut bağlantıyı açık tutup ikinci bir terminalden `ssh user@server` ile d
 ```sh
 "$HOME/.local/bin/shmate" --disable-ssh
 ```
+
+`expected a regular profile owned by this user` hatası alırsan mesajdaki profil dosyasını kontrol et. Dosya sana ait olmalı, sembolik veya sabit bağlantı olmamalı ve grup veya diğer kullanıcılar dosyaya yazamamalı. Hata kendi `~/.profile` dosyanı gösteriyorsa ve tek sorun yazma izinleriyse `chmod go-w "$HOME/.profile"` çalıştırıp komutu tekrar dene.
 
 Kurulum `$SHELL` değerine bakar. Bash için sırayla `~/.bash_profile`, `~/.bash_login` ve `~/.profile` dosyalarından mevcut olan ilkini kullanır. Hiçbiri yoksa `~/.profile` oluşturur. Zsh için dışa aktarılmış `ZDOTDIR` dizinindeki, bu değişken yoksa ev dizinindeki `.zlogin` dosyasını kullanır. Değişen dosyanın yolunu ekrana yazar. Çalıştırılabilir dosyanın tam yolunu kaydettiği için dosyayı taşırsan etkinleştirme komutunu tekrarla. shmate kendi giriş kabuğunu açtığından profildeki diğer komutlar iki kez çalışabilir. Tekrarı önlemek için `SHMATE_ACTIVE` değişkenini kontrol edebilirsin. [Güvenlik notları](SECURITY.md#operating-boundaries).
 

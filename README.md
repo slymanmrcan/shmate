@@ -48,6 +48,16 @@ The pinned SHA-256 checks the downloaded script. Checksums alone cannot authenti
 
 </details>
 
+**Launch now** with `"$HOME/.local/bin/shmate"`. No `sudo` required.
+
+**Want shmate to open on every SSH login?** If you use Bash or Zsh, run this once on the server. It starts an interactive shell on login.
+
+```sh
+"$HOME/.local/bin/shmate" --enable-ssh
+```
+
+Keep this connection open and test a second SSH login. To [turn off automatic startup](#start-automatically-on-ssh-login), run `"$HOME/.local/bin/shmate" --disable-ssh`.
+
 ### Add shmate to PATH
 
 An **Installed** message showing `/home/ubuntu/.local/bin/shmate` means shmate is installed for the `ubuntu` account. The installer defaults to `$HOME/.local/bin` so you can install without `sudo`. It leaves other users’ programs and your shell profiles alone.
@@ -84,12 +94,27 @@ Without a PATH change, run `"$HOME/.local/bin/shmate" --production`. For an inte
 
 ### v1.1.0 and later
 
-If you used the installer, run these commands on the server as the user who installed shmate.
+If you used the installer, run these commands on the server as the user who installed shmate, without `sudo`. Restart shmate after updating.
 
 ```sh
 shmate update
 shmate --version
 ```
+
+<details>
+<summary>Update blocked by permissions (directory writable by group or others)</summary>
+
+If you see `refusing to update in a directory writable by group or others`, check the installation path with `command -v shmate`.
+
+If the path is `$HOME/.local/bin/shmate` and the directory is yours alone, remove group and other write access to the directory and retry.
+
+```sh
+chmod go-w "$HOME/.local/bin" && "$HOME/.local/bin/shmate" update
+```
+
+Leave shared and system directories unchanged. For custom installs, you must own the `shmate` file. Neither the file nor its directory may be writable by the group or other users.
+
+</details>
 
 shmate never checks for updates at startup or in the background. Only `shmate update` requests release information from GitHub. If a newer stable release exists, it downloads the matching archive and verifies its SHA-256 checksum, version and platform before replacing the executable in place. A failed download or verification leaves the old file intact. Existing sessions keep running their current version. The next launch uses the new version.
 
@@ -213,6 +238,8 @@ Leave this connection open and try a second `ssh user@server`. Closing shmate re
 ```sh
 "$HOME/.local/bin/shmate" --disable-ssh
 ```
+
+If you see `expected a regular profile owned by this user`, check the profile named in the error. You must own it, it must have no symbolic or hard links, and the group and other users must have no write access. If the error names your own `~/.profile` and only the write permissions are wrong, run `chmod go-w "$HOME/.profile"` and retry.
 
 Setup uses `$SHELL`. Bash uses the first existing login file in the order `~/.bash_profile`, `~/.bash_login`, `~/.profile`, creating `~/.profile` if necessary. Zsh uses `.zlogin` in the exported `ZDOTDIR` or your home directory. The command prints the affected path. It records the absolute binary path, so rerun setup after moving the executable. Existing profile commands can run twice because shmate opens its own login shell. Use `SHMATE_ACTIVE` to skip repeated initialization. See [operating boundaries](SECURITY.md#operating-boundaries).
 
