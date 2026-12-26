@@ -28,6 +28,7 @@ const (
 	FocusPanel                        // Single-key ergonomic panel navigation
 	FocusQuitConfirm                  // Inline bottom-bar [y/N] quit confirmation
 	FocusHistory                      // Read-only terminal scrollback
+	FocusMOTD                         // Cached SSH login notice
 )
 
 // Model is the root Bubble Tea model for shmate.
@@ -58,7 +59,8 @@ type Model struct {
 	directory         directoryInfo
 	dirLoading        bool
 	dirRefreshPending bool
-	preview           *filePreview
+	preview           *textPreview
+	motd              textPreview
 	previewLoading    bool
 	system            systemInfo
 	sysLoading        bool
@@ -177,14 +179,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case directoryInfo:
 		m.dirLoading = false
-		if !msg.unchanged {
-			m.preview = nil
-			if m.directory.rawPath != msg.rawPath || m.directory.path != msg.path {
-				m.selectedRow[PanelFiles] = 0
-			}
-			m.selectedRow[PanelFiles] = min(m.selectedRow[PanelFiles], max(0, len(msg.files)-1))
-			m.directory = msg
-		}
+		m.updateDirectory(msg)
 		if m.dirRefreshPending {
 			m.dirRefreshPending = false
 			cmd = m.refreshDirectory()
@@ -195,7 +190,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.preview == msg.request && m.preview != nil {
 			m.preview.text, m.preview.notice = msg.text, msg.notice
 			m.preview.limited = msg.limited
-			m.preview.wrap(m.rects().Files)
+			m.preview.wrap(m.rects().previewArea())
 		}
 		return m, nil
 	case tea.WindowSizeMsg:
@@ -253,7 +248,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if !panelFocused || m.activePanel != PanelFiles || rects.Files.W == 0 {
 		m.preview = nil
 	} else if m.preview != nil {
-		m.preview.wrap(rects.Files)
+		m.preview.wrap(rects.previewArea())
+	}
+	if m.focus == FocusMOTD || (m.focus == FocusPrefix || m.focus == FocusQuitConfirm) && m.returnFocus == FocusMOTD {
+		m.motd.wrap(rects.Term)
 	}
 	if m.shell != nil {
 		if err := m.shell.resize(rects.Term); err != nil {

@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -111,11 +110,14 @@ func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 	if lipgloss.Width(title)+lipgloss.Width(action)+len(state)+3 <= innerW {
 		action = m.theme.Muted.Render(state+"  ") + action
 	}
-	if m.pendingTicks[kind] && (kind == PanelSys || kind == PanelPorts) {
-		interval := systemInterval
-		if kind == PanelPorts {
-			interval = portsInterval
-		}
+	timer, interval := kind, systemInterval
+	switch kind {
+	case PanelFiles, PanelDisk:
+		timer, interval = PanelFiles, directoryInterval
+	case PanelPorts:
+		interval = portsInterval
+	}
+	if m.pendingTicks[timer] {
 		live := m.theme.OK.Render(m.theme.Glyphs.DotOn) + " " + m.theme.Muted.Render(interval.String()) + "  "
 		if lipgloss.Width(title+live+action)+1 <= innerW {
 			action = live + action
@@ -209,21 +211,43 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 		if h >= 12 {
 			rows = append(rows, m.theme.RepeatH(w, false))
 		}
+		osName := m.system.osName
+		if osName == "" {
+			osName = runtime.GOOS + " / " + runtime.GOARCH
+		}
+		ip := m.system.ip
+		if ip == "" {
+			ip = "-"
+		}
 		rows = append(rows,
 			field("HOST", m.truncate(m.host, w-6)),
-			field("OS", runtime.GOOS+" / "+runtime.GOARCH),
+			field("OS", m.truncate(osName, w-4)),
+			field("IP", m.truncate(ip, w-4)),
 		)
-		if runtime.GOOS == "linux" {
+		if m.system.load != "" {
+			updates, reboot := "-", m.system.reboot
+			if m.system.updates >= 0 {
+				updates = fmt.Sprintf("%d available", m.system.updates)
+				if m.system.updates > 0 {
+					updates = m.theme.Warn.Render(updates)
+				}
+			}
+			if reboot == "Required" {
+				reboot = m.theme.Err.Bold(true).Render(reboot)
+			}
 			rows = append(rows,
 				field("LOAD", m.truncate(m.system.load, w-5)),
 				field("UP", m.system.uptime),
+				field("UPDATES", updates),
+				field("REBOOT", reboot),
 			)
 		}
-		rows = append(rows, field("COLORS", m.colorSummary()))
 		if m.shell != nil && m.shell.cmd != nil {
-			rows = append(rows, field("SHELL", displayText(filepath.Base(m.shell.cmd.Path))),
-				field("PTY", fmt.Sprintf("%d x %d", m.shell.screen.Width(), m.shell.screen.Height())),
-				field("PID", fmt.Sprint(m.shell.cmd.Process.Pid)))
+			if h >= len(rows)+3 {
+				rows = append(rows, m.theme.RepeatH(w, false))
+			}
+			rows = append(rows, field("SHELL", m.truncate(displayText(filepath.Base(m.shell.cmd.Path)), w-6)),
+				field("PTY", fmt.Sprintf("%d x %d", m.shell.screen.Width(), m.shell.screen.Height())))
 		}
 
 	case PanelPorts:
@@ -288,26 +312,6 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 		rows[i] = m.truncate(row, w)
 	}
 	return rows
-}
-
-// Report the outer terminal's profile. The shell inside the PTY has its own TERM.
-func (m Model) colorSummary() string {
-	var label string
-	switch m.colors {
-	case colorprofile.ANSI:
-		label = "ANSI 16"
-	case colorprofile.ANSI256:
-		label = "ANSI 256"
-	case colorprofile.TrueColor:
-		label = "TrueColor"
-	case colorprofile.Unknown:
-		return "Detecting..."
-	default:
-		return "Monochrome"
-	}
-	dot := m.theme.Glyphs.DotOn
-	return m.theme.Info.Render(dot) + m.theme.Accent.Render(dot) + m.theme.OK.Render(dot) +
-		m.theme.Warn.Render(dot) + m.theme.Err.Render(dot) + " " + label
 }
 
 func (m Model) formatFileRow(f fileRow, d Density, w int, selected bool) string {

@@ -109,6 +109,11 @@ func (m Model) renderTerminal(r Rect) string {
 	if m.shell == nil {
 		return clipBox("", r.W, r.H)
 	}
+	if m.focus == FocusMOTD || m.focus == FocusQuitConfirm && m.returnFocus == FocusMOTD {
+		start := m.motd.offset
+		end := min(start+r.H, len(m.motd.lines))
+		return clipBox(strings.Join(m.motd.lines[start:end], "\n"), r.W, r.H)
+	}
 	// Each VT row is already laid out in cells. Pad it without reflowing it.
 	content := m.shell.screen.Render()
 	if m.scroll > 0 {

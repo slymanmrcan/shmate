@@ -58,6 +58,10 @@ func (m *Model) StartShell() error {
 		done:   make(chan struct{}),
 	}
 	m.shell = s
+	if m.ssh {
+		home, _ := os.UserHomeDir()
+		m.showMOTD("/", home)
+	}
 	// CVT sends key sequences and replies to terminal queries through the
 	// same pipe. Drain it even when no keys are pressed.
 	go func() {

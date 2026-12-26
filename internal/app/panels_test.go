@@ -93,8 +93,8 @@ func TestVisibleTimers(t *testing.T) {
 	m.Mode = ModeProduction
 	next, _ := m.Update(refreshPanelsMsg{})
 	m = next.(Model)
-	if m.pendingTicks != (panelSet{PanelSys: true, PanelPorts: true}) {
-		t.Fatal("expected System and Ports timers only in production")
+	if m.pendingTicks != (panelSet{PanelFiles: true, PanelSys: true, PanelPorts: true}) {
+		t.Fatal("expected shared directory, System and Ports timers in production")
 	}
 	next, _ = m.Update(panelTick(PanelSys))
 	m = next.(Model)

@@ -354,7 +354,7 @@ func TestQuitWithoutConfirmation(t *testing.T) {
 func TestQuickQuit(t *testing.T) {
 	term := NewModel()
 	panel := press(term, "^G", "Tab")
-	panel.preview = &filePreview{name: "example", text: "preview"}
+	panel.preview = &textPreview{name: "example", text: "preview"}
 	safe := NewModel()
 	safe.Mode = ModeSafe
 	for _, origin := range []Model{term, panel, safe, press(term, "^G", "z"), resize(term, 20, 10)} {
@@ -747,14 +747,13 @@ func TestSystemColorProfile(t *testing.T) {
 	colorCode := regexp.MustCompile(`\x1b\[(?:[0-9]+;)*(?:[349][0-7]|10[0-7]|[34]8;[25];[0-9;]+)m`)
 	for _, test := range []struct {
 		profile colorprofile.Profile
-		want    string
 		code    string
 	}{
-		{colorprofile.ANSI, "ANSI 16", "\x1b[35mHOST"},
-		{colorprofile.ANSI256, "ANSI 256", "\x1b[38;5;"},
-		{colorprofile.TrueColor, "TrueColor", "\x1b[38;2;"},
-		{colorprofile.ASCII, "Monochrome", ""},
-		{colorprofile.NoTTY, "Monochrome", ""},
+		{colorprofile.ANSI, "\x1b[35mHOST"},
+		{colorprofile.ANSI256, "\x1b[38;5;"},
+		{colorprofile.TrueColor, "\x1b[38;2;"},
+		{colorprofile.ASCII, ""},
+		{colorprofile.NoTTY, ""},
 	} {
 		next, _ := m.Update(tea.ColorProfileMsg{Profile: test.profile})
 		m = next.(Model)
@@ -767,8 +766,8 @@ func TestSystemColorProfile(t *testing.T) {
 			t.Errorf("%s missing color sequence %q", test.profile, test.code)
 		}
 		frame := ansi.Strip(content)
-		if !strings.Contains(frame, "COLORS") || !strings.Contains(frame, test.want) {
-			t.Errorf("missing profile %s in compact system panel", test.want)
+		if strings.Contains(frame, "COLORS") || !strings.Contains(frame, "HOST") {
+			t.Errorf("unexpected compact system panel for %s", test.profile)
 		}
 	}
 }

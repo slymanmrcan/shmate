@@ -20,14 +20,13 @@ import (
 )
 
 type fileRow struct {
-	name, size, perm, owner string
-	dir, err                bool
-	regular                 os.FileInfo
+	name, rawName, size, perm, owner string
+	dir, err                         bool
+	regular                          os.FileInfo
 }
 
 type directoryInfo struct {
 	path, rawPath          string
-	unchanged              bool
 	files                  []fileRow
 	truncated, unreadable  bool
 	total, available, used uint64
@@ -40,13 +39,9 @@ func (d directoryInfo) usedPercent() int {
 	return int(float64(d.used) * 100 / float64(d.total))
 }
 
+// A command may keep writing files long after the Enter refresh. Refresh
+// the filesystem and visible entries even if the shell hasn't moved.
 func (m *Model) refreshDirectory() tea.Cmd {
-	return m.queryDirectory(false)
-}
-
-// A delayed cd may finish long after the Enter refresh. On a timer, check
-// only the shell path unless it changed. Never block input on filesystem I/O.
-func (m *Model) queryDirectory(checkPath bool) tea.Cmd {
 	visible := m.visiblePanels()
 	files, disk := visible[PanelFiles], visible[PanelDisk]
 	if (!m.readOnly() && m.shell == nil) || (!files && !disk) {
@@ -73,10 +68,32 @@ func (m *Model) queryDirectory(checkPath bool) tea.Cmd {
 			time.Sleep(250 * time.Millisecond)
 			path = shellDirectory(pid)
 		}
-		if checkPath && path == previous {
-			return directoryInfo{unchanged: true}
-		}
 		return readDirectory(path, files)
+	}
+}
+
+func (m *Model) updateDirectory(next directoryInfo) {
+	previous := m.directory
+	m.directory = next
+	i := m.selectedRow[PanelFiles]
+	if previous.rawPath != next.rawPath || previous.path != next.path || i >= len(previous.files) {
+		m.selectedRow[PanelFiles] = 0
+		m.preview = nil
+		return
+	}
+	// Track the original name, since control characters in display labels
+	// can make two different files look alike.
+	old := previous.files[i]
+	index := slices.IndexFunc(next.files, func(row fileRow) bool { return row.rawName == old.rawName })
+	if index < 0 {
+		m.selectedRow[PanelFiles] = min(i, max(0, len(next.files)-1))
+		m.preview = nil
+		return
+	}
+	m.selectedRow[PanelFiles] = index
+	if current := next.files[index].regular; m.preview != nil &&
+		(old.regular == nil || current == nil || !os.SameFile(old.regular, current)) {
+		m.preview = nil
 	}
 }
 
@@ -143,7 +160,7 @@ func readDirectory(path string, files bool) directoryInfo {
 		return strings.Compare(a.Name(), b.Name())
 	})
 	for _, entry := range entries {
-		row := fileRow{name: displayText(entry.Name()), dir: entry.IsDir(), size: "-"}
+		row := fileRow{name: displayText(entry.Name()), rawName: entry.Name(), dir: entry.IsDir(), size: "-"}
 		if row.dir {
 			row.name += "/"
 		}

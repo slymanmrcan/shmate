@@ -59,6 +59,82 @@ func TestDirectorySelectionAfterRefresh(t *testing.T) {
 	}
 }
 
+func TestDirectoryTickSamePath(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	m := NewModel()
+	m.Mode = ModeProduction
+	m.panelLayout = panelLayout{filesOpen: true, bottom: PanelDisk}
+	m.directory = readDirectory(dir, true)
+	tick := func() {
+		t.Helper()
+		m.directory.total = 0 // A fresh statfs must replace the previous reading.
+		next, cmd := m.Update(panelTick(PanelFiles))
+		batch, ok := cmd().(tea.BatchMsg)
+		if !ok || len(batch) != 2 || next.(Model).pendingTicks != (panelSet{PanelFiles: true}) {
+			t.Fatal("expected one shared snapshot and one timer")
+		}
+		next, _ = next.Update(batch[0]())
+		m = next.(Model)
+		if m.directory.total == 0 || m.dirLoading {
+			t.Fatal("disk usage wasn't refreshed")
+		}
+	}
+	if err := os.WriteFile("result", []byte("built"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	tick()
+	if len(m.directory.files) != 1 || m.directory.files[0].size != "5B" {
+		t.Fatal("missed a file created after the initial refresh")
+	}
+	if err := os.WriteFile("result", []byte("edited"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	tick()
+	if m.directory.files[0].size != "6B" {
+		t.Fatal("stale file size")
+	}
+	m.filesOpen = false
+	tick()
+	if len(m.directory.files) != 0 {
+		t.Fatal("Disk alone should not list files")
+	}
+	m.bottom = 0
+	if m.pollPanel(PanelFiles) != nil || m.pendingTicks[PanelFiles] {
+		t.Fatal("directory polling continued while hidden")
+	}
+}
+
+func TestDirectoryRefreshPreservesPreviewIdentity(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("data"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("b")
+	m := press(NewModel(), "^G", "Tab")
+	m.directory = readDirectory(dir, true)
+	load := m.openPreview()
+	next, _ := m.Update(load())
+	m = next.(Model)
+	preview := m.preview
+	write("a")
+	m.updateDirectory(readDirectory(dir, true))
+	if m.selectedRow[PanelFiles] != 1 || preview == nil || m.preview != preview {
+		t.Fatal("inserting a row moved selection or dismissed the open preview")
+	}
+	if err := os.Rename(filepath.Join(dir, "b"), filepath.Join(dir, "original")); err != nil {
+		t.Fatal(err)
+	}
+	write("b")
+	m.updateDirectory(readDirectory(dir, true))
+	if m.preview != nil {
+		t.Fatal("a replacement file kept the original's preview")
+	}
+}
+
 func TestDelayedShellDirectoryChange(t *testing.T) {
 	t.Chdir(t.TempDir())
 	if err := os.Mkdir("after", 0700); err != nil {

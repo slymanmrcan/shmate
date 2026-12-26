@@ -17,7 +17,7 @@ import (
 
 const previewLimit = 64 << 10
 
-type filePreview struct {
+type textPreview struct {
 	name, text, notice string
 	lines              []string
 	width, offset      int
@@ -25,7 +25,7 @@ type filePreview struct {
 }
 
 type previewLoaded struct {
-	request      *filePreview
+	request      *textPreview
 	text, notice string
 	limited      bool
 }
@@ -36,7 +36,7 @@ func (m *Model) openPreview() tea.Cmd {
 		return nil
 	}
 	row := m.directory.files[i]
-	p := &filePreview{name: row.name, notice: "Loading..."}
+	p := &textPreview{name: row.name, notice: "Loading..."}
 	m.preview = p
 	if row.regular == nil {
 		p.notice = "Regular files only"
@@ -101,19 +101,23 @@ func readPreview(dir string, listed os.FileInfo) previewLoaded {
 	return previewLoaded{text: strings.TrimSuffix(text, "\n"), limited: limited}
 }
 
-func (p *filePreview) wrap(r Rect) {
+func (r LayoutRects) previewArea() Rect {
+	return Rect{W: r.Files.W - 2, H: r.Files.H - 3}
+}
+
+func (p *textPreview) wrap(r Rect) {
 	if p.notice != "" {
 		return
 	}
-	if w := r.W - 2; p.width != w {
+	if w := r.W; p.width != w {
 		p.width = w
 		p.lines = strings.Split(ansi.Hardwrap(p.text, w, true), "\n")
 	}
-	p.offset = min(p.offset, max(0, len(p.lines)-(r.H-3)))
+	p.offset = min(p.offset, max(0, len(p.lines)-r.H))
 }
 
-func (p *filePreview) handleKey(key string, r Rect) bool {
-	page := max(1, r.H-3)
+func (p *textPreview) handleKey(key string, r Rect) bool {
+	page := max(1, r.H)
 	last := max(0, len(p.lines)-page)
 	switch key {
 	case "j", "down":

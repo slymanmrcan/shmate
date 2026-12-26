@@ -157,6 +157,8 @@ Paketle kurmak için `make package-linux` çıktısındaki `install.sh`, `SHA256
 
 Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazdığın ve yapıştırdığın komutlar hesabının yetkileriyle çalışır. Çıkış, çalışan işleri yarıda kesebilir. shmate arka plan servisi gerektirmez ve ağ portu açmaz.
 
+**SSH giriş mesajı (MOTD)** · Etkileşimli SSH oturumlarında shmate ilk komut satırından önce `/run/motd.dynamic` ve `/etc/motd` dosyalarındaki hazır mesajları gösterir. Aynı mesajı iki kez göstermez, giriş betiklerini kendisi çalıştırmaz. `~/.hushlogin` varsa mesajı atlar. Mesajı tekrar okumak için terminalde **Ctrl+G**, ardından **m** tuşuna bas. **PgUp/PgDn** ile kaydır, **Esc** ile geri dön. **m** tuşuna başka bir kısayol atadıysan o kısayol önceliklidir.
+
 ## Salt okunur modlar
 
 `--safe` ve `--production` başlangıç dizinini gösterir, yapıştırılan metni yok sayar ve kabuk veya PTY açmaz. **PROD** etiketini sen seçersin. **r** ile yenile, **Tab** ile panele geç, **Esc** ile özete dön. **q** ardından **Y** ile çık.
@@ -176,7 +178,7 @@ Alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel deği
 | Tuş | İşlem |
 | --- | --- |
 | `1` Files | Boyut, izin ve sahip bilgileriyle en fazla 256 öğe göster. |
-| `2` System | Makine, işlemci, RAM ve kabuk bilgilerini gör. Linux’ta yük ve çalışma süresi de var. |
+| `2` System | Makine, işletim sistemi, yerel IP, işlemci, RAM ve kabuk bilgilerini gör. Linux’ta yük, çalışma süresi, güncellemeler ve yeniden başlatma durumu da görünür. |
 | `3` Ports | Dinleyen TCP ve uzak uca bağlı olmayan UDP soketlerini gör. En fazla 256 satır gösterilir. |
 | `4` Disk | Bulunduğun dosya sistemindeki kullanılan, boş ve toplam alana bak. |
 | `5` Commands | Linux komut örneklerine göz at. Seçtiğin komut kabuğa gönderilmez. |
@@ -191,6 +193,7 @@ Panelde **Tab** veya **Shift+Tab** ile panel değiştir, oklarla veya **j/k** il
 
 - **Files** gecikmeli dizin değişikliklerini de takip eder. Etkileşimli modda **Ctrl+G**, ardından **Tab** ve **1** ile Files’a geç. Normal bir metin dosyası seçip **Enter** ile ilk 64 KiB’ı görüntüle. **j/k**, **PgUp/PgDn** veya **g/G** ile gezin. İlk **Esc** listeye, ikinci **Esc** kabuğa döner. Sembolik bağlantılar, özel dosyalar, sıfır baytı içeren veya geçersiz UTF-8 metinler açılmaz. Önizlemede hassas bilgiler görünebilir. Her iki salt okunur modda da dosya içeriği gizli kalır.
 - **System** işlemci ve RAM kullanımını iki saniyede bir yeniler. Linux’ta işlemci yüzdesi ardışık iki ölçümden hesaplanır, ilk ölçümde `--` görünür. macOS’ta `/usr/sbin/iostat` ile bir saniyelik örnek alınır.
+- **IP** için yerel ağ arayüzlerinden biriyle eşleşen SSH sunucu adresi önceliklidir. **UPDATES** sayısı Ubuntu’nun `/var/lib/update-notifier/updates-available` dosyasından okunur. Sayı okunamazsa veya metin tanınmazsa `-` görünür. **REBOOT** için `/run/reboot-required` dosyasının varlığı kontrol edilir. Bu kontroller ağ isteği göndermez ve paket yöneticisi çalıştırmaz.
 - **Ports** üç saniyede bir yenilenir. **Ctrl+G**, ardından **Tab** ve **3** ile paneli seçerek soketin hangi adreslerde dinlediğini, görülebilen süreçlerin adlarını ve PID’lerini incele. `-` işareti süreç bilgisinin bulunamadığını gösterir. Aynı adres ve portu birden fazla süreç paylaşabilir. İzinler, tarama sınırları veya ölçüm sırasında kapanan süreçler nedeniyle liste eksik kalabilir.
 
 Zen modu dahil, ilgili panel gizliyken otomatik kontroller durur.
@@ -220,7 +223,7 @@ Kurulum `$SHELL` değerine bakar. Bash için sırayla `~/.bash_profile`, `~/.bas
 <details>
 <summary>Yenileme, veri kaynakları ve sınırlar</summary>
 
-Paneller açılınca veya sen istediğinde yenilenir. Files ve Disk, Enter’a bastıktan kısa süre sonra da yenilenir. Etkileşimli modda shmate bu iki panelden biri görünürken kabuğun dizinini iki saniyede bir kontrol eder. Dizin değişmediyse dosyaları yeniden listelemez. Linux’ta `/proc` verileri konteyner içinde ana makinenin kaynaklarını gösterebilir. macOS’ta kabuk dizini ve görünür soketler için `/usr/sbin/lsof` kullanılır. RAM tahmini için `sysctl` ile okunan fiziksel bellekten boş ve dosya önbelleğine ayrılan sayfalar düşülür.
+Paneller açılınca veya sen istediğinde yenilenir. Files ve Disk görünürken dizin değişmese bile iki saniyede bir yenilenir. Kabukta Enter’a bastıktan kısa süre sonra da yenilenir. Yalnızca Disk açıksa dosyalar listelenmez. Linux’ta `/proc` verileri konteyner içinde ana makinenin kaynaklarını gösterebilir. macOS’ta kabuk dizini ve görünür soketler için `/usr/sbin/lsof` kullanılır. RAM tahmini için `sysctl` ile okunan fiziksel bellekten boş ve dosya önbelleğine ayrılan sayfalar düşülür.
 
 `256+` ve `Partial list` listenin eksik olduğunu belirtir. Soket verisi Linux’ta tablo başına, macOS’ta sorgu başına 1 MiB ile sınırlıdır. Hesabın bazı soketleri göremeyebilir. Listelenen bir port internete açık olmayabilir. Erişim yetkilerini genişletme.
 

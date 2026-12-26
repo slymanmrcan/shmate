@@ -34,8 +34,11 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 	menu := m.menuLabel()
 	quit := m.quitControl(w)
 	switch m.focus {
-	case FocusHistory:
+	case FocusHistory, FocusMOTD:
 		label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d", m.scroll))
+		if m.focus == FocusMOTD {
+			label = m.theme.AccentBld.Render(fmt.Sprintf("MOTD %d/%d", m.motd.offset+1, len(m.motd.lines)))
+		}
 		hints = []string{hint("Esc", "Terminal"), hint("j/k", "Line"), hint("PgUp/PgDn", "Page")}
 		if rects.Narrow {
 			hints = []string{quit.text, hint("Esc", "Terminal")}
@@ -56,12 +59,15 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			gap = " "
 		}
 	case FocusPrefix:
-		if !rects.Narrow && m.returnFocus != FocusHistory {
+		if !rects.Narrow && m.canUsePanels() {
 			return m.renderPanelMenu(rects, quit)
 		}
 		label = m.theme.Warn.Render(menu) + "  " + m.theme.Bold.Render("Next key")
-		if w >= 48 && !m.readOnly() && m.returnFocus != FocusHistory {
+		if w >= 48 && !m.readOnly() && m.canUsePanels() {
 			hints = append(hints, hint(m.shortcuts["history"], "History"))
+			if m.hasMOTDShortcut() {
+				hints = append(hints, hint("m", "MOTD"))
+			}
 		}
 		if rects.Narrow {
 			hints = append(hints, quit.text)
@@ -173,7 +179,7 @@ func (c statusControl) contains(x int) bool { return x >= c.start && x < c.end }
 
 func (m Model) quitControl(w int) statusControl {
 	key := m.shortcuts["quit"]
-	if m.focus == FocusHistory || m.focus == FocusTerm && !m.readOnly() {
+	if m.focus == FocusHistory || m.focus == FocusMOTD || m.focus == FocusTerm && !m.readOnly() {
 		key = m.menuLabel() + " " + key
 		if m.quickQuitEnabled() {
 			key = "Ctrl+Q"
@@ -331,6 +337,9 @@ func (m Model) renderPanelMenu(rects LayoutRects, quit statusControl) string {
 	}
 	if !m.readOnly() && m.returnFocus == FocusTerm && (m.shell == nil || !m.shell.screen.IsAltScreen()) {
 		actions = append(actions, m.hint(m.shortcuts["history"], "History"))
+	}
+	if m.returnFocus == FocusTerm && m.hasMOTDShortcut() {
+		actions = append(actions, m.hint("m", "MOTD"))
 	}
 	keys := strings.Join(actions, "  ")
 	bottom := line(b.BottomLeft+b.Bottom) + " " + keys + " " + line(strings.Repeat(b.Bottom, w-lipgloss.Width(keys)-5)+b.BottomRight)

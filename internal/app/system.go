@@ -5,14 +5,89 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
+	"net"
+	"net/netip"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
 
 type systemInfo struct {
 	load, memory, uptime string
+	osName, ip, reboot   string
+	updates              int // -1 when the local update count is unknown
 	cpu, ram             int // percentages, -1 when unavailable
 	busy, total          uint64
+}
+
+// Prefer the server end of the SSH connection when it matches a local
+// interface. Never use the client's address or contact an external service.
+func localIP(addrs []net.Addr, connection string) string {
+	var server, fallback netip.Addr
+	if fields := strings.Fields(connection); len(fields) == 4 {
+		server, _ = netip.ParseAddr(fields[2])
+	}
+	for _, addr := range addrs {
+		network, ok := addr.(*net.IPNet)
+		if !ok {
+			continue
+		}
+		ip, ok := netip.AddrFromSlice(network.IP)
+		if !ok || !ip.IsGlobalUnicast() {
+			continue
+		}
+		ip = ip.Unmap()
+		if ip == server.Unmap() {
+			return ip.String()
+		}
+		if !fallback.IsValid() || ip.Is4() && fallback.Is6() {
+			fallback = ip
+		}
+	}
+	if fallback.IsValid() {
+		return fallback.String()
+	}
+	return "-"
+}
+
+func (s *systemInfo) readLinuxDetails(root string) {
+	release := readSystemText(filepath.Join(root, "etc/os-release"))
+	if release == "" {
+		release = readSystemText(filepath.Join(root, "usr/lib/os-release"))
+	}
+	for line := range strings.SplitSeq(release, "\n") {
+		if value, ok := strings.CutPrefix(line, "PRETTY_NAME="); ok {
+			s.osName = displayText(strings.Trim(strings.TrimSpace(value), `"'`))
+			break
+		}
+	}
+	s.updates = updateCount(readSystemText(filepath.Join(root, "var/lib/update-notifier/updates-available")))
+	s.reboot = "-"
+	if _, err := os.Stat(filepath.Join(root, "run/reboot-required")); err == nil {
+		s.reboot = "Required"
+	} else if os.IsNotExist(err) {
+		s.reboot = "Not flagged"
+	}
+}
+
+// Ubuntu's cached notice can also contain counts for security updates
+// and additional packages. Only recognize lines giving the total.
+func updateCount(notice string) int {
+	for line := range strings.SplitSeq(notice, "\n") {
+		count, rest, ok := strings.Cut(strings.TrimSpace(line), " ")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSuffix(rest, ".") {
+		case "update can be applied immediately", "updates can be applied immediately",
+			"package can be updated", "packages can be updated":
+			if n, err := strconv.ParseUint(count, 10, 31); err == nil {
+				return int(n)
+			}
+		}
+	}
+	return -1
 }
 
 const trendWidth = 8
@@ -56,7 +131,7 @@ func (s systemInfo) cpuUsage(prev systemInfo) int {
 
 // Fail independently so a missing proc file never turns into a zero reading.
 func readSystem(proc fs.FS) systemInfo {
-	info := systemInfo{load: "-", memory: "-", uptime: "-", cpu: -1, ram: -1}
+	info := systemInfo{load: "-", memory: "-", uptime: "-", cpu: -1, ram: -1, updates: -1, reboot: "-"}
 	if stat, err := proc.Open("stat"); err == nil {
 		scanner := bufio.NewScanner(stat)
 		if scanner.Scan() {

@@ -81,6 +81,9 @@ wait_for "RAM"
 wait_for "/sshd"
 mux send-keys 'sleep 1 && cd fixture' Enter
 wait_for 'panel-check.txt'
+# The new file appears after the Enter refresh, without a directory change.
+mux send-keys 'sleep 1 && touch "zz-${SHMATE_ACTIVE}.txt"' Enter
+wait_for 'zz-1.txt'
 mux send-keys 'printf "kept-%s\n" line'
 wait_for 'kept-%s'
 mux send-keys C-q
@@ -153,7 +156,7 @@ wait_for 'Back in login shell'
 mux send-keys 'exit' Enter
 wait_for 'PROD'
 wait_for 'Read-only. No shell'
-wait_for 'Monochrome'
+wait_for 'REBOOT'
 wait_for '+--'
 mux send-keys 'touch sentinel' Enter
 mux send-keys r q

@@ -157,6 +157,8 @@ For packaged installs, transfer `install.sh`, `SHA256SUMS` and the matching arch
 
 Interactive mode starts a new login shell using `$SHELL` or `/bin/sh`. Typed and pasted commands run with your permissions. Exiting can interrupt jobs. shmate needs no background service and opens no listening port.
 
+**SSH login message (MOTD)** · Interactive SSH sessions show the cached text from `/run/motd.dynamic` and `/etc/motd` before the shell prompt. shmate skips duplicate messages, honors `~/.hushlogin` and never runs login message scripts. With the terminal focused, press **Ctrl+G** then **m** to read the message again. Use **PgUp/PgDn** to scroll and **Esc** to return. An existing shortcut assigned to **m** takes priority.
+
 ## Read-only modes
 
 Both `--safe` and `--production` show the startup directory, ignore pasted input and start no shell or PTY. **PROD** is a label you select manually. Press **r** to refresh, **Tab** to focus a panel, **Esc** to return and **q** then **Y** to exit.
@@ -176,7 +178,7 @@ Click a bottom tab to switch panels while keeping your unfinished command. Click
 | Key | Action |
 | --- | --- |
 | `1` Files | List up to 256 entries with sizes, permissions and owner IDs. |
-| `2` System | Check host, CPUs, RAM and shell details. Linux also shows load and uptime. |
+| `2` System | Check host, OS, local IP, CPU, RAM and shell details. Linux also shows load, uptime, updates and reboot status. |
 | `3` Ports | Show up to 256 local TCP listeners and unconnected UDP sockets. |
 | `4` Disk | Check used, available and total space on the current filesystem. |
 | `5` Commands | Browse Linux examples. Selecting one never sends it to the shell. |
@@ -191,6 +193,7 @@ With a panel focused, use **Tab** or **Shift+Tab** to move between panels, arrow
 
 - **Files** follows delayed directory changes too. In interactive mode, press **Ctrl+G**, then **Tab**, then **1**. Select a regular text file and press **Enter** to preview up to 64 KiB. Scroll with **j/k**, **PgUp/PgDn** or **g/G**. **Esc** returns to the list, then **Esc** returns to the shell. Symlinks, special files, NUL bytes and invalid UTF-8 are rejected. The preview can show secrets. Both read-only launch modes keep file contents hidden.
 - **System** updates CPU usage and RAM every two seconds. Linux calculates CPU usage from consecutive samples, so the first reading shows `--`. macOS uses a one-second sample from `/usr/sbin/iostat`.
+- **IP** prefers the SSH server address when it matches a local interface. **UPDATES** reads Ubuntu’s cached count from `/var/lib/update-notifier/updates-available`. A dash means the count is unavailable or unrecognized. **REBOOT** checks for `/run/reboot-required`. These checks make no network requests and never run a package manager.
 - **Ports** updates every three seconds. Focus it with **Ctrl+G**, then **Tab**, then **3** to see the bind scope and visible PIDs and process names. A dash means the owner is unknown. Shared endpoints can have multiple owners. Permissions, scan limits and processes exiting during a refresh can leave that list incomplete.
 
 Automatic checks pause when the corresponding panels are hidden, including in Zen mode.
@@ -220,7 +223,7 @@ Copy [config.example.json](config.example.json) to `~/.config/shmate/config.json
 <details>
 <summary>Refresh, data sources and limits</summary>
 
-Panels refresh when opened or on request. Files and Disk also refresh shortly after Enter. In interactive mode, shmate checks the shell directory every two seconds while either is visible, skipping the directory listing if the path is unchanged. Linux uses `/proc`, which can reflect host resources inside containers. macOS uses `/usr/sbin/lsof` for the shell directory and visible sockets. Its RAM estimate subtracts free and file-backed pages from physical memory using `sysctl`.
+Panels refresh when opened or on request. Files and Disk refresh every two seconds while visible, even in the same directory. They also refresh shortly after Enter in the shell. Disk alone skips the file listing. Linux uses `/proc`, which can reflect host resources inside containers. macOS uses `/usr/sbin/lsof` for the shell directory and visible sockets. Its RAM estimate subtracts free and file-backed pages from physical memory using `sysctl`.
 
 `256+` and `Partial list` indicate incomplete results. Socket reads are capped at 1 MiB per Linux table or macOS snapshot. Permissions may hide sockets. A local binding alone cannot tell you whether a port is reachable remotely. Keep your existing permissions.
 

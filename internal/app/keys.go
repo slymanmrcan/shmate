@@ -38,9 +38,18 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.requestQuit()
 	}
 	switch m.focus {
-	case FocusHistory:
+	case FocusHistory, FocusMOTD:
 		if key == m.shortcuts["menu"] {
 			m.openMenu()
+			return nil
+		}
+		if m.focus == FocusMOTD {
+			switch key {
+			case "esc", "q", "ctrl+c":
+				m.focus = FocusTerm
+			default:
+				m.motd.handleKey(key, m.rects().Term)
+			}
 			return nil
 		}
 		page := max(1, m.rects().Term.H-1)
@@ -80,7 +89,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 				return m.requestQuit()
 			}
 			if m.focus == FocusPanel {
-				if m.preview != nil && m.preview.handleKey(key, m.rects().Files) {
+				if m.preview != nil && m.preview.handleKey(key, m.rects().previewArea()) {
 					return nil
 				}
 				if m.preview != nil && (key == "esc" || key == "backspace") {
@@ -115,7 +124,7 @@ func (m Model) quickQuitEnabled() bool {
 }
 
 func (m Model) canUsePanels() bool {
-	return m.focus == FocusTerm || m.focus == FocusPanel || m.focus == FocusPrefix && m.returnFocus != FocusHistory
+	return m.focus == FocusTerm || m.focus == FocusPanel || m.focus == FocusPrefix && (m.returnFocus == FocusTerm || m.returnFocus == FocusPanel)
 }
 
 // Direct shortcuts and clicks use the same actions as the keyboard menu.
@@ -244,7 +253,7 @@ func (m *Model) handleWheel(msg tea.MouseWheelMsg) {
 		return
 	}
 	if m.preview != nil {
-		m.preview.handleKey(key, r.Files)
+		m.preview.handleKey(key, r.previewArea())
 	} else {
 		m.handlePanelKey(key)
 	}
@@ -284,13 +293,17 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case key == m.shortcuts["quit"]:
 		return m.requestQuit()
-	case m.focus == FocusHistory:
+	case m.focus == FocusHistory || m.focus == FocusMOTD:
 		return nil
 	case key == m.shortcuts["refresh"]:
 		return m.refreshPanels(panelSet{})
 	case m.focus == FocusTerm && m.shell != nil && (key == m.shortcuts["menu"] || key == "ctrl+q"):
 		// Repeat the prefix to send it literally. Ctrl+Q can resume output.
 		m.shell.sendKey(msg)
+		return nil
+	case key == "m" && m.focus == FocusTerm && m.hasMOTDShortcut():
+		m.focus = FocusMOTD
+		m.motd.offset = 0
 		return nil
 	case key == m.shortcuts["history"] && m.focus == FocusTerm && m.shell != nil && !m.shell.screen.IsAltScreen():
 		m.scroll = min(m.shell.screen.ScrollbackLen(), max(1, m.rects().Term.H-1))
