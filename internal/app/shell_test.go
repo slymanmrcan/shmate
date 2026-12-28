@@ -289,15 +289,15 @@ func TestPlainOutput(t *testing.T) {
 	screen.SetScrollbackSize(2048)
 	lines := strings.Repeat("  İstanbul 界\r\n", 2048+r.H-4)
 	_, _ = screen.WriteString("discarded\r\n\x1b[32mfirst\x1b[8mhidden\x1b[0m\r\n" + lines + "\r\nlast\x1b[8m界\x1b[28m!\r\n$ editing")
-	want := "first\n" + strings.ReplaceAll(lines, "\r\n", "\n") + "\nlast  !\n$ editing"
+	want := "first\n" + strings.ReplaceAll(lines, "\r\n", "\n") + "\nlast  !"
 	m = press(m, "^A", "^C", "^G")
 	next, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
 	m = next.(Model)
-	if v := m.View(); v.AltScreen || v.MouseMode != tea.MouseModeNone || v.Content != "" || v.Cursor != nil {
+	if v := m.View(); v.AltScreen || v.MouseMode != tea.MouseModeNone || v.Content != "$ editing" || v.Cursor != nil {
 		t.Fatal("plain output should leave selection and scrollback to the outer terminal")
 	}
 	next, _ = m.Update(shellOutput{data: []byte("\r\nnew output")})
-	if cmd == nil || cmd() != tea.Println(want)() {
+	if cmd == nil || cmd() != tea.Println(want)() || next.(Model).View().Content != "$ editing" {
 		t.Fatal("expected one plain snapshot of all retained rows without later output or panels")
 	}
 	m = press(next.(Model), "^A", "^C", "Enter", "c")
@@ -307,10 +307,47 @@ func TestPlainOutput(t *testing.T) {
 		m.rects().Term != r || !strings.Contains(v.Content, "new output") {
 		t.Fatal("Esc should restore the live terminal and its panels")
 	}
+	// The extra line evicted one row from the full ring while the copy was open.
+	next, cmd = press(m, "^G").Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	if cmd == nil || cmd() != tea.Println("$ editing")() || next.(Model).View().Content != "new output" {
+		t.Fatal("reopening after rollover should append only the newly completed row")
+	}
 	screen.Close()
 	if got := <-sent; got != "\x01\x03" {
 		t.Fatalf("only the shell's Ctrl+A and Ctrl+C should reach the PTY, got %q", got)
 	}
+}
+
+func TestReopenPlainOutput(t *testing.T) {
+	m := resize(NewModel(), 80, 24)
+	r := m.rects().Term
+	screen := cvt.NewEmulator(r.W, r.H)
+	defer screen.Close()
+	m.shell = &shellSession{screen: screen}
+	check := func(want string) {
+		t.Helper()
+		next, cmd := press(m, "^G").Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+		m = next.(Model)
+		if m.focus != FocusOutput || m.View().Content != "$" {
+			t.Fatal("reopening should show the current prompt")
+		}
+		if want == "" {
+			if cmd != nil {
+				t.Fatal("unchanged output was printed again")
+			}
+		} else if cmd == nil || cmd() != tea.Println(want)() {
+			t.Fatalf("expected only new rows %q in native scrollback", want)
+		}
+		m = press(m, "Esc")
+	}
+	_, _ = screen.WriteString("$ run\r\nfirst\r\nsecond\r\n$ ")
+	check("$ run\nfirst\nsecond")
+	check("")
+	_, _ = screen.WriteString("next\r\nsecond\r\nsecond\r\n$ ")
+	check("$ next\nsecond\nsecond")
+	check("")
+	_, _ = screen.WriteString("\x1b[2J\x1b[3J\x1b[Hnew\r\n$ ")
+	check("new")
 }
 
 func TestPlainOutputShortcut(t *testing.T) {

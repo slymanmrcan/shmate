@@ -53,7 +53,8 @@ type Model struct {
 	menuPanel       PanelKind
 	activePanel     PanelKind
 	density         Density
-	scroll          int // rows above live output
+	scroll          int    // rows above live output
+	outputLine      string // frozen last row in plain output mode
 
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int

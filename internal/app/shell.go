@@ -3,10 +3,12 @@ package app
 import (
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -21,10 +23,11 @@ import (
 )
 
 type shellSession struct {
-	cmd    *exec.Cmd
-	master *os.File
-	screen *cvt.Emulator
-	done   chan struct{}
+	cmd     *exec.Cmd
+	master  *os.File
+	screen  *cvt.Emulator
+	done    chan struct{}
+	printed []uint64 // fingerprints of complete rows already in the outer terminal
 }
 
 type shellOutput struct {
@@ -155,10 +158,11 @@ func (s *shellSession) sendKey(msg tea.KeyPressMsg) {
 	s.screen.SendKey(key)
 }
 
-// Snapshot plain cells before the scrollback ring or the live grid changes.
-// The composed view also contains panels and only one page of terminal rows.
-func (s *shellSession) plainOutput() string {
-	var buf strings.Builder
+// Snapshot the emulator's plain cells, leaving the editable prompt in the
+// inline view so it can be replaced on the next visit.
+func (s *shellSession) plainOutput() (newRows []string, last string) {
+	history := s.screen.Scrollback()
+	rows := make([]string, 0, history.Len()+s.screen.Height())
 	writeLine := func(line uv.Line) {
 		var row strings.Builder
 		for i := range line {
@@ -170,10 +174,8 @@ func (s *shellSession) plainOutput() string {
 				row.WriteString(cell.Content)
 			}
 		}
-		buf.WriteString(strings.TrimRight(row.String(), " "))
-		buf.WriteByte('\n')
+		rows = append(rows, strings.TrimRight(row.String(), " "))
 	}
-	history := s.screen.Scrollback()
 	for i := range history.Len() {
 		writeLine(history.Line(i))
 	}
@@ -184,5 +186,42 @@ func (s *shellSession) plainOutput() string {
 		}
 		writeLine(line)
 	}
-	return strings.TrimRight(buf.String(), "\n")
+	for len(rows) > 0 && rows[len(rows)-1] == "" {
+		rows = rows[:len(rows)-1]
+	}
+	if len(rows) == 0 {
+		s.printed = nil
+		return nil, ""
+	}
+	return s.unprintedRows(rows[:len(rows)-1]), rows[len(rows)-1]
+}
+
+var outputSeed = maphash.MakeSeed()
+
+// The normal screen survives alternate-screen switches. Remember row
+// fingerprints between visits without retaining a second copy of the text.
+func (s *shellSession) unprintedRows(rows []string) []string {
+	current := make([]uint64, len(rows))
+	for i, row := range rows {
+		current[i] = maphash.String(outputSeed, row)
+	}
+	previous := s.printed
+	s.printed = current
+
+	// When the ring rolls over, only a suffix of the previous snapshot
+	// remains. Compare whole runs so repeated lines within a command survive.
+	history := s.screen.Scrollback()
+	if history.Len() == history.MaxLines() {
+		for n := min(len(previous), len(current)); n > 0; n-- {
+			tail := previous[len(previous)-n:]
+			if tail[n-1] == current[n-1] && slices.Equal(tail, current[:n]) {
+				return rows[n:]
+			}
+		}
+	}
+	i := 0
+	for i < len(previous) && i < len(current) && previous[i] == current[i] {
+		i++
+	}
+	return rows[i:]
 }

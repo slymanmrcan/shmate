@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -14,6 +15,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	key := msg.String()
 	if m.focus == FocusOutput {
 		if key == "esc" || key == "q" {
+			m.outputLine = ""
 			m.focus = FocusTerm
 		}
 		return nil
@@ -322,12 +324,16 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.shell.sendKey(msg)
 		return nil
 	case key == "c" && m.focus == FocusTerm && m.hasOutputShortcut():
-		text := m.shell.plainOutput()
-		if text == "" {
+		rows, last := m.shell.plainOutput()
+		if last == "" {
 			return nil
 		}
 		m.focus = FocusOutput
-		return tea.Println(text)
+		m.outputLine = last
+		if len(rows) == 0 {
+			return nil
+		}
+		return tea.Println(strings.Join(rows, "\n"))
 	case key == "m" && m.focus == FocusTerm && m.hasMOTDShortcut():
 		m.focus = FocusMOTD
 		m.motd.offset = 0

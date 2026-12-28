@@ -12,9 +12,8 @@ import (
 
 func (m Model) View() tea.View {
 	if m.focus == FocusOutput {
-		// Leave the alternate screen and mouse capture. Only the one-time
-		// transcript belongs in the outer terminal's scrollback.
-		return tea.NewView("")
+		// The last row can change before the next visit (e.g. a shell prompt).
+		return tea.NewView(m.outputLine)
 	}
 	rects := m.rects()
 	status := m.renderStatusBar(rects)
