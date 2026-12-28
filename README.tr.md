@@ -194,6 +194,8 @@ Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazd
 
 Alt çubukta **Ctrl+Q Quit** görüyorsan doğrudan **Ctrl+Q** ile çıkış isteyebilirsin. Fare açıksa **Quit**’e, ardından **Y Quit** veya **Cancel**’a tıkla.
 
+**Uzun çıktıyı kopyalamak için** komut satırında **Ctrl+G**’ye basıp bırak, ardından **c**’ye bas. shmate panelleri ve alt çubuğu gizler, ekrandaki kabuk çıktısını ve önceki en fazla 10.000 satırı terminalinin normal geçmişine aktarır. Terminalinin **Tümünü Seç** ve **Kopyala** kısayollarını kullan veya fareyle istediğin kısmı seç. **Esc** ile aynı kabuğa dön. Metin terminal geçmişinde kalır, dolayısıyla Tümünü Seç daha önceki komutları ve hassas bilgileri de kapsayabilir. shmate panoya dokunmaz.
+
 **tmux ve diğer programlarla kullanım** · Terminal odaktayken **Ctrl+B** ve **Ctrl+A** serbest. shmate ön planda başka bir program algıladığında **Ctrl+Q** ve terminalin ayrı ilettiği **Ctrl+rakam** tuşlarını da o programa bırakır. shmate menüsü için **Ctrl+G**’ye bir kez, içerideki programa Ctrl+G göndermek için iki kez bas. Normal kabuğa Ctrl+Q göndermek için **Ctrl+G** ardından **Ctrl+Q** kullan. Dışarıdaki bir program Ctrl+G’yi yakalıyorsa [ayarlardan](config.example.json) `shortcuts.menu` değerini kullanılmayan bir tuşa değiştir.
 
 **Ctrl+G** ardından bir tuşa bas veya panel adına tıkla. Files ve System sağda açılır. Ports, Disk ve Commands alt bölmeyi paylaşır.

@@ -29,6 +29,7 @@ const (
 	FocusQuitConfirm                  // Inline bottom-bar [y/N] quit confirmation
 	FocusHistory                      // Read-only terminal scrollback
 	FocusMOTD                         // Cached SSH login notice
+	FocusOutput                       // Plain text in the outer terminal
 )
 
 // Model is the root Bubble Tea model for shmate.

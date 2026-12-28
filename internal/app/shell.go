@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/cvt"
+	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 	"github.com/creack/pty"
@@ -151,4 +153,36 @@ func (s *shellSession) sendKey(msg tea.KeyPressMsg) {
 		return
 	}
 	s.screen.SendKey(key)
+}
+
+// Snapshot plain cells before the scrollback ring or the live grid changes.
+// The composed view also contains panels and only one page of terminal rows.
+func (s *shellSession) plainOutput() string {
+	var buf strings.Builder
+	writeLine := func(line uv.Line) {
+		var row strings.Builder
+		for i := range line {
+			cell := &line[i]
+			// Dropping the style of concealed text would reveal it.
+			if cell.Style.Attrs&uv.AttrConceal != 0 {
+				row.WriteString(strings.Repeat(" ", cell.Width))
+			} else {
+				row.WriteString(cell.Content)
+			}
+		}
+		buf.WriteString(strings.TrimRight(row.String(), " "))
+		buf.WriteByte('\n')
+	}
+	history := s.screen.Scrollback()
+	for i := range history.Len() {
+		writeLine(history.Line(i))
+	}
+	line := make(uv.Line, s.screen.Width())
+	for y := range s.screen.Height() {
+		for x := range line {
+			line[x] = *s.screen.CellAt(x, y)
+		}
+		writeLine(line)
+	}
+	return strings.TrimRight(buf.String(), "\n")
 }

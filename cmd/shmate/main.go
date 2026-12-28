@@ -49,6 +49,7 @@ func run(args ...string) error {
 
 Default keys:
   Ctrl+G             Open the panel menu. Esc returns.
+  Ctrl+G then c      Print shell output to terminal scrollback for copying. Esc returns.
   Ctrl+Q             Quit shmate at the shell prompt. In a panel, use q.
   Ctrl+G then q      Quit shmate while another program owns the terminal.
   Ctrl+G twice       Send Ctrl+G to the program in the terminal.

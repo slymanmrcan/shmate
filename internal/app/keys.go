@@ -12,6 +12,12 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	msg.Mod &^= tea.ModCapsLock | tea.ModNumLock | tea.ModScrollLock
 	digit := msg.Mod == tea.ModCtrl && msg.Code >= '0' && msg.Code <= '9'
 	key := msg.String()
+	if m.focus == FocusOutput {
+		if key == "esc" || key == "q" {
+			m.focus = FocusTerm
+		}
+		return nil
+	}
 	// A job can start or stop without printing anything between keystrokes.
 	if m.focus == FocusTerm && m.shell != nil && (digit || key == "ctrl+q") {
 		m.foregroundJob = m.shell.hasForegroundJob()
@@ -119,6 +125,20 @@ func (m Model) programFocused() bool {
 	return m.focus == FocusTerm && m.shell != nil && (m.foregroundJob || m.shell.screen.IsAltScreen())
 }
 
+// Keep existing custom menu bindings in preference to built-in shortcuts.
+func (m Model) menuKeyAvailable(key string) bool {
+	for _, bound := range m.shortcuts {
+		if bound == key {
+			return false
+		}
+	}
+	return true
+}
+
+func (m Model) hasOutputShortcut() bool {
+	return m.shell != nil && !m.shell.screen.IsAltScreen() && m.menuKeyAvailable("c")
+}
+
 func (m Model) quickQuitEnabled() bool {
 	return m.shortcuts["quit"] == "q" && m.shortcuts["menu"] != "ctrl+q" && !m.programFocused()
 }
@@ -142,7 +162,7 @@ func (m *Model) activateControl(action string) {
 func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 	r := m.rects()
 	x, y := msg.X, msg.Y
-	if !m.mouse || r.Narrow || msg.Button != tea.MouseLeft || msg.Mod != 0 ||
+	if !m.mouse || r.Narrow || m.focus == FocusOutput || msg.Button != tea.MouseLeft || msg.Mod != 0 ||
 		x < 0 || x >= m.width || y < 0 || y >= m.height {
 		return nil
 	}
@@ -301,6 +321,13 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 		// Repeat the prefix to send it literally. Ctrl+Q can resume output.
 		m.shell.sendKey(msg)
 		return nil
+	case key == "c" && m.focus == FocusTerm && m.hasOutputShortcut():
+		text := m.shell.plainOutput()
+		if text == "" {
+			return nil
+		}
+		m.focus = FocusOutput
+		return tea.Println(text)
 	case key == "m" && m.focus == FocusTerm && m.hasMOTDShortcut():
 		m.focus = FocusMOTD
 		m.motd.offset = 0

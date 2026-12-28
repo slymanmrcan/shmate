@@ -17,7 +17,7 @@ func press(m Model, keys ...string) Model {
 	for _, key := range keys {
 		msg := tea.KeyPressMsg{Code: []rune(key)[0], Text: key}
 		switch key {
-		case "^G", "^O", "^Q":
+		case "^A", "^C", "^G", "^O", "^Q":
 			msg = tea.KeyPressMsg{Code: rune(key[1] - 'A' + 'a'), Mod: tea.ModCtrl}
 		case "Shift+Tab":
 			msg = tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}

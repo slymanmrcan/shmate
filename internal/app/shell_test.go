@@ -35,7 +35,7 @@ func TestReadOnlyModesNeverStartShell(t *testing.T) {
 			t.Fatalf("expected the startup directory, got %+v", d)
 		}
 		next, _ := m.Update(d)
-		m = press(next.(Model), "e", "x", "i", "t", "Enter", "^G", "^G", "^G", "[")
+		m = press(next.(Model), "e", "x", "i", "t", "Enter", "^G", "^G", "^G", "[", "^G", "c")
 		next, cmd := m.Update(tea.PasteMsg{Content: "echo should-not-run\n"})
 		m = next.(Model)
 		if cmd != nil || m.shell != nil || m.focus != FocusTerm || m.View().Cursor != nil {
@@ -271,6 +271,70 @@ func TestScrollback(t *testing.T) {
 	m = press(m, "Esc")
 	if view := m.View(); view.Cursor == nil || !strings.Contains(view.Content, "$ editing") {
 		t.Fatal("returning to live output lost the prompt")
+	}
+}
+
+func TestPlainOutput(t *testing.T) {
+	m := resize(NewModel(), 80, 24)
+	r := m.rects().Term
+	screen := cvt.NewEmulator(r.W, r.H)
+	defer screen.Close()
+	m.shell = &shellSession{screen: screen}
+	sent := make(chan string, 1)
+	go func() {
+		data, _ := io.ReadAll(screen)
+		sent <- string(data)
+	}()
+	// Exercise both the oldest retained row in a wrapped ring and the live prompt.
+	screen.SetScrollbackSize(2048)
+	lines := strings.Repeat("  İstanbul 界\r\n", 2048+r.H-4)
+	_, _ = screen.WriteString("discarded\r\n\x1b[32mfirst\x1b[8mhidden\x1b[0m\r\n" + lines + "\r\nlast\x1b[8m界\x1b[28m!\r\n$ editing")
+	want := "first\n" + strings.ReplaceAll(lines, "\r\n", "\n") + "\nlast  !\n$ editing"
+	m = press(m, "^A", "^C", "^G")
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	m = next.(Model)
+	if v := m.View(); v.AltScreen || v.MouseMode != tea.MouseModeNone || v.Content != "" || v.Cursor != nil {
+		t.Fatal("plain output should leave selection and scrollback to the outer terminal")
+	}
+	next, _ = m.Update(shellOutput{data: []byte("\r\nnew output")})
+	if cmd == nil || cmd() != tea.Println(want)() {
+		t.Fatal("expected one plain snapshot of all retained rows without later output or panels")
+	}
+	m = press(next.(Model), "^A", "^C", "Enter", "c")
+	next, _ = m.Update(tea.PasteMsg{Content: "ignored"})
+	m = press(next.(Model), "Esc")
+	if v := m.View(); !v.AltScreen || v.MouseMode == tea.MouseModeNone || m.focus != FocusTerm ||
+		m.rects().Term != r || !strings.Contains(v.Content, "new output") {
+		t.Fatal("Esc should restore the live terminal and its panels")
+	}
+	screen.Close()
+	if got := <-sent; got != "\x01\x03" {
+		t.Fatalf("only the shell's Ctrl+A and Ctrl+C should reach the PTY, got %q", got)
+	}
+}
+
+func TestPlainOutputShortcut(t *testing.T) {
+	m := resize(NewModel(), 80, 24)
+	r := m.rects().Term
+	screen := cvt.NewEmulator(r.W, r.H)
+	defer screen.Close()
+	m.shell = &shellSession{screen: screen}
+	m.motd.text = "Welcome"
+	if !strings.Contains(ansi.Strip(press(m, "^G").View().Content), "c Copy") {
+		t.Fatal("missing copy shortcut alongside the login notice")
+	}
+	if press(m, "^G", "c").focus != FocusTerm {
+		t.Fatal("empty output should leave the live shell visible")
+	}
+	_, _ = screen.WriteString("shell prompt")
+	_, _ = screen.WriteString("\x1b[?1049h")
+	if press(m, "^G", "c").focus != FocusTerm {
+		t.Fatal("a full-screen application must not expose shell history")
+	}
+	_, _ = screen.WriteString("\x1b[?1049l")
+	m.shortcuts["files"] = "c"
+	if press(m, "^G", "c").filesOpen || strings.Contains(ansi.Strip(m.View().Content), "Plain output") {
+		t.Fatal("copy shortcut shadowed a configured binding")
 	}
 }
 

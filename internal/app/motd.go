@@ -63,15 +63,6 @@ func (m *Model) showMOTD(root, home string) {
 	}
 }
 
-// Keep existing custom menu bindings in preference to the MOTD shortcut.
 func (m Model) hasMOTDShortcut() bool {
-	if m.motd.text == "" {
-		return false
-	}
-	for _, key := range m.shortcuts {
-		if key == "m" {
-			return false
-		}
-	}
-	return true
+	return m.motd.text != "" && m.menuKeyAvailable("m")
 }

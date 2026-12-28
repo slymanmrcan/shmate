@@ -65,6 +65,9 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		label = m.theme.Warn.Render(menu) + "  " + m.theme.Bold.Render("Next key")
 		if w >= 48 && !m.readOnly() && m.canUsePanels() {
 			hints = append(hints, hint(m.shortcuts["history"], "History"))
+			if m.returnFocus == FocusTerm && m.hasOutputShortcut() {
+				hints = append(hints, hint("c", "Copy"))
+			}
 			if m.hasMOTDShortcut() {
 				hints = append(hints, hint("m", "MOTD"))
 			}
@@ -165,6 +168,9 @@ func (m Model) renderTerminalBar(w int, quit statusControl) string {
 			focus = "Tab"
 		}
 		bottom += line(b.Bottom) + " " + m.hint(focus, "to focus a panel") + "   " + m.hint("Esc", "to return") + " "
+	}
+	if !m.programFocused() && m.hasOutputShortcut() {
+		bottom += line(b.Bottom) + " " + m.hint(m.menuLabel()+" c", "Plain output") + " "
 	}
 	bottom += line(strings.Repeat(b.Bottom, w-lipgloss.Width(bottom)-1) + b.BottomRight)
 	return m.statusTop(top, quit) + "\n" + m.renderPanelRow(w) + "\n" + bottom
@@ -340,6 +346,9 @@ func (m Model) renderPanelMenu(rects LayoutRects, quit statusControl) string {
 	}
 	if m.returnFocus == FocusTerm && m.hasMOTDShortcut() {
 		actions = append(actions, m.hint("m", "MOTD"))
+	}
+	if m.returnFocus == FocusTerm && m.hasOutputShortcut() {
+		actions = append(actions, m.hint("c", "Copy"))
 	}
 	keys := strings.Join(actions, "  ")
 	bottom := line(b.BottomLeft+b.Bottom) + " " + keys + " " + line(strings.Repeat(b.Bottom, w-lipgloss.Width(keys)-5)+b.BottomRight)
