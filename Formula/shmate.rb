@@ -1,28 +1,28 @@
 class Shmate < Formula
   desc "Terminal panels for files, ports and system stats in an SSH session"
   homepage "https://slymanmrcan.github.io/shmate/"
-  version "1.2.6"
+  version "1.2.7"
   license "MIT"
 
   on_macos do
     on_arm do
       url "https://github.com/slymanmrcan/shmate/releases/download/v#{version}/shmate-darwin-arm64.tar.gz"
-      sha256 "12d7ad3eeea19a9dbbec59a0b4a9fbac6b7adc9b486db9159c140057ea9650df"
+      sha256 "57dced956ad37a5af807f63b9da81757b029025480b2b27c58966317f315a583"
     end
     on_intel do
       url "https://github.com/slymanmrcan/shmate/releases/download/v#{version}/shmate-darwin-amd64.tar.gz"
-      sha256 "94e645ddfa7b60506357fcd3c5fa95962536f9076d2c3964f94d33e6b18c9d9a"
+      sha256 "9b2501fb4921ab7855a66e67f490e3ae543f54531bf67c370b79ba20e8c981c8"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/slymanmrcan/shmate/releases/download/v#{version}/shmate-linux-arm64.tar.gz"
-      sha256 "9a043d118337f2b9ca230f95a09b8828ad38c2655a6835b800cac4d9f6324062"
+      sha256 "9ce953a7ff52ab4e673fad2dce74903b7e43e73bbcd181d5b6e732c185a4e1c8"
     end
     on_intel do
       url "https://github.com/slymanmrcan/shmate/releases/download/v#{version}/shmate-linux-amd64.tar.gz"
-      sha256 "09c9cbb9185fa647abce5648178c1e19e9013b23c986de15c0e59abf4e58f882"
+      sha256 "6b1b301580a4a3c9818420260bbedd04ef27c80528fb3c3ff190fe9a6b4d7f5a"
     end
   end
 
