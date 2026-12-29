@@ -64,6 +64,10 @@ func (m Model) panelHeading(kind PanelKind, focused bool, width int) string {
 func (m Model) drawerTabs(focused bool) (string, []statusControl) {
 	var title strings.Builder
 	var tabs []statusControl
+	width := m.rects().Bottom.W
+	if m.panelOnly && width < 23 {
+		return m.panelTitle(m.bottom).Reverse(true).Render(m.bottom.Label()), nil
+	}
 	end := 1 // left padding
 	for _, tab := range []struct {
 		kind  PanelKind
@@ -72,11 +76,17 @@ func (m Model) drawerTabs(focused bool) (string, []statusControl) {
 		kind := tab.kind
 		name := panelNames[kind]
 		text := m.theme.Muted.Render(name.menu)
-		if kind == m.bottom {
-			edge := m.panelTitle(kind).Render
-			text = edge("[") + m.panelHeading(kind, focused, m.rects().Bottom.W) + edge("]")
-		}
 		start := tab.start
+		if m.panelOnly && width < 42 {
+			start = 1
+			text = m.theme.Muted.Render(name.title)
+			if kind == m.bottom {
+				text = m.panelTitle(kind).Reverse(true).Render("[" + name.title + "]")
+			}
+		} else if kind == m.bottom {
+			edge := m.panelTitle(kind).Render
+			text = edge("[") + m.panelHeading(kind, focused, width) + edge("]")
+		}
 		if kind != PanelPorts {
 			start = max(start, end+1)
 		}
@@ -98,7 +108,9 @@ func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 		state = "..."
 	}
 	action := m.theme.KeyHint.Render("[" + m.theme.Glyphs.Err + "]")
-	if !m.mouse {
+	if m.panelOnly {
+		action = m.theme.Muted.Render(state)
+	} else if !m.mouse {
 		action = m.hint(m.menuLabel()+" "+m.shortcuts[panelNames[kind].action], "Close")
 	}
 	var title string
@@ -107,7 +119,7 @@ func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 	} else {
 		title = m.panelHeading(kind, focused, innerW-lipgloss.Width(action)-len(state)-3)
 	}
-	if lipgloss.Width(title)+lipgloss.Width(action)+len(state)+3 <= innerW {
+	if !m.panelOnly && lipgloss.Width(title)+lipgloss.Width(action)+len(state)+3 <= innerW {
 		action = m.theme.Muted.Render(state+"  ") + action
 	}
 	timer, interval := kind, systemInterval
@@ -208,6 +220,9 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 			metric("CPU", fmt.Sprintf("%d logical", runtime.NumCPU()), m.system.cpu, m.cpuHistory, m.theme.OK),
 			metric("RAM", m.system.memory, m.system.ram, m.ramHistory, m.theme.Info),
 		)
+		if m.panelOnly {
+			rows = append(rows, metric("DISK", "", m.directory.usedPercent(), nil, m.theme.Accent))
+		}
 		if h >= 12 {
 			rows = append(rows, m.theme.RepeatH(w, false))
 		}
@@ -400,19 +415,22 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 	top, first, count := m.listWindow(PanelPorts, h, focused)
 	const endpointWidth = 28
 	if top > 0 && !m.ports.partial {
-		header := m.justifyLine("  TYPE  PID / PROCESS", m.justifyLine("SCOPE", "ADDRESS", endpointWidth), w)
+		header := m.justifyLine("  TYPE", "ADDRESS", w)
+		if w >= 51 {
+			header = m.justifyLine("  TYPE  PID / PROCESS", m.justifyLine("SCOPE", "ADDRESS", endpointWidth), w)
+		}
 		lines = append(lines, m.theme.Muted.Render(header))
 	}
 	sel := m.selectedRow[PanelPorts]
 	for i := first; i < min(first+count, len(m.ports.rows)); i++ {
 		row := m.ports.rows[i]
+		proto := fmt.Sprintf("%-4s", row.proto)
 		local := row.local.String()
-		if width := max(1, w-len(row.proto)-3); len(local) > width {
+		if width := max(1, w-len(proto)-3); len(local) > width {
 			// Clip the address, keeping the port number readable.
 			local = m.theme.Glyphs.Ellipsis + local[len(local)-width+1:]
 		}
 		selected := focused && i == sel
-		proto := fmt.Sprintf("%-4s", row.proto)
 		right := local
 		if w >= 51 && len(local) <= w-30 {
 			scope, _ := row.bindScope()

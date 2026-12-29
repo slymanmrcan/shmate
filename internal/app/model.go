@@ -40,6 +40,8 @@ type Model struct {
 	Mode Mode
 
 	panelLayout
+	panelOnly       bool
+	panelShellPID   int // login shell to follow in a separate, read-only terminal
 	startup         panelLayout
 	shortcuts       map[string]string
 	directShortcuts map[string]string
@@ -110,6 +112,24 @@ func NewModel() Model {
 	}
 }
 
+// SetPanelView configures a read-only split after loading the user's settings.
+// The caller owns the login shell. No PTY is created for these panels.
+func (m *Model) SetPanelView(side string, shellPID int) {
+	m.Mode = ModeSafe
+	m.panelOnly, m.panelShellPID = true, shellPID
+	m.focus = FocusPanel
+	if side == "bottom" {
+		m.panelLayout = panelLayout{bottom: m.startup.bottom}
+		if m.bottom == 0 {
+			m.bottom = PanelPorts
+		}
+		m.activePanel = m.bottom
+		return
+	}
+	m.panelLayout = panelLayout{filesOpen: true, systemOpen: true}
+	m.activePanel = PanelFiles
+}
+
 func (m Model) readOnly() bool { return m.Mode != ModeInteractive }
 
 func (m Model) Init() tea.Cmd {
@@ -123,6 +143,15 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) rects() LayoutRects {
+	if m.panelOnly {
+		w, h := max(1, m.width), max(1, m.height)
+		if m.bottom != 0 {
+			return LayoutRects{Bottom: Rect{w, h}}
+		}
+		// System has a fixed list of metrics. Give extra rows to Files.
+		system := min(12, h/2)
+		return LayoutRects{Files: Rect{w, h - system}, System: Rect{w, system}}
+	}
 	return ComputeLayout(m.width, m.height, !m.zen && m.filesOpen, !m.zen && m.systemOpen, !m.zen && m.bottom != 0)
 }
 

@@ -16,19 +16,23 @@ func (m Model) View() tea.View {
 		return tea.NewView(m.outputLine)
 	}
 	rects := m.rects()
-	status := m.renderStatusBar(rects)
-	view := tea.NewView(status)
+	view := tea.NewView("")
 	view.AltScreen = true
 	if m.mouse && !rects.Narrow {
 		view.MouseMode = tea.MouseModeCellMotion
 	}
+	if m.panelOnly {
+		view.Content = m.renderPanelView(rects)
+		return view
+	}
+	view.Content = m.renderStatusBar(rects)
 	if m.height <= 1 {
 		return view
 	}
 	if m.focus == FocusPrefix {
 		m.focus = m.returnFocus
 	}
-	view.Content = lipgloss.JoinVertical(lipgloss.Left, m.renderBody(rects), status)
+	view.Content = lipgloss.JoinVertical(lipgloss.Left, m.renderBody(rects), view.Content)
 	if m.shell != nil && m.focus == FocusTerm && !m.shell.screen.CursorHidden() {
 		pos := m.shell.screen.CursorPosition()
 		style, blink := m.shell.screen.CursorStyle()
@@ -37,6 +41,20 @@ func (m Model) View() tea.View {
 		view.Cursor.Blink = blink
 	}
 	return view
+}
+
+func (m Model) renderPanelView(r LayoutRects) string {
+	if m.focus == FocusQuitConfirm {
+		return m.truncate(m.theme.Warn.Render("Close split? [y/N]"), m.width)
+	}
+	if m.width < 16 || m.height < 2 {
+		return clipBox(m.truncate(m.activePanel.Label(), m.width), max(1, m.width), max(1, m.height))
+	}
+	if m.bottom != 0 {
+		return m.renderSplitPane(m.bottom, r.Bottom, true)
+	}
+	return m.renderSplitPane(PanelFiles, r.Files, m.activePanel == PanelFiles) + "\n" +
+		m.renderSplitPane(PanelSys, r.System, m.activePanel == PanelSys)
 }
 
 func (m Model) renderBody(r LayoutRects) string {

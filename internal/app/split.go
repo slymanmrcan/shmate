@@ -44,6 +44,11 @@ func (m *Model) nextPanel(step int) {
 		} else if kind < PanelFiles {
 			kind = PanelCmds
 		}
+		// A separate drawer cycles through tabs instead of leaving its split.
+		if m.panelOnly && m.bottom != 0 && kind >= PanelPorts {
+			m.openPanel(kind)
+			return
+		}
 		if visible[kind] {
 			m.activePanel = kind
 			return

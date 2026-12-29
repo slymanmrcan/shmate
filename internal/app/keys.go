@@ -86,7 +86,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.handlePrefixKey(msg)
 	case FocusTerm, FocusPanel:
 		switch {
-		case key == m.shortcuts["menu"]:
+		case !m.panelOnly && key == m.shortcuts["menu"]:
 			m.openMenu()
 		case m.focus == FocusPanel || m.readOnly():
 			if key == m.shortcuts["refresh"] {
@@ -151,6 +151,10 @@ func (m Model) canUsePanels() bool {
 
 // Direct shortcuts and clicks use the same actions as the keyboard menu.
 func (m *Model) activateControl(action string) {
+	if m.panelOnly {
+		m.handlePanelKey(m.shortcuts[action])
+		return
+	}
 	if m.focus == FocusPrefix {
 		m.focus = m.returnFocus
 	}
@@ -169,7 +173,7 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 		return nil
 	}
 	if m.focus == FocusQuitConfirm {
-		if y == m.height-2 {
+		if !m.panelOnly && y == m.height-2 {
 			yes, cancel := m.confirmControls(r.Status.W)
 			switch {
 			case yes.contains(x):
@@ -180,7 +184,7 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 		}
 		return nil
 	}
-	if y == m.height-3 && m.quitControl(r.Status.W).contains(x) {
+	if r.Status.H > 0 && y == m.height-3 && m.quitControl(r.Status.W).contains(x) {
 		return m.requestQuit()
 	}
 	if !m.canUsePanels() {
@@ -199,15 +203,16 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 		m.focus = FocusTerm
 		return nil
 	}
-	// The close button occupies three cells before the right padding.
+	// Anchor hit boxes to the outer edges, also when no shell is drawn.
+	bodyHeight := m.height - r.Status.H
 	for _, pane := range []struct {
 		kind      PanelKind
 		rect      Rect
 		left, top int
 	}{
-		{PanelFiles, r.Files, r.Term.W + 1, 0},
-		{PanelSys, r.System, r.Term.W + 1, m.height - r.Status.H - r.System.H},
-		{m.bottom, r.Bottom, 0, r.Term.H + 1},
+		{PanelFiles, r.Files, m.width - r.Files.W, 0},
+		{PanelSys, r.System, m.width - r.System.W, bodyHeight - r.System.H},
+		{m.bottom, r.Bottom, 0, bodyHeight - r.Bottom.H},
 	} {
 		right := pane.left + pane.rect.W
 		if pane.rect.W == 0 || y < pane.top || y >= pane.top+pane.rect.H || x <= pane.left || x >= right-1 {
@@ -226,7 +231,7 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 			}
 			return nil
 		}
-		if x >= right-4 {
+		if !m.panelOnly && x >= right-4 {
 			m.activateControl(panelNames[pane.kind].action)
 			return nil
 		}
@@ -255,11 +260,12 @@ func (m *Model) handleWheel(msg tea.MouseWheelMsg) {
 	r := m.rects()
 	switch m.activePanel {
 	case PanelFiles:
-		if msg.X <= r.Term.W || msg.Y < 0 || msg.Y >= r.Files.H {
+		if msg.X < m.width-r.Files.W || msg.Y < 0 || msg.Y >= r.Files.H {
 			return
 		}
 	case PanelPorts, PanelCmds:
-		if msg.X >= r.Bottom.W || msg.Y <= r.Term.H || msg.Y > r.Term.H+r.Bottom.H {
+		end := m.height - r.Status.H
+		if msg.X >= r.Bottom.W || msg.Y < end-r.Bottom.H || msg.Y >= end {
 			return
 		}
 	default:
@@ -388,8 +394,22 @@ func (m *Model) handleLayoutKey(key string) {
 
 func (m *Model) handlePanelKey(key string) {
 	if kind, ok := m.panelShortcut(key); ok {
+		if m.panelOnly && (kind >= PanelPorts) != (m.bottom != 0) {
+			return
+		}
 		m.openPanel(kind)
 		return
+	}
+	if m.panelOnly {
+		// A native split has no shell to focus and must keep a panel visible.
+		switch key {
+		case "esc", "ctrl+c", m.shortcuts["close"]:
+			return
+		case "left":
+			key = "shift+tab"
+		case "right":
+			key = "tab"
+		}
 	}
 	switch key {
 	case "esc", "ctrl+c":

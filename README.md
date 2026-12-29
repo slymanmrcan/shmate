@@ -188,6 +188,20 @@ Interactive mode starts a new login shell using `$SHELL` or `/bin/sh`. Typed and
 
 Both `--safe` and `--production` show the startup directory, ignore pasted input and start no shell or PTY. **PROD** is a label you select manually. Press **r** to refresh, **Tab** to focus a panel, **Esc** to return and **q** then **Y** to exit.
 
+## Copy with panels open in Ghostty
+
+On a Mac with Ghostty 1.4 and OpenSSH supporting `Match sessiontype`, the main terminal keeps its own scrollback. Files and System run on the right, with Ports, Disk and Commands below the shell. With the shell focused, **⌘A → ⌘C** selects and copies that terminal’s text, which can include earlier commands.
+
+**One-time setup.** Install this build at a stable path on the Mac and at `~/.local/bin/shmate` on the Linux host. Run this on the Mac with your usual SSH alias or address, omitting the username.
+
+```sh
+shmate --enable-ghostty myserver
+```
+
+Connect as usual with `ssh myserver` or `ssh user@myserver`. macOS may ask for permission to control Ghostty the first time. Files follows `cd` in that login. Click the bottom tabs or use **Tab** inside their split. Panel shortcuts only apply in the focused split. Both splits are read-only and file previews are disabled. Leaving the shell with `exit` closes its panels.
+
+Undo on the Mac with `shmate --disable-ghostty myserver`. These options manage the shmate rule for the given name in `~/.ssh/config`. The server’s `--enable-ssh` hook is optional and skipped for this login. The Linux host needs Bash or Zsh, OpenSSH allowing three sessions per connection and access to the same user’s shell directory through `/proc`. See [SSH settings and limitations](SECURITY.md#native-ghostty-splits).
+
 ## Keyboard
 
 **To quit**, press **Ctrl+G**, release, then press **q** and **y**. In a panel or read-only mode, press **q** then **y**. **Esc** or **Enter** cancels. If shmate started automatically on SSH login, quitting returns you to your original shell.

@@ -12,6 +12,15 @@ import (
 )
 
 func main() {
+	// OpenSSH Match exec only uses the exit status.
+	if len(os.Args) == 2 && os.Args[1] == "ghostty-check" {
+		if socket := ghosttySocket(); socket == "" {
+			os.Exit(1)
+		} else if _, err := os.Lstat(socket); !os.IsNotExist(err) {
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(os.Args[1:]...); err != nil {
 		fmt.Fprintf(os.Stderr, "shmate: %v\n", err)
 		os.Exit(1)
@@ -38,6 +47,7 @@ func parseMode(args []string) (app.Mode, error) {
 func run(args ...string) error {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Println(`Usage: shmate [--safe | --production | --enable-ssh | --disable-ssh | --version | update]
+       shmate --enable-ghostty HOST | --disable-ghostty HOST
 
   shmate               Open an interactive login shell with panels.
   shmate --safe        View read-only panels without starting a shell.
@@ -46,6 +56,9 @@ func run(args ...string) error {
   shmate update        Check GitHub and install a newer stable release.
   shmate --enable-ssh  Start on interactive SSH logins for this Bash or Zsh user.
   shmate --disable-ssh Remove the SSH startup block from the login profile.
+  shmate --enable-ghostty HOST   Enable native SSH splits for one host on macOS.
+  shmate --disable-ghostty HOST  Remove that host's native split rule.
+  shmate --panel right|bottom    Read-only split for a shared Linux SSH login.
 
 Default keys:
   Ctrl+G             Open the panel menu. Esc returns.
@@ -65,6 +78,20 @@ Default keys:
 	}
 	if len(args) == 1 && (args[0] == "--enable-ssh" || args[0] == "--disable-ssh") {
 		return configureSSH(args[0] == "--enable-ssh")
+	}
+	if len(args) == 2 && (args[0] == "--enable-ghostty" || args[0] == "--disable-ghostty") {
+		return configureGhostty(args[1], args[0] == "--enable-ghostty")
+	}
+	if len(args) == 1 && args[0] == "ghostty-split" {
+		return splitGhostty()
+	}
+	if len(args) == 2 && (args[1] == "right" || args[1] == "bottom") {
+		switch args[0] {
+		case "panel":
+			return connectPanel(args[1])
+		case "--panel":
+			return runPanel(args[1])
+		}
 	}
 	mode, err := parseMode(args)
 	if err != nil {

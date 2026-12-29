@@ -188,6 +188,20 @@ Etkileşimli mod `$SHELL` veya `/bin/sh` ile yeni bir giriş kabuğu açar. Yazd
 
 `--safe` ve `--production` başlangıç dizinini gösterir, yapıştırılan metni yok sayar ve kabuk veya PTY açmaz. **PROD** etiketini sen seçersin. **r** ile yenile, **Tab** ile panele geç, **Esc** ile özete dön. **q** ardından **Y** ile çık.
 
+## Ghostty’de paneller açıkken kopyalama
+
+Mac’te Ghostty 1.4 ve `Match sessiontype` destekleyen OpenSSH ile ana terminal kendi geçmişini korur. Sağdaki Files ve System ile alttaki Ports, Disk ve Commands ayrı bölmelerde çalışır. Ana terminal odaktayken **⌘A → ⌘C** (PC klavyesinde **Win+A → Win+C**) o bölmenin metnini kopyalar. Geçmişteki eski komutlar da seçime girebilir.
+
+**Bir kez ayarla.** Bu sürümü Mac’te kalıcı bir konuma ve Linux sunucuda `~/.local/bin/shmate` yoluna kur. Mac’te aşağıdaki komutta `sunucum` yerine normalde yazdığın SSH adını veya adresini, kullanıcı kısmı olmadan kullan.
+
+```sh
+shmate --enable-ghostty sunucum
+```
+
+Sonrasında her zamanki `ssh sunucum` veya `ssh kullanıcı@sunucum` yeterli. macOS ilk seferde Ghostty’yi yönetmek için izin isteyebilir. Ana kabukta `cd` yaptığında Files dizini izler. Alt bölmedeki sekmelere tıkla veya o bölmede **Tab** kullan. Panel kısayolları sadece ilgili bölme odaktayken çalışır. Paneller salt okunurdur, dosya önizlemesi kapalıdır. `exit` ile kabuktan çıkınca iki panel de kapanır.
+
+Mac’te geri almak için `shmate --disable-ghostty sunucum` çalıştır. Bu seçenekler yalnızca seçilen ad için `~/.ssh/config` dosyasındaki shmate kuralını yönetir. Sunucudaki `--enable-ssh` ayarı gerekmez. Varsa bu girişte atlanır. Linux’ta Bash veya Zsh, aynı bağlantıda üç oturuma izin veren OpenSSH ve aynı kullanıcının kabuk dizinine erişebilen `/proc` gerekir. [SSH ayarları ve sınırlar](SECURITY.md#native-ghostty-splits).
+
 ## Kısayollar
 
 **Çıkmak için** **Ctrl+G**’ye basıp bırak, ardından **q** ve **y** tuşlarına bas. Panelde veya salt okunur modda **q** ve **y** yeterli. **Esc** veya **Enter** çıkışı iptal eder. SSH girişinde otomatik açıldıysa shmate kapanınca ilk kabuğuna dönersin.

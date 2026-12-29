@@ -52,14 +52,15 @@ func (m *Model) refreshDirectory() tea.Cmd {
 		return nil
 	}
 	m.dirLoading = true
-	if m.readOnly() {
-		// The read-only view has no shell PID to inspect.
+	pid := m.panelShellPID
+	if !m.readOnly() {
+		pid = m.shell.cmd.Process.Pid
+	} else if pid == 0 {
 		return func() tea.Msg {
 			path, _ := os.Getwd()
 			return readDirectory(path, files)
 		}
 	}
-	pid := m.shell.cmd.Process.Pid
 	previous := m.directory.rawPath
 	return func() tea.Msg {
 		path := shellDirectory(pid)

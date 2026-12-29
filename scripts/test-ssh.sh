@@ -164,4 +164,36 @@ wait_for 'Quit shmate?'
 mux send-keys Y
 wait_for 'SSH terminal restored'
 [ ! -e "$work/sentinel" ]
+
+# Simulate the three native Ghostty terminals using independent tmux panes.
+# Share one authenticated transport and require the login to own its PTY.
+login=$(mux new-window -P -F '#{pane_id}' -n native env TERM=xterm-256color \
+    ssh -tt -F /dev/null -M -S "$work/control" -o BatchMode=yes \
+    -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
+    -o IdentitiesOnly=yes -o IdentityAgent=none -i "$work/client" -p "$port" 127.0.0.1 \
+    'exec env SHMATE_DISABLE=1 "$SHELL" -il')
+mux send-keys "printf 'native-%s\\n' ready" Enter
+wait_for 'native-ready'
+mux split-window -h -l 40 -t "$login" env TERM=xterm-256color \
+    ssh -tt -F /dev/null -S "$work/control" -o ProxyCommand=false shmate.invalid \
+    "exec ${work##*/}/shmate --panel right"
+wait_for 'FILES'
+wait_for 'RAM'
+mux send-keys -t "$login" "cd ${work##*/}/fixture" Enter
+wait_for 'panel-check.txt'
+mux split-window -v -l 9 -t "$login" env TERM=xterm-256color \
+    ssh -tt -F /dev/null -S "$work/control" -o ProxyCommand=false shmate.invalid \
+    "exec ${work##*/}/shmate --panel bottom"
+wait_for 'PORTS'
+wait_for "127.0.0.1:$port"
+if mux capture-pane -p -t "$login" | grep -Eq 'FILES|PORTS|panel-check.txt|Ctrl\+G'; then
+    echo "Panel text appeared in the SSH shell" >&2
+    exit 1
+fi
+mux send-keys -t "$login" 'exit' Enter
+for attempt in $(seq 1 50); do
+    [ -S "$work/control" ] || break
+    sleep .1
+done
+[ ! -S "$work/control" ] || { echo "Panels kept the login alive" >&2; exit 1; }
 echo 'SSH tests passed'
