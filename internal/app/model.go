@@ -47,7 +47,7 @@ type Model struct {
 	directShortcuts map[string]string
 	ctrlDigits      bool
 	foregroundJob   bool
-	mouse           bool
+	mouse           *bool // nil lets the terminal handle selection while the shell has focus
 	confirmQuit     bool
 	zen             bool
 	focus           FocusMode
@@ -99,7 +99,6 @@ func NewModel() Model {
 		startup:         startup,
 		shortcuts:       defaultShortcuts(),
 		directShortcuts: defaultDirectShortcuts(),
-		mouse:           true,
 		confirmQuit:     true,
 		focus:           FocusTerm,
 		activePanel:     PanelFiles,
@@ -131,6 +130,26 @@ func (m *Model) SetPanelView(side string, shellPID int) {
 }
 
 func (m Model) readOnly() bool { return m.Mode != ModeInteractive }
+
+// Mouse reporting takes over the entire terminal, including drags over the
+// shell. By default only capture it while using the dashboard controls.
+func (m Model) capturesMouse() bool {
+	if m.focus == FocusOutput || m.rects().Narrow {
+		return false
+	}
+	if m.mouse != nil {
+		return *m.mouse
+	}
+	return m.readOnly() || m.focus == FocusPrefix || m.focus == FocusPanel || m.focus == FocusQuitConfirm
+}
+
+// The menu changes the controls but keeps the underlying pane visible.
+func (m Model) bodyFocus() FocusMode {
+	if m.focus == FocusPrefix {
+		return m.returnFocus
+	}
+	return m.focus
+}
 
 func (m Model) Init() tea.Cmd {
 	if m.readOnly() {

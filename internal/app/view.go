@@ -18,7 +18,7 @@ func (m Model) View() tea.View {
 	rects := m.rects()
 	view := tea.NewView("")
 	view.AltScreen = true
-	if m.mouse && !rects.Narrow {
+	if m.capturesMouse() {
 		view.MouseMode = tea.MouseModeCellMotion
 	}
 	if m.panelOnly {
@@ -29,11 +29,8 @@ func (m Model) View() tea.View {
 	if m.height <= 1 {
 		return view
 	}
-	if m.focus == FocusPrefix {
-		m.focus = m.returnFocus
-	}
 	view.Content = lipgloss.JoinVertical(lipgloss.Left, m.renderBody(rects), view.Content)
-	if m.shell != nil && m.focus == FocusTerm && !m.shell.screen.CursorHidden() {
+	if m.shell != nil && m.bodyFocus() == FocusTerm && !m.shell.screen.CursorHidden() {
 		pos := m.shell.screen.CursorPosition()
 		style, blink := m.shell.screen.CursorStyle()
 		view.Cursor = tea.NewCursor(pos.X, pos.Y)
@@ -60,7 +57,7 @@ func (m Model) renderPanelView(r LayoutRects) string {
 func (m Model) renderBody(r LayoutRects) string {
 	left := m.renderTerminal(r.Term)
 	active := func(kind PanelKind) bool {
-		return m.focus == FocusPanel && m.activePanel == kind
+		return m.bodyFocus() == FocusPanel && m.activePanel == kind
 	}
 	if r.Bottom.H > 0 {
 		focused := active(m.bottom)
@@ -131,7 +128,7 @@ func (m Model) renderTerminal(r Rect) string {
 	if m.shell == nil {
 		return clipBox("", r.W, r.H)
 	}
-	if m.focus == FocusMOTD || m.focus == FocusQuitConfirm && m.returnFocus == FocusMOTD {
+	if m.bodyFocus() == FocusMOTD || m.focus == FocusQuitConfirm && m.returnFocus == FocusMOTD {
 		start := m.motd.offset
 		end := min(start+r.H, len(m.motd.lines))
 		return clipBox(strings.Join(m.motd.lines[start:end], "\n"), r.W, r.H)

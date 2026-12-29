@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/cvt"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
 )
@@ -260,7 +261,7 @@ func TestScrollback(t *testing.T) {
 	m.shell = &shellSession{screen: screen}
 	_, _ = screen.WriteString("oldest\r\n" + strings.Repeat("output\r\n", m.rects().Term.H+2) + "$ editing")
 	m = press(m, "^G", "[")
-	if view := m.View(); view.Cursor != nil || !strings.Contains(view.Content, "oldest") {
+	if view := m.View(); view.MouseMode != tea.MouseModeNone || view.Cursor != nil || !strings.Contains(view.Content, "oldest") {
 		t.Fatal("scrollback should expose earlier output")
 	}
 	m.confirmQuit = true
@@ -303,7 +304,7 @@ func TestPlainOutput(t *testing.T) {
 	m = press(next.(Model), "^A", "^C", "Enter", "c")
 	next, _ = m.Update(tea.PasteMsg{Content: "ignored"})
 	m = press(next.(Model), "Esc")
-	if v := m.View(); !v.AltScreen || v.MouseMode == tea.MouseModeNone || m.focus != FocusTerm ||
+	if v := m.View(); !v.AltScreen || v.MouseMode != tea.MouseModeNone || m.focus != FocusTerm ||
 		m.rects().Term != r || !strings.Contains(v.Content, "new output") {
 		t.Fatal("Esc should restore the live terminal and its panels")
 	}
@@ -370,8 +371,32 @@ func TestPlainOutputShortcut(t *testing.T) {
 	}
 	_, _ = screen.WriteString("\x1b[?1049l")
 	m.shortcuts["files"] = "c"
-	if press(m, "^G", "c").filesOpen || strings.Contains(ansi.Strip(m.View().Content), "Plain output") {
+	if press(m, "^G", "c").filesOpen || strings.Contains(ansi.Strip(m.View().Content), "Copy output") {
 		t.Fatal("copy shortcut shadowed a configured binding")
+	}
+}
+
+func TestClickCopyInMenu(t *testing.T) {
+	m := resize(NewModel(), 80, 24)
+	r := m.rects().Term
+	m.shell = &shellSession{screen: cvt.NewEmulator(r.W, r.H)}
+	defer m.shell.screen.Close()
+	_, _ = m.shell.screen.WriteString("hello\r\n$ editing")
+	m = press(m, "^G")
+	row := strings.Split(ansi.Strip(m.View().Content), "\n")[m.height-2]
+	left, _, ok := strings.Cut(row, "Copy")
+	if !ok || lipgloss.Width(row) != m.width {
+		t.Fatalf("copy control missing from menu row %q", row)
+	}
+	next, cmd := m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: lipgloss.Width(left), Y: m.height - 2})
+	m = next.(Model)
+	if v := m.View(); v.MouseMode != tea.MouseModeNone || v.AltScreen || v.Content != "$ editing" ||
+		cmd == nil || cmd() != tea.Println("hello")() {
+		t.Fatal("clicking Copy should show just the shell output for native selection")
+	}
+	m = press(m, "Esc")
+	if m.focus != FocusTerm || m.View().MouseMode != tea.MouseModeNone || m.rects().Term != r {
+		t.Fatal("leaving Copy should restore the selectable shell")
 	}
 }
 

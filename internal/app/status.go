@@ -149,9 +149,15 @@ func (m Model) sessionLabel(width int) string {
 func (m Model) renderTerminalBar(w int, quit statusControl) string {
 	b := m.theme.StatusBorder
 	line := m.theme.DividerInactive.Render
+	selectable := !m.readOnly() && !m.capturesMouse()
 	help := m.menuLabel() + " then key"
 	if m.ctrlDigits && !m.programFocused() {
 		help = "Ctrl + number"
+		if selectable && m.mouse == nil {
+			help += "  " + m.menuLabel() + " to click"
+		}
+	} else if selectable && m.mouse == nil {
+		help += " or click"
 	}
 	title := "TERM"
 	if m.readOnly() {
@@ -167,10 +173,16 @@ func (m Model) renderTerminalBar(w int, quit statusControl) string {
 		if m.readOnly() {
 			focus = "Tab"
 		}
-		bottom += line(b.Bottom) + " " + m.hint(focus, "to focus a panel") + "   " + m.hint("Esc", "to return") + " "
+		bottom += line(b.Bottom) + " " + m.hint(focus, "to focus a panel") + " "
+		if !selectable {
+			bottom += "  " + m.hint("Esc", "to return") + " "
+		}
+	}
+	if selectable {
+		bottom += line(b.Bottom) + " " + m.hint("Drag", "to select") + " "
 	}
 	if !m.programFocused() && m.hasOutputShortcut() {
-		bottom += line(b.Bottom) + " " + m.hint(m.menuLabel()+" c", "Plain output") + " "
+		bottom += line(b.Bottom) + " " + m.hint(m.menuLabel()+" c", "Copy output") + " "
 	}
 	bottom += line(strings.Repeat(b.Bottom, w-lipgloss.Width(bottom)-1) + b.BottomRight)
 	return m.statusTop(top, quit) + "\n" + m.renderPanelRow(w) + "\n" + bottom
@@ -192,7 +204,7 @@ func (m Model) quitControl(w int) statusControl {
 		}
 	}
 	var text string
-	if m.mouse && !m.rects().Narrow {
+	if m.capturesMouse() {
 		text = m.theme.Warn.Bold(true).Render("[" + key + " Quit]")
 	} else {
 		text = m.hint(key, "Quit")
@@ -249,6 +261,8 @@ func (m Model) panelControls(w int) []statusControl {
 		key := m.shortcuts[action]
 		if action == "menu" {
 			key = m.menuLabel()
+		} else if action == "copy" {
+			key = "c"
 		} else if direct {
 			key = strings.TrimPrefix(m.directShortcuts[action], "ctrl+")
 		}
@@ -275,13 +289,14 @@ func (m Model) panelControls(w int) []statusControl {
 	for _, kind := range AllPanels() {
 		add(panelNames[kind].action, panelNames[kind].menu, kind)
 	}
-	if !menu {
-		if m.zen {
-			add("hide", "Restore", 0)
-		} else if m.activePanel != 0 {
-			add("hide", "Hide", 0)
-		}
-		add("reset", "Reset", 0)
+	if m.zen {
+		add("hide", "Restore", 0)
+	} else if m.activePanel != 0 {
+		add("hide", "Hide", 0)
+	}
+	add("reset", "Reset", 0)
+	if menu && m.returnFocus == FocusTerm && m.hasOutputShortcut() {
+		add("copy", "Copy", 0)
 	}
 	gap := min(5, (w-4-total)/(len(items)-1))
 	x := (w - total - gap*(len(items)-1)) / 2
@@ -335,20 +350,15 @@ func (m Model) renderPanelMenu(rects LayoutRects, quit statusControl) string {
 
 	row := m.renderPanelRow(w)
 
-	actions := []string{m.hint(m.shortcuts["reset"], "Reset")}
-	if m.zen {
-		actions = append(actions, m.hint(m.shortcuts["hide"], "Restore"))
-	} else if m.activePanel != 0 {
-		actions = append(actions, m.hint(m.focusLabel(), "Focus"), m.hint(m.shortcuts["hide"], "Hide"), m.hint(m.shortcuts["refresh"], "Refresh"), m.hint(m.shortcuts["density"], "Density"))
+	var actions []string
+	if !m.zen && m.activePanel != 0 {
+		actions = append(actions, m.hint(m.focusLabel(), "Focus"), m.hint(m.shortcuts["refresh"], "Refresh"), m.hint(m.shortcuts["density"], "Density"))
 	}
 	if !m.readOnly() && m.returnFocus == FocusTerm && (m.shell == nil || !m.shell.screen.IsAltScreen()) {
 		actions = append(actions, m.hint(m.shortcuts["history"], "History"))
 	}
 	if m.returnFocus == FocusTerm && m.hasMOTDShortcut() {
 		actions = append(actions, m.hint("m", "MOTD"))
-	}
-	if m.returnFocus == FocusTerm && m.hasOutputShortcut() {
-		actions = append(actions, m.hint("c", "Copy"))
 	}
 	keys := strings.Join(actions, "  ")
 	bottom := line(b.BottomLeft+b.Bottom) + " " + keys + " " + line(strings.Repeat(b.Bottom, w-lipgloss.Width(keys)-5)+b.BottomRight)

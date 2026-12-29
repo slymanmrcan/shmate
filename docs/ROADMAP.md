@@ -33,7 +33,8 @@ Use the default configuration for these checks and start with `make run`. Each `
 | Launch `--safe` and `--production` with a missing shell path. Try typing, pasting, refreshing, switching panels and resizing. | No shell starts. Files shows the startup directory. Production keeps its PROD label through menus, resizing and confirmation. |
 | Try a custom menu key and remap Files and Quit. | The menu shows the new keys. Pressing the new menu key twice passes it to the shell. |
 | On a terminal with distinct Ctrl+digit events, press Ctrl+1, Ctrl+9 twice and Ctrl+0. | Files stays closed after restoring the panels. Reset brings it back. Plain digits still reach the shell. |
-| Click a panel name, its heading, its close button and Reset. Repeat with `mouse` disabled. | Clicks toggle, focus, close and reset panels. Disabling the mouse restores the keyboard hints and leaves clicks to the terminal. |
+| Drag over shell text. Press Ctrl+G before clicking a panel name, heading, close button, Reset or Copy. | The terminal selects text. Menu clicks toggle, focus, close and reset panels. Copy shows only shell output. Returning to the shell restores drag selection. |
+| Repeat with `mouse` set to true, then false. | True enables dashboard clicks from the shell. False leaves clicks to the terminal even in the menu. |
 
 Repeat with `NO_COLOR=1 make run` and `LC_ALL=C make run`. Check that headings, the selected row and warnings remain distinguishable. At 80×24 and above, check that a thin frame surrounds one shortcut row. Below that size the footer uses one unframed row. Press Ctrl+G to see the five panels. Check that the arrow keys only move the highlight and Esc cancels. Verify the folder arrow, slash and DIR label with colors disabled.
 

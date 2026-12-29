@@ -103,7 +103,7 @@ func (m *Model) LoadConfig() error {
 	layout := m.startup
 	shortcuts := defaultShortcuts()
 	direct := defaultDirectShortcuts()
-	mouse := true
+	var mouse *bool
 	confirmQuit := m.confirmQuit
 	for name, value := range fields {
 		switch name {
@@ -120,7 +120,7 @@ func (m *Model) LoadConfig() error {
 			case "confirm_quit":
 				confirmQuit = open
 			case "mouse":
-				mouse = open
+				mouse = &open
 			}
 		case "shortcuts", "direct_shortcuts":
 			keys := shortcuts

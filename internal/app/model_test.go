@@ -93,10 +93,51 @@ func clickAt(m Model, x, y int) Model {
 	return next.(Model)
 }
 
+func TestNativeSelectionAndPanelClicks(t *testing.T) {
+	m := resize(modelWithFiles(), 80, 24)
+	closeButton := "[" + m.theme.Glyphs.Err + "]"
+	for _, state := range []Model{m, press(m, "^G", "z"), press(m, "^G", "Esc"), press(m, "^Q", "Esc")} {
+		v := state.View()
+		if v.MouseMode != tea.MouseModeNone || !strings.Contains(ansi.Strip(v.Content), "Drag to select") ||
+			strings.Contains(v.Content, closeButton) || !clickAt(state, 77, 0).filesOpen {
+			t.Fatal("terminal focus should leave a drag to the terminal and hide mouse buttons")
+		}
+	}
+	menu := press(m, "^G")
+	if v := menu.View(); v.MouseMode != tea.MouseModeCellMotion || !strings.Contains(v.Content, closeButton) {
+		t.Fatal("opening the menu should enable panel clicks and show close buttons")
+	}
+	if closed := clickAt(menu, 77, 0); closed.filesOpen || closed.View().MouseMode != tea.MouseModeNone {
+		t.Fatal("a menu click should return mouse control to the shell")
+	}
+	for _, label := range []string{"Hide", "Restore", "Reset"} {
+		m = press(m, "^G")
+		row := strings.Split(ansi.Strip(m.View().Content), "\n")[m.height-2]
+		left, _, ok := strings.Cut(row, label)
+		m = clickAt(m, lipgloss.Width(left), m.height-2)
+		if !ok || m.focus != FocusTerm || m.zen != (label == "Hide") {
+			t.Fatalf("unreachable %s control in %q", label, row)
+		}
+	}
+	panel := clickAt(menu, m.rects().Term.W+4, 4)
+	if panel.focus != FocusPanel || panel.selectedRow[PanelFiles] != 1 || panel.View().MouseMode != tea.MouseModeCellMotion {
+		t.Fatal("clicking a file from the menu should focus the list")
+	}
+	if clickAt(panel, 0, 0).View().MouseMode != tea.MouseModeNone || press(panel, "Esc").View().MouseMode != tea.MouseModeNone {
+		t.Fatal("returning to the shell should restore text selection")
+	}
+}
+
 func TestMouseControls(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeSystemFixture(t, home, ".config/shmate/config.json", `{"mouse":true}`)
 	for _, size := range [][2]int{{80, 24}, {101, 31}, {160, 45}} {
 		w, h := size[0], size[1]
 		m := resize(NewModel(), w, h)
+		if err := m.LoadConfig(); err != nil {
+			t.Fatal(err)
+		}
 		if m.View().MouseMode != tea.MouseModeCellMotion {
 			t.Fatal("expected mouse reporting")
 		}
@@ -160,6 +201,7 @@ func TestMouseControls(t *testing.T) {
 
 func TestIgnoreUnrelatedMouseEvents(t *testing.T) {
 	m := NewModel()
+	m.mouse = new(true)
 	for _, msg := range []tea.Msg{
 		tea.MouseClickMsg{X: 117, Button: tea.MouseRight},
 		tea.MouseClickMsg{X: 117, Button: tea.MouseLeft, Mod: tea.ModShift},
@@ -186,6 +228,7 @@ func TestIgnoreUnrelatedMouseEvents(t *testing.T) {
 func TestDrawerTabsAndPortHeading(t *testing.T) {
 	for _, size := range []Rect{{80, 24}, {120, 36}} {
 		m := resize(modelWithFiles(), size.W, size.H)
+		m.mouse = new(true)
 		m.ports = fixturePorts()
 		r := m.rects()
 		click := func(label string) {
@@ -216,7 +259,7 @@ func TestDrawerTabsAndPortHeading(t *testing.T) {
 		if m.focus != FocusPanel || m.activePanel != PanelDisk || m.bottom != PanelDisk {
 			t.Fatal("the menu should use the focused tab's visible width")
 		}
-		m.mouse = false
+		m.mouse = new(false)
 		click("Ports")
 		if m.bottom != PanelDisk {
 			t.Fatal("a disabled mouse switched tabs")
@@ -400,7 +443,9 @@ func TestQuitButtons(t *testing.T) {
 		term := resize(NewModel(), size.W, size.H)
 		prod := term
 		prod.Mode = ModeProduction
-		for _, origin := range []Model{term, press(term, "^G", "Tab"), press(term, "^G"), prod, press(prod, "^G")} {
+		always := term
+		always.mouse = new(true)
+		for _, origin := range []Model{always, press(term, "^G", "Tab"), press(term, "^G"), prod, press(prod, "^G")} {
 			click := button(origin, size.H-3, "Quit]")
 			next, cmd := origin.Update(click)
 			m := next.(Model)
@@ -421,7 +466,7 @@ func TestQuitButtons(t *testing.T) {
 			if _, cmd := origin.Update(click); cmd == nil || cmd() != tea.Quit() {
 				t.Fatal("quit button ignored confirm_quit")
 			}
-			origin.mouse = false
+			origin.mouse = new(false)
 			if _, cmd := origin.Update(click); cmd != nil {
 				t.Fatal("quit button active with mouse disabled")
 			}
@@ -855,7 +900,7 @@ func TestMouseListSelectionAndWheel(t *testing.T) {
 	if m.focus != FocusTerm || m.selectedRow[PanelFiles] != 0 {
 		t.Fatal("scroll stole shell focus")
 	}
-	m = clickAt(m, x, 4)
+	m = clickAt(press(m, "^G"), x, 4)
 	if m.focus != FocusPanel || m.activePanel != PanelFiles || m.selectedRow[PanelFiles] != 1 || m.preview != nil {
 		t.Fatal("click should select the second file without opening it")
 	}
@@ -884,7 +929,7 @@ func TestMouseListSelectionAndWheel(t *testing.T) {
 	if m.activePanel != PanelCmds || m.selectedRow[PanelCmds] != 1 {
 		t.Fatal("reference heading blocked selection")
 	}
-	m.mouse = false
+	m.mouse = new(false)
 	wheel(4, r.Term.H+4, tea.MouseWheelDown)
 	if m.selectedRow[PanelCmds] != 1 {
 		t.Fatal("disabled mouse changed selection")

@@ -146,7 +146,7 @@ func (m Model) quickQuitEnabled() bool {
 }
 
 func (m Model) canUsePanels() bool {
-	return m.focus == FocusTerm || m.focus == FocusPanel || m.focus == FocusPrefix && (m.returnFocus == FocusTerm || m.returnFocus == FocusPanel)
+	return m.bodyFocus() == FocusTerm || m.bodyFocus() == FocusPanel
 }
 
 // Direct shortcuts and clicks use the same actions as the keyboard menu.
@@ -168,7 +168,7 @@ func (m *Model) activateControl(action string) {
 func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 	r := m.rects()
 	x, y := msg.X, msg.Y
-	if !m.mouse || r.Narrow || m.focus == FocusOutput || msg.Button != tea.MouseLeft || msg.Mod != 0 ||
+	if !m.capturesMouse() || msg.Button != tea.MouseLeft || msg.Mod != 0 ||
 		x < 0 || x >= m.width || y < 0 || y >= m.height {
 		return nil
 	}
@@ -193,6 +193,9 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 	if y == m.height-2 && (m.focus == FocusTerm || m.focus == FocusPrefix) {
 		for _, item := range m.panelControls(r.Status.W) {
 			if item.contains(x) {
+				if item.action == "copy" {
+					return m.showPlainOutput()
+				}
 				m.activateControl(item.action)
 				break
 			}
@@ -218,11 +221,11 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 		if pane.rect.W == 0 || y < pane.top || y >= pane.top+pane.rect.H || x <= pane.left || x >= right-1 {
 			continue
 		}
+		focused := m.bodyFocus() == FocusPanel && m.activePanel == pane.kind
 		if y > pane.top {
-			if pane.kind == PanelFiles && m.preview != nil || m.focus == FocusPrefix {
+			if pane.kind == PanelFiles && m.preview != nil {
 				return nil
 			}
-			focused := m.focus == FocusPanel && m.activePanel == pane.kind
 			top, first, count := m.listWindow(pane.kind, pane.rect.H-1, focused)
 			row := y - pane.top - 1 - top
 			if row >= 0 && row < count && first+row < m.rowCount(pane.kind) {
@@ -237,8 +240,7 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 		}
 		// Switching tabs keeps shell input. The active title still focuses the panel.
 		if pane.kind == m.bottom {
-			panelFocus := m.focus == FocusPanel || m.focus == FocusPrefix && m.returnFocus == FocusPanel
-			_, tabs := m.drawerTabs(panelFocus && m.activePanel == m.bottom)
+			_, tabs := m.drawerTabs(focused)
 			for _, tab := range tabs {
 				if tab.contains(x) {
 					m.activateControl(tab.action)
@@ -254,7 +256,7 @@ func (m *Model) handleClick(msg tea.MouseClickMsg) tea.Cmd {
 
 // Scrolling never changes where typed keys are sent.
 func (m *Model) handleWheel(msg tea.MouseWheelMsg) {
-	if !m.mouse || m.focus != FocusPanel || msg.Mod != 0 || msg.X < 0 || msg.X >= m.width {
+	if !m.capturesMouse() || m.focus != FocusPanel || msg.Mod != 0 || msg.X < 0 || msg.X >= m.width {
 		return
 	}
 	r := m.rects()
@@ -315,6 +317,20 @@ func (m Model) panelShortcut(key string) (PanelKind, bool) {
 	return 0, false
 }
 
+func (m *Model) showPlainOutput() tea.Cmd {
+	rows, last := m.shell.plainOutput()
+	if last == "" {
+		m.focus = FocusTerm
+		return nil
+	}
+	m.focus = FocusOutput
+	m.outputLine = last
+	if len(rows) == 0 {
+		return nil
+	}
+	return tea.Println(strings.Join(rows, "\n"))
+}
+
 func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 	key := msg.String()
 	m.focus = m.returnFocus
@@ -330,16 +346,7 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.shell.sendKey(msg)
 		return nil
 	case key == "c" && m.focus == FocusTerm && m.hasOutputShortcut():
-		rows, last := m.shell.plainOutput()
-		if last == "" {
-			return nil
-		}
-		m.focus = FocusOutput
-		m.outputLine = last
-		if len(rows) == 0 {
-			return nil
-		}
-		return tea.Println(strings.Join(rows, "\n"))
+		return m.showPlainOutput()
 	case key == "m" && m.focus == FocusTerm && m.hasMOTDShortcut():
 		m.focus = FocusMOTD
 		m.motd.offset = 0

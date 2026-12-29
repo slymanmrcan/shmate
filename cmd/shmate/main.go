@@ -61,7 +61,8 @@ func run(args ...string) error {
   shmate --panel right|bottom    Read-only split for a shared Linux SSH login.
 
 Default keys:
-  Ctrl+G             Open the panel menu. Esc returns.
+  Mouse drag         Select text while the shell has focus. Use your terminal's Copy shortcut.
+  Ctrl+G             Open the menu and enable panel clicks. Esc returns.
   Ctrl+G then c      Print shell output to terminal scrollback for copying. Esc returns.
   Ctrl+Q             Quit shmate at the shell prompt. In a panel, use q.
   Ctrl+G then q      Quit shmate while another program owns the terminal.

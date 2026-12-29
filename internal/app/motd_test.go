@@ -49,7 +49,7 @@ func TestSSHLoginNotice(t *testing.T) {
 		t.Fatal("missing MOTD shortcut")
 	}
 	m = press(m, "m")
-	if m.focus != FocusMOTD || m.View().Cursor != nil || !strings.Contains(m.View().Content, "Welcome") {
+	if v := m.View(); m.focus != FocusMOTD || v.MouseMode != tea.MouseModeNone || v.Cursor != nil || !strings.Contains(v.Content, "Welcome") {
 		t.Fatal("missing read-only login notice after clear")
 	}
 	next, _ := m.Update(tea.PasteMsg{Content: "ignored"})

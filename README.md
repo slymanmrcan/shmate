@@ -206,13 +206,15 @@ Undo on the Mac with `shmate --disable-ghostty myserver`. These options manage t
 
 **To quit**, press **Ctrl+G**, release, then press **q** and **y**. In a panel or read-only mode, press **q** then **y**. **Esc** or **Enter** cancels. If shmate started automatically on SSH login, quitting returns you to your original shell.
 
-Press **Ctrl+Q** when the footer shows **Ctrl+Q Quit**. With the mouse enabled, you can also click **Quit**, then **Y Quit** or **Cancel**.
+Press **Ctrl+Q** when the footer shows **Ctrl+Q Quit**. To quit with the mouse, open the **Ctrl+G** menu and click **Quit**, then **Y Quit** or **Cancel**.
 
-**Copy long output** · At the shell prompt, press **Ctrl+G**, release it, then press **c**. shmate hides the panels and footer and prints the current screen and up to 10,000 earlier terminal rows into your terminal’s normal scrollback. Use your terminal’s **Select All** and **Copy** shortcuts or select a range with the mouse. Press **Esc** to return to the same shell. When you reopen this view, shmate appends only new rows. The text stays in terminal scrollback, so Select All may include earlier commands and sensitive output. shmate leaves the clipboard alone.
+**Select text** · With the shell focused, drag over the text and use your terminal’s copy shortcut (**⌘C** on Mac). The panels can stay open. Press **Ctrl+G** to enable panel clicks. Return to the shell with **Esc** to select text again. A selection across several lines can include the right panel.
+
+**Copy long output without panels** · At the shell prompt, press **Ctrl+G**, release it, then press **c** or click **Copy**. shmate hides the panels and footer and prints the current screen and up to 10,000 earlier terminal rows into your terminal’s normal scrollback. Use your terminal’s **Select All** and **Copy** shortcuts or select a range with the mouse. Press **Esc** to return to the same shell. When you reopen this view, shmate appends only new rows. The text stays in terminal scrollback, so Select All may include earlier commands and sensitive output. shmate leaves the clipboard alone.
 
 **Using tmux and other programs** · With terminal focus, **Ctrl+B** and **Ctrl+A** pass through by default. shmate also passes **Ctrl+Q** and distinct **Ctrl+digit** events to a detected foreground program. Press **Ctrl+G** once for shmate’s menu or twice to send Ctrl+G to the program. Press **Ctrl+G** then **Ctrl+Q** to send Ctrl+Q to the shell prompt. If an outer program captures Ctrl+G first, choose an unused binding for `shortcuts.menu` in your [configuration](config.example.json).
 
-Press **Ctrl+G** then a key, or click a panel name. Files and System open on the right. Ports, Disk and Commands share the bottom pane.
+Press **Ctrl+G**, then press a key or click a panel name. Files and System open on the right. Ports, Disk and Commands share the bottom pane.
 
 Click a bottom tab to switch panels while keeping your unfinished command. Click the active tab to focus it. The divider shows CPU and RAM usage when System is open and filesystem usage for the current directory when Files or Disk is open. Where space permits, System also plots the last eight CPU and RAM samples.
 
@@ -261,7 +263,9 @@ Setup uses `$SHELL`. Bash uses the first existing login file in the order `~/.ba
 
 ## Startup layout
 
-Copy [config.example.json](config.example.json) to `~/.config/shmate/config.json` and restart. Set `"bottom": "disk"` to replace Ports, `"mouse": false` for native selection or customize `shortcuts`. Quit confirmation is on by default.
+Copy [config.example.json](config.example.json) to `~/.config/shmate/config.json` and restart. Set `"bottom": "disk"` to replace Ports or customize `shortcuts`. Quit confirmation is on by default.
+
+Omit `mouse` for native shell selection and panel clicks via **Ctrl+G**. Setting `"mouse": true` sends clicks to shmate even while the shell has focus, which blocks ordinary drag selection. Setting `"mouse": false` leaves the mouse to the terminal even in menus and panels.
 
 <details>
 <summary>Refresh, data sources and limits</summary>

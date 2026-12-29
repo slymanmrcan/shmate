@@ -239,6 +239,7 @@ Interactive sessions start with shell focus. In `--safe` and `--production` the 
 | d | Cycle detail level. |
 | r | Refresh visible panels. |
 | [ | Browse terminal history with arrows, j/k and Page Up/Down. Esc returns. |
+| c | Show plain shell output in the terminal’s normal scrollback for selection. Esc returns. |
 | Ctrl+G | Pass a literal Ctrl+G to the shell. |
 | q | Request exit. Y confirms and Esc or Enter cancels by default. Setting `confirm_quit` to false skips the prompt. |
 
@@ -250,7 +251,7 @@ With terminal focus, function keys, Tab and ordinary text go to the shell. With 
 
 In terminal focus the footer lists all five panels, underlines open panels and shows Hide or Restore, Reset and Menu. When the terminal reports key disambiguation or sends a distinct Ctrl+digit event, show direct bindings for the panels (Ctrl+1–5), Hide (Ctrl+9) and Reset (Ctrl+0). Otherwise show the menu bindings. Never infer a modifier from a digit or a legacy control byte.
 
-Click a footer item to activate it, a panel title to focus it, its `[×]` button to close it, or the terminal to resume typing. ASCII mode uses `[x]`. Mouse reporting is off in narrow mode and when disabled in the configuration.
+By default the terminal handles mouse selection in the shell, history and login notice. Press Ctrl+G to enable panel clicks. Click a footer item to activate it, a panel title to focus it, its `[×]` button to close it, or the terminal to resume typing. ASCII mode uses `[x]`. An explicit `mouse` setting enables or disables reporting across the dashboard. Narrow mode and plain output always leave selection to the terminal.
 
 The Ctrl+G menu uses the existing three footer rows. The top shows navigation and the selected action, the middle lists clickable panels and the bottom shows shortcuts. Neither entering nor canceling the menu resizes the shell.
 

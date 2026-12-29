@@ -206,13 +206,15 @@ Mac’te geri almak için `shmate --disable-ghostty sunucum` çalıştır. Bu se
 
 **Çıkmak için** **Ctrl+G**’ye basıp bırak, ardından **q** ve **y** tuşlarına bas. Panelde veya salt okunur modda **q** ve **y** yeterli. **Esc** veya **Enter** çıkışı iptal eder. SSH girişinde otomatik açıldıysa shmate kapanınca ilk kabuğuna dönersin.
 
-Alt çubukta **Ctrl+Q Quit** görüyorsan doğrudan **Ctrl+Q** ile çıkış isteyebilirsin. Fare açıksa **Quit**’e, ardından **Y Quit** veya **Cancel**’a tıkla.
+Alt çubukta **Ctrl+Q Quit** görüyorsan doğrudan **Ctrl+Q** ile çıkış isteyebilirsin. Fareyle çıkmak için **Ctrl+G** menüsünde **Quit**’e, ardından **Y Quit** veya **Cancel**’a tıkla.
 
-**Uzun çıktıyı kopyalamak için** komut satırında **Ctrl+G**’ye basıp bırak, ardından **c**’ye bas. shmate panelleri ve alt çubuğu gizler, ekrandaki kabuk çıktısını ve önceki en fazla 10.000 satırı terminalinin normal geçmişine aktarır. Terminalinin **Tümünü Seç** ve **Kopyala** kısayollarını kullan veya fareyle istediğin kısmı seç. **Esc** ile aynı kabuğa dön. Görünümü tekrar açtığında shmate yalnızca yeni satırları ekler. Metin terminal geçmişinde kalır, dolayısıyla Tümünü Seç daha önceki komutları ve hassas bilgileri de kapsayabilir. shmate panoya dokunmaz.
+**Metin seçmek için** kabuk odaktayken fareyle sürükle ve terminalinin kopyalama kısayolunu kullan (Mac’te **⌘C**). Paneller açık kalabilir. **Ctrl+G** ile panel tıklamaları etkinleşir. Menüden veya panelden **Esc** ile kabuğa dönünce yeniden metin seçebilirsin. Birden çok satır seçtiğinde sağ panel de seçime girebilir.
+
+**Uzun çıktıyı paneller olmadan kopyalamak için** komut satırında **Ctrl+G**’ye basıp bırak, ardından **c**’ye bas veya **Copy**’ye tıkla. shmate panelleri ve alt çubuğu gizler, ekrandaki kabuk çıktısını ve önceki en fazla 10.000 satırı terminalinin normal geçmişine aktarır. Terminalinin **Tümünü Seç** ve **Kopyala** kısayollarını kullan veya fareyle istediğin kısmı seç. **Esc** ile aynı kabuğa dön. Görünümü tekrar açtığında shmate yalnızca yeni satırları ekler. Metin terminal geçmişinde kalır, dolayısıyla Tümünü Seç daha önceki komutları ve hassas bilgileri de kapsayabilir. shmate panoya dokunmaz.
 
 **tmux ve diğer programlarla kullanım** · Terminal odaktayken **Ctrl+B** ve **Ctrl+A** serbest. shmate ön planda başka bir program algıladığında **Ctrl+Q** ve terminalin ayrı ilettiği **Ctrl+rakam** tuşlarını da o programa bırakır. shmate menüsü için **Ctrl+G**’ye bir kez, içerideki programa Ctrl+G göndermek için iki kez bas. Normal kabuğa Ctrl+Q göndermek için **Ctrl+G** ardından **Ctrl+Q** kullan. Dışarıdaki bir program Ctrl+G’yi yakalıyorsa [ayarlardan](config.example.json) `shortcuts.menu` değerini kullanılmayan bir tuşa değiştir.
 
-**Ctrl+G** ardından bir tuşa bas veya panel adına tıkla. Files ve System sağda açılır. Ports, Disk ve Commands alt bölmeyi paylaşır.
+**Ctrl+G** ile menüyü aç, ardından bir tuşa bas veya panel adına tıkla. Files ve System sağda açılır. Ports, Disk ve Commands alt bölmeyi paylaşır.
 
 Alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel değiştirebilirsin. Açık sekmeye tıklamak o panele odaklanır. Ayırıcı satır, System açıkken CPU ve RAM kullanımını, Files veya Disk açıkken geçerli dizinin bulunduğu diskin doluluğunu gösterir. Yeterli alan varsa System’de son sekiz CPU ve RAM ölçümünü de görebilirsin.
 
@@ -261,7 +263,9 @@ Kurulum `$SHELL` değerine bakar. Bash için sırayla `~/.bash_profile`, `~/.bas
 
 ## Açılış düzeni
 
-[Örnek ayarları](config.example.json) `~/.config/shmate/config.json` dosyasına kopyalayıp shmate’i yeniden başlat. Disk ile açmak için `"bottom": "disk"`, terminalin kendi metin seçimi için `"mouse": false` kullan. Kısayolları `shortcuts` altında değiştirebilirsin. Çıkış onayı varsayılan olarak açık.
+[Örnek ayarları](config.example.json) `~/.config/shmate/config.json` dosyasına kopyalayıp shmate’i yeniden başlat. Disk ile açmak için `"bottom": "disk"` kullan. Kısayolları `shortcuts` altında değiştirebilirsin. Çıkış onayı varsayılan olarak açık.
+
+Kabukta metin seçmek ve **Ctrl+G** ile panellere tıklamak için ayar dosyanda `mouse` satırı varsa kaldır. `"mouse": true` kabuk odaktayken de tıklamaları shmate’e gönderir ve fareyle metin seçimini engeller. `"mouse": false` fareyi menüde ve panellerde de terminale bırakır.
 
 <details>
 <summary>Yenileme, veri kaynakları ve sınırlar</summary>

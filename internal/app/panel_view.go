@@ -110,7 +110,7 @@ func (m Model) renderSplitPane(kind PanelKind, r Rect, focused bool) string {
 	action := m.theme.KeyHint.Render("[" + m.theme.Glyphs.Err + "]")
 	if m.panelOnly {
 		action = m.theme.Muted.Render(state)
-	} else if !m.mouse {
+	} else if !m.capturesMouse() {
 		action = m.hint(m.menuLabel()+" "+m.shortcuts[panelNames[kind].action], "Close")
 	}
 	var title string
