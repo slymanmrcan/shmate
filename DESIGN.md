@@ -239,7 +239,7 @@ Interactive sessions start with shell focus. In `--safe` and `--production` the 
 | d | Cycle detail level. |
 | r | Refresh visible panels. |
 | [ | Browse terminal history with arrows, j/k and Page Up/Down. Esc returns. |
-| c | Show plain shell output in the terminal’s normal scrollback for selection. Esc returns. |
+| c | Copy only the currently visible shell screen (via OSC 52 where supported) and display just those rows on the alternate screen without panels or scrollback. Esc returns. |
 | Ctrl+G | Pass a literal Ctrl+G to the shell. |
 | q | Request exit. Y confirms and Esc or Enter cancels by default. Setting `confirm_quit` to false skips the prompt. |
 

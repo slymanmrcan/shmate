@@ -286,20 +286,22 @@ func TestPlainOutput(t *testing.T) {
 		data, _ := io.ReadAll(screen)
 		sent <- string(data)
 	}()
-	// Exercise both the oldest retained row in a wrapped ring and the live prompt.
-	screen.SetScrollbackSize(2048)
-	lines := strings.Repeat("  İstanbul 界\r\n", 2048+r.H-4)
-	_, _ = screen.WriteString("discarded\r\n\x1b[32mfirst\x1b[8mhidden\x1b[0m\r\n" + lines + "\r\nlast\x1b[8m界\x1b[28m!\r\n$ editing")
-	want := "first\n" + strings.ReplaceAll(lines, "\r\n", "\n") + "\nlast  !"
+	// Push earlier lines into scrollback so only the current viewport remains visible.
+	_, _ = screen.WriteString("earlier-history\r\n" + strings.Repeat("old\r\n", r.H) +
+		"\x1b[32mfirst\x1b[8mhidden\x1b[0m\r\n  İstanbul 界\r\nlast\x1b[8m界\x1b[28m!\r\n$ editing")
+	want := strings.Repeat("old\n", r.H-4) + "first\n  İstanbul 界\nlast  !\n$ editing"
 	m = press(m, "^A", "^C", "^G")
 	next, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
 	m = next.(Model)
-	if v := m.View(); v.AltScreen || v.MouseMode != tea.MouseModeNone || v.Content != "$ editing" || v.Cursor != nil {
-		t.Fatal("plain output should leave selection and scrollback to the outer terminal")
+	if v := m.View(); !v.AltScreen || v.MouseMode != tea.MouseModeNone || v.Content != want || v.Cursor != nil {
+		t.Fatalf("plain output should show only the visible screen on alt screen, got %q (alt=%v mouse=%v)", v.Content, v.AltScreen, v.MouseMode)
+	}
+	if strings.Contains(m.View().Content, "earlier-history") {
+		t.Fatal("copy view leaked scrollback lines outside the visible screen")
 	}
 	next, _ = m.Update(shellOutput{data: []byte("\r\nnew output")})
-	if cmd == nil || cmd() != tea.Println(want)() || next.(Model).View().Content != "$ editing" {
-		t.Fatal("expected one plain snapshot of all retained rows without later output or panels")
+	if cmd == nil || cmd() != tea.SetClipboard(want)() || next.(Model).View().Content != want {
+		t.Fatal("expected one clipboard copy and frozen visible screen without later output or panels")
 	}
 	m = press(next.(Model), "^A", "^C", "Enter", "c")
 	next, _ = m.Update(tea.PasteMsg{Content: "ignored"})
@@ -308,10 +310,11 @@ func TestPlainOutput(t *testing.T) {
 		m.rects().Term != r || !strings.Contains(v.Content, "new output") {
 		t.Fatal("Esc should restore the live terminal and its panels")
 	}
-	// The extra line evicted one row from the full ring while the copy was open.
+	// Reopening after new output should reflect only the updated visible screen.
+	wantNext := strings.Repeat("old\n", r.H-5) + "first\n  İstanbul 界\nlast  !\n$ editing\nnew output"
 	next, cmd = press(m, "^G").Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
-	if cmd == nil || cmd() != tea.Println("$ editing")() || next.(Model).View().Content != "new output" {
-		t.Fatal("reopening after rollover should append only the newly completed row")
+	if cmd == nil || cmd() != tea.SetClipboard(wantNext)() || next.(Model).View().Content != wantNext {
+		t.Fatalf("reopening should capture only the current visible screen, got %q", next.(Model).View().Content)
 	}
 	screen.Close()
 	if got := <-sent; got != "\x01\x03" {
@@ -319,36 +322,32 @@ func TestPlainOutput(t *testing.T) {
 	}
 }
 
-func TestReopenPlainOutput(t *testing.T) {
+func TestCopyScrolledHistory(t *testing.T) {
 	m := resize(NewModel(), 80, 24)
 	r := m.rects().Term
 	screen := cvt.NewEmulator(r.W, r.H)
 	defer screen.Close()
 	m.shell = &shellSession{screen: screen}
-	check := func(want string) {
-		t.Helper()
-		next, cmd := press(m, "^G").Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
-		m = next.(Model)
-		if m.focus != FocusOutput || m.View().Content != "$" {
-			t.Fatal("reopening should show the current prompt")
-		}
-		if want == "" {
-			if cmd != nil {
-				t.Fatal("unchanged output was printed again")
-			}
-		} else if cmd == nil || cmd() != tea.Println(want)() {
-			t.Fatalf("expected only new rows %q in native scrollback", want)
-		}
-		m = press(m, "Esc")
+	_, _ = screen.WriteString("oldest\r\n" + strings.Repeat("row\r\n", r.H+2) + "$ prompt")
+	m = press(m, "^G", "[")
+	if m.focus != FocusHistory || m.scroll == 0 {
+		t.Fatal("expected history focus")
 	}
-	_, _ = screen.WriteString("$ run\r\nfirst\r\nsecond\r\n$ ")
-	check("$ run\nfirst\nsecond")
-	check("")
-	_, _ = screen.WriteString("next\r\nsecond\r\nsecond\r\n$ ")
-	check("$ next\nsecond\nsecond")
-	check("")
-	_, _ = screen.WriteString("\x1b[2J\x1b[3J\x1b[Hnew\r\n$ ")
-	check("new")
+	scroll := m.scroll
+	next, cmd := press(m, "^G").Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	m = next.(Model)
+	want := m.shell.visibleScreen(scroll)
+	if m.focus != FocusOutput || !m.View().AltScreen || m.View().Content != want ||
+		!strings.Contains(want, "oldest") || strings.Contains(want, "$ prompt") {
+		t.Fatalf("history copy should capture only the scrolled screen, got %q", want)
+	}
+	if cmd == nil || cmd() != tea.SetClipboard(want)() {
+		t.Fatal("history copy should place the visible scrolled screen on the clipboard")
+	}
+	m = press(m, "Esc")
+	if m.focus != FocusHistory || m.scroll != scroll {
+		t.Fatal("leaving history copy should return to the same scrollback position")
+	}
 }
 
 func TestPlainOutputShortcut(t *testing.T) {
@@ -367,11 +366,11 @@ func TestPlainOutputShortcut(t *testing.T) {
 	_, _ = screen.WriteString("shell prompt")
 	_, _ = screen.WriteString("\x1b[?1049h")
 	if press(m, "^G", "c").focus != FocusTerm {
-		t.Fatal("a full-screen application must not expose shell history")
+		t.Fatal("a full-screen application must not expose shell output")
 	}
 	_, _ = screen.WriteString("\x1b[?1049l")
 	m.shortcuts["files"] = "c"
-	if press(m, "^G", "c").filesOpen || strings.Contains(ansi.Strip(m.View().Content), "Copy output") {
+	if press(m, "^G", "c").filesOpen || strings.Contains(ansi.Strip(m.View().Content), "Copy screen") {
 		t.Fatal("copy shortcut shadowed a configured binding")
 	}
 }
@@ -390,9 +389,10 @@ func TestClickCopyInMenu(t *testing.T) {
 	}
 	next, cmd := m.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: lipgloss.Width(left), Y: m.height - 2})
 	m = next.(Model)
-	if v := m.View(); v.MouseMode != tea.MouseModeNone || v.AltScreen || v.Content != "$ editing" ||
-		cmd == nil || cmd() != tea.Println("hello")() {
-		t.Fatal("clicking Copy should show just the shell output for native selection")
+	want := "hello\n$ editing"
+	if v := m.View(); v.MouseMode != tea.MouseModeNone || !v.AltScreen || v.Content != want ||
+		cmd == nil || cmd() != tea.SetClipboard(want)() {
+		t.Fatal("clicking Copy should copy and show only the visible screen without panels")
 	}
 	m = press(m, "Esc")
 	if m.focus != FocusTerm || m.View().MouseMode != tea.MouseModeNone || m.rects().Term != r {

@@ -12,8 +12,11 @@ import (
 
 func (m Model) View() tea.View {
 	if m.focus == FocusOutput {
-		// The last row can change before the next visit (e.g. a shell prompt).
-		return tea.NewView(m.outputLine)
+		// Show only the frozen visible terminal rows on the alternate screen so
+		// Select All and mouse drags exclude panels and outer scrollback.
+		view := tea.NewView(m.outputText)
+		view.AltScreen = true
+		return view
 	}
 	rects := m.rects()
 	view := tea.NewView("")

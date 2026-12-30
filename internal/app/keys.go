@@ -1,7 +1,6 @@
 package app
 
 import (
-	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -15,8 +14,12 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	key := msg.String()
 	if m.focus == FocusOutput {
 		if key == "esc" || key == "q" {
-			m.outputLine = ""
-			m.focus = FocusTerm
+			m.outputText = ""
+			if m.returnFocus == FocusHistory && m.scroll > 0 {
+				m.focus = FocusHistory
+			} else {
+				m.focus = FocusTerm
+			}
 		}
 		return nil
 	}
@@ -318,17 +321,24 @@ func (m Model) panelShortcut(key string) (PanelKind, bool) {
 }
 
 func (m *Model) showPlainOutput() tea.Cmd {
-	rows, last := m.shell.plainOutput()
-	if last == "" {
-		m.focus = FocusTerm
+	if m.focus == FocusPrefix {
+		m.focus = m.returnFocus
+	}
+	if m.shell == nil {
 		return nil
 	}
+	scroll := 0
+	if m.focus == FocusHistory {
+		scroll = m.scroll
+	}
+	text := m.shell.visibleScreen(scroll)
+	if text == "" {
+		return nil
+	}
+	m.returnFocus = m.focus
 	m.focus = FocusOutput
-	m.outputLine = last
-	if len(rows) == 0 {
-		return nil
-	}
-	return tea.Println(strings.Join(rows, "\n"))
+	m.outputText = text
+	return tea.SetClipboard(text)
 }
 
 func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
@@ -337,6 +347,8 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 	switch {
 	case key == m.shortcuts["quit"]:
 		return m.requestQuit()
+	case key == "c" && (m.focus == FocusTerm || m.focus == FocusHistory) && m.hasOutputShortcut():
+		return m.showPlainOutput()
 	case m.focus == FocusHistory || m.focus == FocusMOTD:
 		return nil
 	case key == m.shortcuts["refresh"]:
@@ -345,8 +357,6 @@ func (m *Model) handlePrefixKey(msg tea.KeyPressMsg) tea.Cmd {
 		// Repeat the prefix to send it literally. Ctrl+Q can resume output.
 		m.shell.sendKey(msg)
 		return nil
-	case key == "c" && m.focus == FocusTerm && m.hasOutputShortcut():
-		return m.showPlainOutput()
 	case key == "m" && m.focus == FocusTerm && m.hasMOTDShortcut():
 		m.focus = FocusMOTD
 		m.motd.offset = 0

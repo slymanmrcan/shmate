@@ -29,7 +29,7 @@ const (
 	FocusQuitConfirm                  // Inline bottom-bar [y/N] quit confirmation
 	FocusHistory                      // Read-only terminal scrollback
 	FocusMOTD                         // Cached SSH login notice
-	FocusOutput                       // Plain text in the outer terminal
+	FocusOutput                       // Frozen visible screen for copying
 )
 
 // Model is the root Bubble Tea model for shmate.
@@ -56,7 +56,7 @@ type Model struct {
 	activePanel     PanelKind
 	density         Density
 	scroll          int    // rows above live output
-	outputLine      string // frozen last row in plain output mode
+	outputText      string // frozen visible screen in plain copy mode
 
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int

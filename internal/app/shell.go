@@ -3,12 +3,10 @@ package app
 import (
 	"errors"
 	"fmt"
-	"hash/maphash"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -23,11 +21,10 @@ import (
 )
 
 type shellSession struct {
-	cmd     *exec.Cmd
-	master  *os.File
-	screen  *cvt.Emulator
-	done    chan struct{}
-	printed []uint64 // fingerprints of complete rows already in the outer terminal
+	cmd    *exec.Cmd
+	master *os.File
+	screen *cvt.Emulator
+	done   chan struct{}
 }
 
 type shellOutput struct {
@@ -158,70 +155,47 @@ func (s *shellSession) sendKey(msg tea.KeyPressMsg) {
 	s.screen.SendKey(key)
 }
 
-// Snapshot the emulator's plain cells, leaving the editable prompt in the
-// inline view so it can be replaced on the next visit.
-func (s *shellSession) plainOutput() (newRows []string, last string) {
+func plainLine(line uv.Line) string {
+	var row strings.Builder
+	for i := range line {
+		cell := &line[i]
+		// Dropping the style of concealed text would reveal it.
+		if cell.Style.Attrs&uv.AttrConceal != 0 {
+			row.WriteString(strings.Repeat(" ", cell.Width))
+		} else {
+			row.WriteString(cell.Content)
+		}
+	}
+	return strings.TrimRight(row.String(), " ")
+}
+
+// Snapshot only the currently visible terminal rows as plain text.
+func (s *shellSession) visibleScreen(scroll int) string {
+	h := s.screen.Height()
+	w := s.screen.Width()
+	if h <= 0 || w <= 0 {
+		return ""
+	}
+	rows := make([]string, 0, h)
 	history := s.screen.Scrollback()
-	rows := make([]string, 0, history.Len()+s.screen.Height())
-	writeLine := func(line uv.Line) {
-		var row strings.Builder
-		for i := range line {
-			cell := &line[i]
-			// Dropping the style of concealed text would reveal it.
-			if cell.Style.Attrs&uv.AttrConceal != 0 {
-				row.WriteString(strings.Repeat(" ", cell.Width))
+	scroll = min(max(0, scroll), history.Len())
+	n := min(scroll, h)
+	for i := range n {
+		rows = append(rows, plainLine(history.Line(history.Len()-scroll+i)))
+	}
+	line := make(uv.Line, w)
+	for y := range h - n {
+		for x := range line {
+			if c := s.screen.CellAt(x, y); c != nil {
+				line[x] = *c
 			} else {
-				row.WriteString(cell.Content)
+				line[x] = uv.Cell{}
 			}
 		}
-		rows = append(rows, strings.TrimRight(row.String(), " "))
-	}
-	for i := range history.Len() {
-		writeLine(history.Line(i))
-	}
-	line := make(uv.Line, s.screen.Width())
-	for y := range s.screen.Height() {
-		for x := range line {
-			line[x] = *s.screen.CellAt(x, y)
-		}
-		writeLine(line)
+		rows = append(rows, plainLine(line))
 	}
 	for len(rows) > 0 && rows[len(rows)-1] == "" {
 		rows = rows[:len(rows)-1]
 	}
-	if len(rows) == 0 {
-		s.printed = nil
-		return nil, ""
-	}
-	return s.unprintedRows(rows[:len(rows)-1]), rows[len(rows)-1]
-}
-
-var outputSeed = maphash.MakeSeed()
-
-// The normal screen survives alternate-screen switches. Remember row
-// fingerprints between visits without retaining a second copy of the text.
-func (s *shellSession) unprintedRows(rows []string) []string {
-	current := make([]uint64, len(rows))
-	for i, row := range rows {
-		current[i] = maphash.String(outputSeed, row)
-	}
-	previous := s.printed
-	s.printed = current
-
-	// When the ring rolls over, only a suffix of the previous snapshot
-	// remains. Compare whole runs so repeated lines within a command survive.
-	history := s.screen.Scrollback()
-	if history.Len() == history.MaxLines() {
-		for n := min(len(previous), len(current)); n > 0; n-- {
-			tail := previous[len(previous)-n:]
-			if tail[n-1] == current[n-1] && slices.Equal(tail, current[:n]) {
-				return rows[n:]
-			}
-		}
-	}
-	i := 0
-	for i < len(previous) && i < len(current) && previous[i] == current[i] {
-		i++
-	}
-	return rows[i:]
+	return strings.Join(rows, "\n")
 }

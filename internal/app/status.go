@@ -40,6 +40,9 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			label = m.theme.AccentBld.Render(fmt.Sprintf("MOTD %d/%d", m.motd.offset+1, len(m.motd.lines)))
 		}
 		hints = []string{hint("Esc", "Terminal"), hint("j/k", "Line"), hint("PgUp/PgDn", "Page")}
+		if m.focus == FocusHistory && !rects.Narrow && m.hasOutputShortcut() {
+			hints = append(hints, hint(menu+" c", "Copy"))
+		}
 		if rects.Narrow {
 			hints = []string{quit.text, hint("Esc", "Terminal")}
 		}
@@ -71,6 +74,8 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			if m.hasMOTDShortcut() {
 				hints = append(hints, hint("m", "MOTD"))
 			}
+		} else if w >= 48 && !m.readOnly() && m.returnFocus == FocusHistory && m.hasOutputShortcut() {
+			hints = append(hints, hint("c", "Copy"))
 		}
 		if rects.Narrow {
 			hints = append(hints, quit.text)
@@ -182,7 +187,7 @@ func (m Model) renderTerminalBar(w int, quit statusControl) string {
 		bottom += line(b.Bottom) + " " + m.hint("Drag", "to select") + " "
 	}
 	if !m.programFocused() && m.hasOutputShortcut() {
-		bottom += line(b.Bottom) + " " + m.hint(m.menuLabel()+" c", "Copy output") + " "
+		bottom += line(b.Bottom) + " " + m.hint(m.menuLabel()+" c", "Copy screen") + " "
 	}
 	bottom += line(strings.Repeat(b.Bottom, w-lipgloss.Width(bottom)-1) + b.BottomRight)
 	return m.statusTop(top, quit) + "\n" + m.renderPanelRow(w) + "\n" + bottom

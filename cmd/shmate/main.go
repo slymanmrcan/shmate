@@ -63,7 +63,7 @@ func run(args ...string) error {
 Default keys:
   Mouse drag         Select text while the shell has focus. Use your terminal's Copy shortcut.
   Ctrl+G             Open the menu and enable panel clicks. Esc returns.
-  Ctrl+G then c      Print shell output to terminal scrollback for copying. Esc returns.
+  Ctrl+G then c      Copy the visible shell screen and show it without panels. Esc returns.
   Ctrl+Q             Quit shmate at the shell prompt. In a panel, use q.
   Ctrl+G then q      Quit shmate while another program owns the terminal.
   Ctrl+G twice       Send Ctrl+G to the program in the terminal.
