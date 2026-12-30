@@ -122,7 +122,7 @@ func (m *Model) refreshPanels(before panelSet) tea.Cmd {
 func (m Model) rowCount(kind PanelKind) int {
 	switch kind {
 	case PanelFiles:
-		return len(m.directory.files)
+		return len(m.visibleFiles())
 	case PanelPorts:
 		return len(m.ports.rows)
 	case PanelCmds:

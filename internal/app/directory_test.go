@@ -1,12 +1,15 @@
 package app
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/cvt"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestDirectoryInfo(t *testing.T) {
@@ -162,5 +165,145 @@ func TestDelayedShellDirectoryChange(t *testing.T) {
 	next, _ = next.Update(cmd().(tea.BatchMsg)[0]())
 	if got := filepath.Base(next.(Model).directory.path); got != "after" {
 		t.Fatalf("Files still shows %q after delayed cd", got)
+	}
+}
+
+func TestFilesFilterAndDotfiles(t *testing.T) {
+	m := press(resize(NewModel(), 120, 36), "^G", "Tab")
+	m.directory = directoryInfo{
+		path:    "/srv/app",
+		rawPath: "/srv/app",
+		files: []fileRow{
+			{name: ".git/", rawName: ".git", dir: true},
+			{name: "conf.d/", rawName: "conf.d", dir: true},
+			{name: ".env", rawName: ".env", size: "12B"},
+			{name: "query.sql", rawName: "query.sql", size: "1.2K"},
+			{name: "readme.md", rawName: "readme.md", size: "400B"},
+		},
+	}
+
+	// Dotfiles toggle hides entries starting with "." and restores them on second press.
+	m = press(m, ".")
+	if !m.hideDotfiles || len(m.visibleFiles()) != 3 {
+		t.Fatalf("expected 3 visible non-dot files, got %d", len(m.visibleFiles()))
+	}
+	if !strings.Contains(ansi.Strip(m.View().Content), "[-.]") {
+		t.Fatal("missing hidden-dotfiles indicator")
+	}
+	m = press(m, ".")
+	if m.hideDotfiles || len(m.visibleFiles()) != 5 {
+		t.Fatal("second '.' press should restore dotfiles")
+	}
+
+	// Live filter captures q, r and digits without quitting, refreshing or switching panels.
+	m = press(m, "/", "q", "u")
+	if !m.filesFilterActive || m.focus != FocusPanel || m.filesFilter != "qu" || len(m.visibleFiles()) != 1 {
+		t.Fatalf("unexpected filter state: active=%v focus=%d filter=%q rows=%d", m.filesFilterActive, m.focus, m.filesFilter, len(m.visibleFiles()))
+	}
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	m = next.(Model)
+	if m.filesFilter != "q" {
+		t.Fatalf("backspace did not trim filter: %q", m.filesFilter)
+	}
+	m = press(m, "z")
+	if !strings.Contains(ansi.Strip(m.View().Content), "No matching files") {
+		t.Fatal("unmatched filter should report no matching files")
+	}
+	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	m = press(next.(Model), "Enter")
+	if m.filesFilterActive || m.filesFilter != "q" || len(m.visibleFiles()) != 1 {
+		t.Fatal("Enter should apply filter and keep filtered rows")
+	}
+	// First Esc clears the active filter; second Esc returns to the terminal.
+	m = press(m, "Esc")
+	if m.focus != FocusPanel || m.filesFilter != "" || len(m.visibleFiles()) != 5 {
+		t.Fatal("first Esc should clear active filter without leaving Files")
+	}
+	m = press(m, "Esc")
+	if m.focus != FocusTerm {
+		t.Fatal("second Esc should return focus to the shell")
+	}
+
+	// Changing directories clears any active filter.
+	m = press(m, "^G", "Tab", "/", "q", "Enter")
+	m.updateDirectory(directoryInfo{path: "/srv/other", rawPath: "/srv/other", files: []fileRow{{name: "a.txt", rawName: "a.txt"}}})
+	if m.filesFilter != "" || m.filesFilterActive {
+		t.Fatal("directory change should clear stale file filter")
+	}
+}
+
+func TestFilesCopyAndInsertPath(t *testing.T) {
+	m := resize(NewModel(), 120, 36)
+	screen := cvt.NewEmulator(m.rects().Term.W, m.rects().Term.H)
+	defer screen.Close()
+	m.shell = &shellSession{screen: screen}
+	sent := make(chan string, 1)
+	go func() {
+		data, _ := io.ReadAll(screen)
+		sent <- string(data)
+	}()
+
+	m.directory = directoryInfo{
+		path:    "/srv/app",
+		rawPath: "/srv/app",
+		files: []fileRow{
+			{name: "conf.d/", rawName: "conf.d", dir: true},
+			{name: "my 'file' $(id).txt", rawName: "my 'file' $(id).txt"},
+			{name: "bad?name", rawName: "bad\nrm -rf /"},
+		},
+	}
+
+	// Copy selected path via OSC 52 clipboard command.
+	m = press(m, "^G", "Tab")
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	m = next.(Model)
+	if m.notice != "Copied path" || cmd == nil {
+		t.Fatalf("expected clipboard copy and notice, got notice=%q cmd=%v", m.notice, cmd != nil)
+	}
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok || len(batch) != 2 || batch[0]() != tea.SetClipboard("/srv/app/conf.d")() {
+		t.Fatal("expected OSC 52 clipboard write with full selected path")
+	}
+
+	// Insert directory name without newline and return focus to shell.
+	m = press(m, "i")
+	if m.focus != FocusTerm {
+		t.Fatal("inserting a path should return focus to the shell")
+	}
+
+	// Insert a filename with spaces, quotes and shell syntax: must be single-quoted, never executed.
+	m = press(m, "^G", "Tab", "j", "i")
+	if m.focus != FocusTerm {
+		t.Fatal("inserting a quoted filename should return focus to the shell")
+	}
+
+	// Filenames containing newlines or control characters must be refused.
+	m = press(m, "^G", "Tab", "j", "j", "i")
+	if m.focus != FocusPanel || m.notice != "Cannot insert name" {
+		t.Fatalf("unsafe filename should be refused, focus=%d notice=%q", m.focus, m.notice)
+	}
+
+	// Read-only mode must never insert into any shell.
+	ro := press(NewModel(), "^G", "Tab")
+	ro.Mode = ModeProduction
+	ro.directory = m.directory
+	ro = press(ro, "i")
+	if ro.focus != FocusPanel {
+		t.Fatal("read-only mode should ignore insert")
+	}
+
+	// Custom shortcuts take precedence over built-in Files actions.
+	custom := press(NewModel(), "^G", "Tab")
+	custom.directory = m.directory
+	custom.shortcuts["close"] = "c"
+	custom = press(custom, "c")
+	if custom.filesOpen {
+		t.Fatal("Files copy key shadowed custom close shortcut")
+	}
+
+	screen.Close()
+	want := "conf.d/'my '\\''file'\\'' $(id).txt'"
+	if got := <-sent; got != want || strings.ContainsAny(got, "\r\n") {
+		t.Fatalf("unexpected inserted PTY text %q, want %q", got, want)
 	}
 }

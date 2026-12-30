@@ -102,9 +102,26 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		if kind == PanelFiles && !m.readOnly() {
 			if m.preview != nil {
 				hints = []string{hint("Esc", "Files"), hint("j/k", "Scroll"), hint("PgUp/PgDn", "Page"), hint("g/G", "Ends")}
-			} else if m.rowCount(kind) > 0 && m.directory.files[m.selectedRow[kind]].regular != nil {
-				hints = []string{hint("Esc", back), hint("Enter", "Preview"), hint("j/k", "Move"), hint("Tab", "Next"), hint(m.shortcuts["refresh"], "Refresh")}
+			} else if m.filesFilterActive {
+				label = m.panelTitle(kind).Reverse(true).Render(m.theme.Glyphs.Active + " FILTER")
+				hints = []string{hint("Enter", "Apply"), hint("Esc", "Clear"), hint("Up/Down", "Move")}
+			} else if files := m.visibleFiles(); len(files) > 0 {
+				if files[m.selectedRow[kind]].regular != nil {
+					hints = []string{hint("Esc", back), hint("Enter", "Preview"), hint("/", "Filter"), hint("c", "Copy"), hint("i", "Insert"), hint(".", "Dots")}
+				} else {
+					hints = []string{hint("Esc", back), hint("/", "Filter"), hint("c", "Copy"), hint("i", "Insert"), hint(".", "Dots"), hint("Tab", "Next")}
+				}
 			}
+		} else if kind == PanelFiles && m.readOnly() {
+			if m.filesFilterActive {
+				label = m.panelTitle(kind).Reverse(true).Render(m.theme.Glyphs.Active + " FILTER")
+				hints = []string{hint("Enter", "Apply"), hint("Esc", "Clear"), hint("Up/Down", "Move")}
+			} else if len(m.visibleFiles()) > 0 {
+				hints = []string{hint("Esc", back), hint("/", "Filter"), hint("c", "Copy"), hint(".", "Dots"), hint("Tab", "Next")}
+			}
+		}
+		if m.notice != "" {
+			hints = append([]string{m.theme.OK.Bold(true).Render(m.notice)}, hints...)
 		}
 	default: // FocusTerm
 		if !rects.Narrow {

@@ -73,26 +73,66 @@ func (m *Model) refreshDirectory() tea.Cmd {
 	}
 }
 
+func (m Model) visibleFiles() []fileRow {
+	if !m.hideDotfiles && m.filesFilter == "" {
+		return m.directory.files
+	}
+	needle := strings.ToLower(m.filesFilter)
+	out := make([]fileRow, 0, len(m.directory.files))
+	for _, row := range m.directory.files {
+		raw := row.rawName
+		if raw == "" {
+			raw = row.name
+		}
+		if m.hideDotfiles && strings.HasPrefix(raw, ".") {
+			continue
+		}
+		if needle != "" && !strings.Contains(strings.ToLower(row.name), needle) {
+			continue
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func (m *Model) clampFileSelection() {
+	n := len(m.visibleFiles())
+	if n == 0 {
+		m.selectedRow[PanelFiles] = 0
+		return
+	}
+	m.selectedRow[PanelFiles] = min(max(0, m.selectedRow[PanelFiles]), n-1)
+}
+
 func (m *Model) updateDirectory(next directoryInfo) {
 	previous := m.directory
+	oldFiles := m.visibleFiles()
 	m.directory = next
 	i := m.selectedRow[PanelFiles]
-	if previous.rawPath != next.rawPath || previous.path != next.path || i >= len(previous.files) {
+	if previous.rawPath != next.rawPath || previous.path != next.path {
+		m.filesFilter = ""
+		m.filesFilterActive = false
 		m.selectedRow[PanelFiles] = 0
+		m.preview = nil
+		return
+	}
+	newFiles := m.visibleFiles()
+	if i >= len(oldFiles) {
+		m.clampFileSelection()
 		m.preview = nil
 		return
 	}
 	// Track the original name, since control characters in display labels
 	// can make two different files look alike.
-	old := previous.files[i]
-	index := slices.IndexFunc(next.files, func(row fileRow) bool { return row.rawName == old.rawName })
+	old := oldFiles[i]
+	index := slices.IndexFunc(newFiles, func(row fileRow) bool { return row.rawName == old.rawName })
 	if index < 0 {
-		m.selectedRow[PanelFiles] = min(i, max(0, len(next.files)-1))
+		m.selectedRow[PanelFiles] = min(i, max(0, len(newFiles)-1))
 		m.preview = nil
 		return
 	}
 	m.selectedRow[PanelFiles] = index
-	if current := next.files[index].regular; m.preview != nil &&
+	if current := newFiles[index].regular; m.preview != nil &&
 		(old.regular == nil || current == nil || !os.SameFile(old.regular, current)) {
 		m.preview = nil
 	}

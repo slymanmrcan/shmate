@@ -61,6 +61,11 @@ type Model struct {
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int
 	directory         directoryInfo
+	filesFilter       string
+	filesFilterActive bool
+	hideDotfiles      bool
+	notice            string
+	noticeID          int
 	dirLoading        bool
 	dirRefreshPending bool
 	preview           *textPreview
@@ -176,6 +181,7 @@ func (m Model) rects() LayoutRects {
 
 type refreshPanelsMsg struct{}
 type afterEnterMsg struct{}
+type clearNoticeMsg int
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
@@ -205,6 +211,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.foregroundJob = m.shell.hasForegroundJob()
 		cmd = m.refreshDirectory()
 		return m, cmd
+	case clearNoticeMsg:
+		if int(msg) == m.noticeID {
+			m.notice = ""
+		}
+		return m, nil
 	case systemInfo:
 		if !previousPanels[PanelSys] {
 			m.sysLoading = false
@@ -297,6 +308,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		(m.focus == FocusPrefix || m.focus == FocusQuitConfirm) && m.returnFocus == FocusPanel
 	if !panelFocused || m.activePanel != PanelFiles || rects.Files.W == 0 {
 		m.preview = nil
+		m.filesFilterActive = false
 	} else if m.preview != nil {
 		m.preview.wrap(rects.previewArea())
 	}

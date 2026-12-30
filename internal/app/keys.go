@@ -1,7 +1,11 @@
 package app
 
 import (
+	"path/filepath"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 )
@@ -10,6 +14,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	// Some terminals send distinct Ctrl+digits without a capability report.
 	// Never infer Ctrl from a bare digit, Escape or a legacy control byte.
 	msg.Mod &^= tea.ModCapsLock | tea.ModNumLock | tea.ModScrollLock
+	m.notice = ""
 	digit := msg.Mod == tea.ModCtrl && msg.Code >= '0' && msg.Code <= '9'
 	key := msg.String()
 	if m.focus == FocusOutput {
@@ -92,6 +97,10 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		case !m.panelOnly && key == m.shortcuts["menu"]:
 			m.openMenu()
 		case m.focus == FocusPanel || m.readOnly():
+			if m.focus == FocusPanel && m.activePanel == PanelFiles && m.filesFilterActive {
+				m.handleFilesFilterKey(msg)
+				return nil
+			}
 			if key == m.shortcuts["refresh"] {
 				m.preview = nil
 				return m.refreshPanels(panelSet{})
@@ -107,8 +116,18 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 					m.preview = nil
 					return nil
 				}
-				if key == "enter" && m.activePanel == PanelFiles && !m.readOnly() {
-					return m.openPreview()
+				if m.activePanel == PanelFiles && m.preview == nil {
+					if key == "enter" && !m.readOnly() {
+						return m.openPreview()
+					}
+					if key == "esc" && m.filesFilter != "" {
+						m.filesFilter = ""
+						m.clampFileSelection()
+						return nil
+					}
+					if cmd, handled := m.handleFilesAction(key); handled {
+						return cmd
+					}
 				}
 				m.handlePanelKey(key)
 			} else if key == "tab" {
@@ -454,4 +473,147 @@ func (m *Model) handlePanelKey(key string) {
 			m.selectedRow[kind] = last
 		}
 	}
+}
+
+func (m *Model) setNotice(text string) tea.Cmd {
+	m.notice = text
+	m.noticeID++
+	id := m.noticeID
+	return tea.Tick(2*time.Second, func(time.Time) tea.Msg { return clearNoticeMsg(id) })
+}
+
+func (m *Model) handleFilesFilterKey(msg tea.KeyPressMsg) {
+	key := msg.String()
+	switch key {
+	case "esc", "ctrl+c":
+		m.filesFilter = ""
+		m.filesFilterActive = false
+		m.clampFileSelection()
+	case "enter":
+		m.filesFilterActive = false
+		m.clampFileSelection()
+	case "backspace":
+		if _, size := utf8.DecodeLastRuneInString(m.filesFilter); size > 0 {
+			m.filesFilter = m.filesFilter[:len(m.filesFilter)-size]
+		}
+		m.selectedRow[PanelFiles] = 0
+	case "up":
+		if m.selectedRow[PanelFiles] > 0 {
+			m.selectedRow[PanelFiles]--
+		}
+	case "down":
+		if last := len(m.visibleFiles()) - 1; last >= 0 {
+			m.selectedRow[PanelFiles] = min(m.selectedRow[PanelFiles]+1, last)
+		}
+	default:
+		if msg.Text == "" || msg.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModMeta|tea.ModSuper) != 0 {
+			return
+		}
+		if utf8.RuneCountInString(m.filesFilter)+utf8.RuneCountInString(msg.Text) > 64 {
+			return
+		}
+		for _, r := range msg.Text {
+			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+				return
+			}
+		}
+		m.filesFilter += msg.Text
+		m.selectedRow[PanelFiles] = 0
+	}
+}
+
+func (m *Model) handleFilesAction(key string) (tea.Cmd, bool) {
+	if _, ok := m.panelShortcut(key); ok || key == m.shortcuts["close"] {
+		return nil, false
+	}
+	switch key {
+	case "/":
+		m.filesFilterActive = true
+		return nil, true
+	case ".":
+		m.hideDotfiles = !m.hideDotfiles
+		m.clampFileSelection()
+		return nil, true
+	case "c":
+		files := m.visibleFiles()
+		i := m.selectedRow[PanelFiles]
+		if i < 0 || i >= len(files) {
+			return nil, true
+		}
+		full, ok := m.selectedFilePath(files[i])
+		if !ok {
+			return m.setNotice("Cannot copy path"), true
+		}
+		return tea.Batch(tea.SetClipboard(full), m.setNotice("Copied path")), true
+	case "i":
+		if m.readOnly() || m.shell == nil || m.shell.screen.IsAltScreen() {
+			return nil, true
+		}
+		files := m.visibleFiles()
+		i := m.selectedRow[PanelFiles]
+		if i < 0 || i >= len(files) {
+			return nil, true
+		}
+		quoted, ok := shellQuote(selectedEntryName(files[i]))
+		if !ok {
+			return m.setNotice("Cannot insert name"), true
+		}
+		m.shell.screen.SendText(quoted)
+		m.focus = FocusTerm
+		return nil, true
+	}
+	return nil, false
+}
+
+func selectedEntryName(row fileRow) string {
+	name := row.rawName
+	if name == "" {
+		name = strings.TrimSuffix(row.name, "/")
+	}
+	if row.dir && name != "" && !strings.HasSuffix(name, "/") {
+		name += "/"
+	}
+	return name
+}
+
+func (m Model) selectedFilePath(row fileRow) (string, bool) {
+	name := row.rawName
+	if name == "" {
+		name = strings.TrimSuffix(row.name, "/")
+	}
+	if name == "" {
+		return "", false
+	}
+	base := m.directory.rawPath
+	if base == "" {
+		base = m.directory.path
+	}
+	full := name
+	if base != "" {
+		full = filepath.Join(base, name)
+	}
+	if strings.ContainsAny(full, "\x00\r\n") {
+		return "", false
+	}
+	return full, true
+}
+
+func shellQuote(name string) (string, bool) {
+	if name == "" {
+		return "", false
+	}
+	safe := true
+	for _, r := range name {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return "", false
+		}
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' ||
+			strings.ContainsRune("._/@:+,-", r)) {
+			safe = false
+		}
+	}
+	if safe {
+		return name, true
+	}
+	return "'" + strings.ReplaceAll(name, "'", `'\''`) + "'", true
 }

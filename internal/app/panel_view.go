@@ -169,29 +169,46 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 			}
 			return []string{m.theme.Warn.Render("Directory unavailable")}
 		}
-		path := m.directory.path
-		badge := ""
-		if kind == PanelFiles && m.directory.truncated {
-			badge = " 256+"
+		if kind == PanelFiles && m.filesFilterActive {
+			rows = append(rows, m.theme.AccentBld.Render("/"+m.filesFilter+"_"))
+		} else {
+			path := m.directory.path
+			badge := ""
+			extra := ""
+			if kind == PanelFiles {
+				if m.directory.truncated {
+					badge = " 256+"
+				}
+				if m.filesFilter != "" {
+					extra += " [/" + m.filesFilter + "]"
+				}
+				if m.hideDotfiles {
+					extra += " [-.]"
+				}
+			}
+			available := max(1, w-lipgloss.Width(badge)-lipgloss.Width(extra))
+			if lipgloss.Width(path) > available {
+				path = m.theme.Glyphs.Ellipsis + ansi.TruncateLeft(path, lipgloss.Width(path)-available+1, "")
+			}
+			parent, folder := filepath.Split(path)
+			rows = append(rows, parent+m.theme.AccentBld.Render(folder)+m.theme.Accent.Render(extra)+m.theme.Warn.Render(badge))
 		}
-		available := w - len(badge)
-		if lipgloss.Width(path) > available {
-			path = m.theme.Glyphs.Ellipsis + ansi.TruncateLeft(path, lipgloss.Width(path)-available+1, "")
-		}
-		parent, folder := filepath.Split(path)
-		rows = append(rows, parent+m.theme.AccentBld.Render(folder)+m.theme.Warn.Render(badge))
 	}
 
 	switch kind {
 	case PanelFiles:
-		files := m.directory.files
+		files := m.visibleFiles()
 		if h >= 9 {
 			rows = append(rows, m.theme.RepeatH(w, false))
 		}
 		if m.directory.unreadable {
 			rows = append(rows, m.theme.Warn.Render("Cannot read directory"))
 		} else if len(files) == 0 {
-			rows = append(rows, m.theme.Muted.Render("Empty directory"))
+			if len(m.directory.files) > 0 {
+				rows = append(rows, m.theme.Muted.Render("No matching files"))
+			} else {
+				rows = append(rows, m.theme.Muted.Render("Empty directory"))
+			}
 		}
 		_, first, count := m.listWindow(PanelFiles, h, focused)
 		for i := first; i < min(first+count, len(files)); i++ {

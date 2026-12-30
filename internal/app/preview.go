@@ -32,10 +32,11 @@ type previewLoaded struct {
 
 func (m *Model) openPreview() tea.Cmd {
 	i := m.selectedRow[PanelFiles]
-	if m.readOnly() || m.preview != nil || m.previewLoading || i >= len(m.directory.files) {
+	files := m.visibleFiles()
+	if m.readOnly() || m.preview != nil || m.previewLoading || i >= len(files) {
 		return nil
 	}
-	row := m.directory.files[i]
+	row := files[i]
 	p := &textPreview{name: row.name, notice: "Loading..."}
 	m.preview = p
 	if row.regular == nil {
