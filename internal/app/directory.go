@@ -28,6 +28,7 @@ type fileRow struct {
 type directoryInfo struct {
 	path, rawPath          string
 	files                  []fileRow
+	mounts                 []mountInfo
 	truncated, unreadable  bool
 	total, available, used uint64
 }
@@ -58,7 +59,11 @@ func (m *Model) refreshDirectory() tea.Cmd {
 	} else if pid == 0 {
 		return func() tea.Msg {
 			path, _ := os.Getwd()
-			return readDirectory(path, files)
+			info := readDirectory(path, files)
+			if disk {
+				info.mounts = diskMounts()
+			}
+			return info
 		}
 	}
 	previous := m.directory.rawPath
@@ -69,7 +74,11 @@ func (m *Model) refreshDirectory() tea.Cmd {
 			time.Sleep(250 * time.Millisecond)
 			path = shellDirectory(pid)
 		}
-		return readDirectory(path, files)
+		info := readDirectory(path, files)
+		if disk {
+			info.mounts = diskMounts()
+		}
+		return info
 	}
 }
 
@@ -108,7 +117,22 @@ func (m *Model) clampSelection(kind PanelKind) {
 func (m *Model) updateDirectory(next directoryInfo) {
 	previous := m.directory
 	oldFiles := m.visibleFiles()
+	oldMount := ""
+	if di := m.selectedRow[PanelDisk]; di >= 0 && di < len(previous.mounts) {
+		oldMount = previous.mounts[di].rawMount
+	}
 	m.directory = next
+	if len(next.mounts) == 0 {
+		m.selectedRow[PanelDisk] = 0
+	} else if oldMount != "" {
+		if idx := slices.IndexFunc(next.mounts, func(mt mountInfo) bool { return mt.rawMount == oldMount }); idx >= 0 {
+			m.selectedRow[PanelDisk] = idx
+		} else {
+			m.selectedRow[PanelDisk] = min(m.selectedRow[PanelDisk], len(next.mounts)-1)
+		}
+	} else {
+		m.selectedRow[PanelDisk] = min(max(0, m.selectedRow[PanelDisk]), len(next.mounts)-1)
+	}
 	i := m.selectedRow[PanelFiles]
 	if previous.rawPath != next.rawPath || previous.path != next.path {
 		m.panelFilters[PanelFiles] = ""

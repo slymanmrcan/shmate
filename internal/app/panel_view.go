@@ -76,7 +76,7 @@ func (m Model) panelHeading(kind PanelKind, focused bool, width int) string {
 		label = m.theme.Glyphs.Active + " " + label
 	}
 	title := titleStyle.Render(label)
-	if n := m.rowCount(kind); n > 0 && (kind == PanelPorts || kind == PanelFiles && m.preview == nil) {
+	if n := m.rowCount(kind); n > 0 && (kind == PanelPorts || kind == PanelDisk || kind == PanelFiles && m.preview == nil) {
 		count := fmt.Sprint(n)
 		if kind == PanelFiles && m.directory.truncated || kind == PanelPorts && m.ports.partial {
 			count += "+"
@@ -192,6 +192,10 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 	var rows []string
 	if kind == PanelFiles && m.preview != nil {
 		return m.renderPreview(w, h)
+	}
+
+	if kind == PanelDisk && len(m.directory.mounts) > 0 {
+		return m.renderDisk(w, h, focused)
 	}
 
 	if kind == PanelFiles || kind == PanelDisk {
@@ -453,6 +457,62 @@ func (m Model) usageBar(pct int) (string, lipgloss.Style) {
 func (m Model) diskUsage(pct, w int) string {
 	bar, style := m.usageBar(pct)
 	return m.justifyLine(bar, style.Bold(true).Render(fmt.Sprintf("%d%% used", pct)), w)
+}
+
+func (m Model) renderDisk(w, h int, focused bool) []string {
+	mounts := m.directory.mounts
+	if len(mounts) == 0 {
+		return []string{m.theme.Warn.Render("Storage unavailable")}
+	}
+	var lines []string
+	top, first, count := m.listWindow(PanelDisk, h, focused)
+	if top > 0 {
+		header := m.justifyLine("  MOUNT", "USED / TOTAL", w)
+		if w >= 52 {
+			header = m.justifyLine("  MOUNT", "USAGE      USED / TOTAL", w)
+		}
+		lines = append(lines, m.theme.Muted.Render(header))
+	}
+	sel := min(m.selectedRow[PanelDisk], len(mounts)-1)
+	for i := first; i < min(first+count, len(mounts)); i++ {
+		mt := mounts[i]
+		pct := mt.usedPercent()
+		selected := focused && i == sel
+		usage := formatBytes(mt.used) + " / " + formatBytes(mt.total)
+		pctText := fmt.Sprintf("%3d%%", pct)
+		var right string
+		if w >= 52 {
+			bar, style := m.usageBar(pct)
+			if selected {
+				right = fmt.Sprintf("%3d%%  %s", pct, usage)
+			} else {
+				right = bar + " " + style.Bold(true).Render(pctText) + "  " + m.theme.Muted.Render(usage)
+			}
+		} else {
+			if selected {
+				right = pctText + " " + usage
+			} else {
+				_, style := m.usageBar(pct)
+				right = style.Bold(true).Render(pctText) + " " + m.theme.Muted.Render(usage)
+			}
+		}
+		mount := mt.mount
+		if maxW := max(1, w-lipgloss.Width(right)-4); lipgloss.Width(mount) > maxW {
+			mount = m.theme.Glyphs.Ellipsis + ansi.TruncateLeft(mount, lipgloss.Width(mount)-maxW+1, "")
+		}
+		if selected {
+			lines = append(lines, m.theme.SelectedRow.Render(m.justifyLine(m.theme.Glyphs.SelectBar+" "+mount, right, w)))
+		} else {
+			lines = append(lines, m.justifyLine("  "+m.theme.Accent.Render(mount), right, w))
+		}
+	}
+	if top+count < h {
+		mt := mounts[sel]
+		detail := fmt.Sprintf("%s  Used %s  Avail %s  Total %s",
+			mt.fsType, formatBytes(mt.used), formatBytes(mt.available), formatBytes(mt.total))
+		lines = append(lines, m.theme.Muted.Render(m.truncate(detail, w)))
+	}
+	return lines
 }
 
 func (m Model) renderPorts(w, h int, focused bool) []string {

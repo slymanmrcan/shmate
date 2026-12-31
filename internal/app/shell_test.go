@@ -275,6 +275,50 @@ func TestScrollback(t *testing.T) {
 	}
 }
 
+func TestHistorySearch(t *testing.T) {
+	m := resize(NewModel(), 80, 24)
+	r := m.rects().Term
+	screen := cvt.NewEmulator(r.W, r.H)
+	defer screen.Close()
+	m.shell = &shellSession{screen: screen}
+	_, _ = screen.WriteString("ERR first failure\r\n" +
+		strings.Repeat("ok line\r\n", r.H) +
+		"hidden \x1b[8mERRsecret\x1b[0m\r\n" +
+		"ERR second failure\r\n" +
+		strings.Repeat("more\r\n", r.H) +
+		"$ prompt")
+	m = press(m, "^G", "[")
+	if m.focus != FocusHistory {
+		t.Fatal("expected history focus")
+	}
+	// Search finds both visible ERR lines and ignores concealed text.
+	m = press(m, "/", "e", "r", "r", "Enter")
+	if m.historySearchActive || len(m.historyMatches) != 2 || m.historyMatchIdx != 1 {
+		t.Fatalf("expected 2 matches positioned on latest, got %+v idx=%d", m.historyMatches, m.historyMatchIdx)
+	}
+	if !strings.Contains(ansi.Strip(m.View().Content), "ERR second failure") {
+		t.Fatal("search did not scroll to most recent match")
+	}
+	// 'n' jumps to the older match; 'N' jumps back to the newer match.
+	m = press(m, "n")
+	if m.historyMatchIdx != 0 || !strings.Contains(ansi.Strip(m.View().Content), "ERR first failure") {
+		t.Fatal("n did not jump to older match")
+	}
+	m = press(m, "N")
+	if m.historyMatchIdx != 1 || !strings.Contains(ansi.Strip(m.View().Content), "ERR second failure") {
+		t.Fatal("N did not jump back to newer match")
+	}
+	// First Esc clears the active search; second Esc returns to the live shell.
+	m = press(m, "Esc")
+	if m.focus != FocusHistory || m.historySearch != "" {
+		t.Fatal("first Esc should clear search without leaving history")
+	}
+	m = press(m, "Esc")
+	if m.focus != FocusTerm || m.scroll != 0 {
+		t.Fatal("second Esc should return to live shell")
+	}
+}
+
 func TestPlainOutput(t *testing.T) {
 	m := resize(NewModel(), 80, 24)
 	r := m.rects().Term

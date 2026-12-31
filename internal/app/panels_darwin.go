@@ -133,3 +133,45 @@ func parseLsofPorts(data string) portsInfo {
 	info.sortRows()
 	return info
 }
+
+func diskMounts() []mountInfo {
+	n, err := unix.Getfsstat(nil, unix.MNT_NOWAIT)
+	if err != nil || n <= 0 {
+		return nil
+	}
+	buf := make([]unix.Statfs_t, n+4)
+	n, err = unix.Getfsstat(buf, unix.MNT_NOWAIT)
+	if err != nil || n <= 0 {
+		return nil
+	}
+	seen := make(map[string]bool)
+	var mounts []mountInfo
+	for _, st := range buf[:n] {
+		if st.Blocks == 0 || st.Blocks < st.Bfree {
+			continue
+		}
+		fsType := unix.ByteSliceToString(st.Fstypename[:])
+		rawMount := unix.ByteSliceToString(st.Mntonname[:])
+		if rawMount == "" || seen[rawMount] || isVirtualFS(fsType) {
+			continue
+		}
+		if strings.HasPrefix(rawMount, "/System/Volumes/") || strings.HasPrefix(rawMount, "/private/var/vm") || rawMount == "/dev" {
+			continue
+		}
+		seen[rawMount] = true
+		block := uint64(st.Bsize)
+		mounts = append(mounts, mountInfo{
+			mount:     displayText(rawMount),
+			rawMount:  rawMount,
+			fsType:    displayText(fsType),
+			total:     st.Blocks * block,
+			used:      (st.Blocks - st.Bfree) * block,
+			available: st.Bavail * block,
+		})
+		if len(mounts) >= maxMountRows {
+			break
+		}
+	}
+	sortMounts(mounts)
+	return mounts
+}

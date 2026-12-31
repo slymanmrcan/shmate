@@ -223,12 +223,12 @@ Click a bottom tab to switch panels while keeping your unfinished command. Click
 | `1` Files | List up to 256 entries with sizes, permissions and owner IDs. |
 | `2` System | Check host, OS, local IP, CPU, RAM and shell details. Linux also shows load, uptime, updates and reboot status. |
 | `3` Ports | Show up to 256 local TCP listeners and unconnected UDP sockets. |
-| `4` Disk | Check used, available and total space on the current filesystem. |
+| `4` Disk | Inspect mounted filesystems with usage bars, used/available/total space, and `c` mount-path copy. |
 | `5` Commands | Browse Linux examples. Selecting one never sends it to the shell. |
 | `Tab`, `r`, `x`, `d` | Switch focus, refresh visible panels, close the active panel or change detail. |
 | `z`, `0` | Hide or restore panels, or reset the startup layout. |
 | `v`, `h`, `s` | Show Files, the bottom pane or both right panels. |
-| `[`, `Ctrl+G`, `q` | Browse scrollback, send Ctrl+G to the shell or quit. |
+| `[`, `Ctrl+G`, `q` | Browse scrollback (`/` search, `n`/`N` match, `Ctrl+G c` copy screen), send Ctrl+G to the shell or quit. |
 
 With a panel focused, use **Tab** or **Shift+Tab** to move between panels, arrows or **j/k** to scroll and **Esc** to return. When the footer shows **Ctrl + number**, use **Ctrl+1–5**, **Ctrl+9** and **Ctrl+0** directly. Below 80×24 the panels hide until you resize.
 

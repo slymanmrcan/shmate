@@ -223,12 +223,12 @@ Alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel deği
 | `1` Files | Boyut, izin ve sahip bilgileriyle en fazla 256 öğe göster. |
 | `2` System | Makine, işletim sistemi, yerel IP, işlemci, RAM ve kabuk bilgilerini gör. Linux’ta yük, çalışma süresi, güncellemeler ve yeniden başlatma durumu da görünür. |
 | `3` Ports | Dinleyen TCP ve uzak uca bağlı olmayan UDP soketlerini gör. En fazla 256 satır gösterilir. |
-| `4` Disk | Bulunduğun dosya sistemindeki kullanılan, boş ve toplam alana bak. |
+| `4` Disk | Bağlı dosya sistemlerinin doluluk çubuklarını, kullanılan/boş/toplam alanını gör ve `c` ile bağlama yolunu kopyala. |
 | `5` Commands | Linux komut örneklerine göz at. Seçtiğin komut kabuğa gönderilmez. |
 | `Tab`, `r`, `x`, `d` | Odağı değiştir, görünür panelleri yenile, etkin paneli kapat veya ayrıntı düzeyini değiştir. |
 | `z`, `0` | Panelleri gizle veya geri getir, açılış düzenine dön. |
 | `v`, `h`, `s` | Sadece Files’ı, alt paneli veya sağdaki iki paneli göster. |
-| `[`, `Ctrl+G`, `q` | Geçmişe bak, kabuğa Ctrl+G gönder veya çık. |
+| `[`, `Ctrl+G`, `q` | Geçmişte gez (`/` ara, `n`/`N` eşleşme, `Ctrl+G c` ekranı kopyala), kabuğa Ctrl+G gönder veya çık. |
 
 Panelde **Tab** veya **Shift+Tab** ile panel değiştir, oklarla veya **j/k** ile kaydır, **Esc** ile geri dön. Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5**, **Ctrl+9** ve **Ctrl+0** doğrudan çalışır. Terminal 80×24’ün altına düşerse paneller yeniden büyütene kadar gizlenir.
 

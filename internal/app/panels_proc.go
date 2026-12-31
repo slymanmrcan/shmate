@@ -15,3 +15,12 @@ func portsSnapshot() portsInfo {
 	info.readOwners("/proc")
 	return info
 }
+
+func diskMounts() []mountInfo {
+	f, err := os.Open("/proc/mounts")
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	return readLinuxMounts(f, statMount)
+}

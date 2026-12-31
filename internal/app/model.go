@@ -54,9 +54,13 @@ type Model struct {
 	returnFocus     FocusMode // destination before a prefix or confirmation
 	menuPanel       PanelKind
 	activePanel     PanelKind
-	density         Density
-	scroll          int    // rows above live output
-	outputText      string // frozen visible screen in plain copy mode
+	density             Density
+	scroll              int    // rows above live output
+	historySearch       string // active scrollback search term
+	historySearchActive bool
+	historyMatches      []int // matching scrollback line indices (0..ScrollbackLen-1)
+	historyMatchIdx     int
+	outputText          string // frozen visible screen in plain copy mode
 
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int
@@ -108,7 +112,7 @@ func NewModel() Model {
 		focus:           FocusTerm,
 		activePanel:     PanelFiles,
 		density:         DensityAuto,
-		selectedRow:     map[PanelKind]int{PanelFiles: 0, PanelPorts: 0, PanelCmds: 0},
+		selectedRow:     map[PanelKind]int{PanelFiles: 0, PanelPorts: 0, PanelDisk: 0, PanelCmds: 0},
 		host:            displayText(host),
 		ssh:             os.Getenv("SSH_TTY") != "" && os.Getenv("SSH_CONNECTION") != "",
 		theme:           ui.DefaultTheme(colorprofile.Unknown, true),
@@ -275,6 +279,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.scroll += m.shell.screen.ScrollbackLen() - before
 				if m.scroll <= 0 || m.shell.screen.IsAltScreen() {
 					m.scroll = 0
+					m.clearHistorySearch()
 					if m.focus == FocusHistory {
 						m.focus = FocusTerm
 					} else {

@@ -38,10 +38,33 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d", m.scroll))
 		if m.focus == FocusMOTD {
 			label = m.theme.AccentBld.Render(fmt.Sprintf("MOTD %d/%d", m.motd.offset+1, len(m.motd.lines)))
-		}
-		hints = []string{hint("Esc", "Terminal"), hint("j/k", "Line"), hint("PgUp/PgDn", "Page")}
-		if m.focus == FocusHistory && !rects.Narrow && m.hasOutputShortcut() {
-			hints = append(hints, hint(menu+" c", "Copy"))
+			hints = []string{hint("Esc", "Terminal"), hint("j/k", "Line"), hint("PgUp/PgDn", "Page")}
+		} else if m.historySearchActive {
+			match := ""
+			if m.historySearch != "" {
+				if len(m.historyMatches) == 0 {
+					match = " (0)"
+				} else {
+					match = fmt.Sprintf(" (%d/%d)", m.historyMatchIdx+1, len(m.historyMatches))
+				}
+			}
+			label = m.theme.AccentBld.Render("/" + m.historySearch + "_" + match)
+			hints = []string{hint("Enter", "Apply"), hint("Esc", "Clear")}
+		} else if m.historySearch != "" {
+			match := "0"
+			if len(m.historyMatches) > 0 {
+				match = fmt.Sprintf("%d/%d", m.historyMatchIdx+1, len(m.historyMatches))
+			}
+			label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d  /%s (%s)", m.scroll, m.historySearch, match))
+			hints = []string{hint("n/N", "Match"), hint("Esc", "Clear")}
+			if !rects.Narrow && m.hasOutputShortcut() {
+				hints = append(hints, hint(menu+" c", "Copy"))
+			}
+		} else {
+			hints = []string{hint("Esc", "Terminal"), hint("j/k", "Line"), hint("/", "Search")}
+			if !rects.Narrow && m.hasOutputShortcut() {
+				hints = append(hints, hint(menu+" c", "Copy"))
+			}
 		}
 		if rects.Narrow {
 			hints = []string{quit.text, hint("Esc", "Terminal")}
@@ -118,6 +141,8 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			}
 		} else if kind == PanelPorts && (len(m.visiblePorts()) > 0 || m.panelFilters[PanelPorts] != "") {
 			hints = []string{hint("Esc", back), hint("/", "Filter"), hint("c", "Copy"), hint("Tab", "Next"), hint(m.shortcuts["refresh"], "Refresh")}
+		} else if kind == PanelDisk && len(m.directory.mounts) > 0 {
+			hints = []string{hint("Esc", back), hint("j/k", "Move"), hint("c", "Copy"), hint("Tab", "Next"), hint(m.shortcuts["refresh"], "Refresh")}
 		} else if kind == PanelCmds {
 			hints = []string{hint("Esc", back), hint("/", "Filter"), hint("c", "Copy"), hint("Tab", "Next"), hint(m.shortcuts["close"], "Close")}
 		}

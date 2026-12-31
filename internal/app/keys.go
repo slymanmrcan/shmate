@@ -55,6 +55,10 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	switch m.focus {
 	case FocusHistory, FocusMOTD:
+		if m.focus == FocusHistory && m.historySearchActive {
+			m.handleHistorySearchKey(msg)
+			return nil
+		}
 		if key == m.shortcuts["menu"] {
 			m.openMenu()
 			return nil
@@ -70,6 +74,18 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		page := max(1, m.rects().Term.H-1)
 		switch key {
+		case "/":
+			m.historySearchActive = true
+			m.historySearch = ""
+			m.historyMatches = nil
+			m.historyMatchIdx = -1
+			return nil
+		case "n":
+			m.jumpHistoryMatch(-1)
+			return nil
+		case "N":
+			m.jumpHistoryMatch(1)
+			return nil
 		case "k", "up":
 			m.scroll++
 		case "j", "down":
@@ -78,11 +94,19 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.scroll += page
 		case "pgdown", "space":
 			m.scroll -= page
-		case "esc", "q", "ctrl+c":
+		case "esc":
+			if m.historySearch != "" {
+				m.clearHistorySearch()
+				return nil
+			}
+			m.scroll = 0
+		case "q", "ctrl+c":
+			m.clearHistorySearch()
 			m.scroll = 0
 		}
 		m.scroll = min(m.scroll, m.shell.screen.ScrollbackLen())
 		if m.scroll <= 0 {
+			m.clearHistorySearch()
 			m.scroll, m.focus = 0, FocusTerm
 		}
 	case FocusQuitConfirm:
@@ -116,11 +140,11 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 					m.preview = nil
 					return nil
 				}
-				if m.preview == nil && m.filterablePanel(m.activePanel) {
+				if m.preview == nil {
 					if key == "enter" && m.activePanel == PanelFiles && !m.readOnly() {
 						return m.openPreview()
 					}
-					if key == "esc" && m.panelFilters[m.activePanel] != "" {
+					if m.filterablePanel(m.activePanel) && key == "esc" && m.panelFilters[m.activePanel] != "" {
 						m.panelFilters[m.activePanel] = ""
 						m.clampSelection(m.activePanel)
 						return nil
@@ -287,7 +311,7 @@ func (m *Model) handleWheel(msg tea.MouseWheelMsg) {
 		if msg.X < m.width-r.Files.W || msg.Y < 0 || msg.Y >= r.Files.H {
 			return
 		}
-	case PanelPorts, PanelCmds:
+	case PanelPorts, PanelDisk, PanelCmds:
 		end := m.height - r.Status.H
 		if msg.X >= r.Bottom.W || msg.Y < end-r.Bottom.H || msg.Y >= end {
 			return
@@ -531,6 +555,9 @@ func (m *Model) handlePanelAction(key string) (tea.Cmd, bool) {
 	kind := m.activePanel
 	switch key {
 	case "/":
+		if !m.filterablePanel(kind) {
+			return nil, false
+		}
 		if kind == PanelFiles && m.directory.path == "" {
 			return nil, true
 		}
@@ -566,6 +593,16 @@ func (m *Model) handlePanelAction(key string) (tea.Cmd, bool) {
 				return nil, true
 			}
 			return tea.Batch(tea.SetClipboard(rows[i].local.String()), m.setNotice("Copied endpoint")), true
+		case PanelDisk:
+			if i := m.selectedRow[PanelDisk]; i >= 0 && i < len(m.directory.mounts) {
+				path := m.directory.mounts[i].rawMount
+				if path != "" && !strings.ContainsAny(path, "\x00\r\n") {
+					return tea.Batch(tea.SetClipboard(path), m.setNotice("Copied mount")), true
+				}
+			} else if m.directory.rawPath != "" && !strings.ContainsAny(m.directory.rawPath, "\x00\r\n") {
+				return tea.Batch(tea.SetClipboard(m.directory.rawPath), m.setNotice("Copied path")), true
+			}
+			return nil, true
 		case PanelCmds:
 			cmds := m.visibleCommands()
 			i := m.selectedRow[PanelCmds]
@@ -648,4 +685,77 @@ func shellQuote(name string) (string, bool) {
 		return name, true
 	}
 	return "'" + strings.ReplaceAll(name, "'", `'\''`) + "'", true
+}
+
+func (m *Model) clearHistorySearch() {
+	m.historySearch = ""
+	m.historySearchActive = false
+	m.historyMatches = nil
+	m.historyMatchIdx = -1
+}
+
+func (m *Model) handleHistorySearchKey(msg tea.KeyPressMsg) {
+	key := msg.String()
+	switch key {
+	case "esc", "ctrl+c":
+		m.clearHistorySearch()
+	case "enter":
+		m.historySearchActive = false
+	case "backspace":
+		if _, size := utf8.DecodeLastRuneInString(m.historySearch); size > 0 {
+			m.historySearch = m.historySearch[:len(m.historySearch)-size]
+		}
+		m.updateHistoryMatches()
+	default:
+		if msg.Text == "" || msg.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModMeta|tea.ModSuper) != 0 {
+			return
+		}
+		if utf8.RuneCountInString(m.historySearch)+utf8.RuneCountInString(msg.Text) > 64 {
+			return
+		}
+		for _, r := range msg.Text {
+			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+				return
+			}
+		}
+		m.historySearch += msg.Text
+		m.updateHistoryMatches()
+	}
+}
+
+func (m *Model) updateHistoryMatches() {
+	m.historyMatches = nil
+	m.historyMatchIdx = -1
+	if m.shell == nil || m.historySearch == "" {
+		return
+	}
+	history := m.shell.screen.Scrollback()
+	needle := strings.ToLower(m.historySearch)
+	for i := range history.Len() {
+		if strings.Contains(strings.ToLower(plainLine(history.Line(i))), needle) {
+			m.historyMatches = append(m.historyMatches, i)
+		}
+	}
+	if len(m.historyMatches) > 0 {
+		// Jump to the most recent match first.
+		m.historyMatchIdx = len(m.historyMatches) - 1
+		m.scrollToHistoryLine(m.historyMatches[m.historyMatchIdx])
+	}
+}
+
+func (m *Model) jumpHistoryMatch(delta int) {
+	if len(m.historyMatches) == 0 || m.shell == nil {
+		return
+	}
+	n := len(m.historyMatches)
+	m.historyMatchIdx = (m.historyMatchIdx + delta + n) % n
+	m.scrollToHistoryLine(m.historyMatches[m.historyMatchIdx])
+}
+
+func (m *Model) scrollToHistoryLine(lineIdx int) {
+	total := m.shell.screen.ScrollbackLen()
+	if total <= 0 {
+		return
+	}
+	m.scroll = min(total, max(1, total-lineIdx))
 }

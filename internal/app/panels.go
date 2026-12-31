@@ -129,6 +129,8 @@ func (m Model) rowCount(kind PanelKind) int {
 		return len(m.visibleFiles())
 	case PanelPorts:
 		return len(m.visiblePorts())
+	case PanelDisk:
+		return len(m.directory.mounts)
 	case PanelCmds:
 		return len(m.visibleCommands())
 	default:
@@ -152,6 +154,15 @@ func (m Model) listWindow(kind PanelKind, height int, focused bool) (top, first,
 		}
 		if focused && height-top >= 3 && len(rows) > 0 {
 			height-- // selected endpoint details
+		}
+	case PanelDisk:
+		if len(m.directory.mounts) > 0 {
+			if height >= 5 {
+				top = 1 // column headings
+			}
+			if focused && height-top >= 3 {
+				height-- // selected mount details
+			}
 		}
 	case PanelCmds:
 		top = 1 // reference notice or filter
