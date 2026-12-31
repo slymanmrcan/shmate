@@ -61,8 +61,8 @@ type Model struct {
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int
 	directory         directoryInfo
-	filesFilter       string
-	filesFilterActive bool
+	panelFilters      [len(panelNames)]string
+	filterActive      bool
 	hideDotfiles      bool
 	notice            string
 	noticeID          int
@@ -229,14 +229,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.system, m.sysLoading = msg, false
 		return m, nil
 	case portsInfo:
+		oldRows := m.visiblePorts()
 		sel := m.selectedRow[PanelPorts]
-		if sel < len(m.ports.rows) {
-			if i := slices.Index(msg.rows, m.ports.rows[sel]); i >= 0 {
+		var selected portRow
+		hasSelected := sel >= 0 && sel < len(oldRows)
+		if hasSelected {
+			selected = oldRows[sel]
+		}
+		m.ports, m.portsLoading = msg, false
+		newRows := m.visiblePorts()
+		if hasSelected {
+			if i := slices.Index(newRows, selected); i >= 0 {
 				sel = i
 			}
 		}
-		m.ports, m.portsLoading = msg, false
-		m.selectedRow[PanelPorts] = min(sel, max(0, len(msg.rows)-1))
+		m.selectedRow[PanelPorts] = min(sel, max(0, len(newRows)-1))
 		return m, nil
 	case directoryInfo:
 		m.dirLoading = false
@@ -308,9 +315,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		(m.focus == FocusPrefix || m.focus == FocusQuitConfirm) && m.returnFocus == FocusPanel
 	if !panelFocused || m.activePanel != PanelFiles || rects.Files.W == 0 {
 		m.preview = nil
-		m.filesFilterActive = false
 	} else if m.preview != nil {
 		m.preview.wrap(rects.previewArea())
+	}
+	if !panelFocused || !m.filterablePanel(m.activePanel) || !m.visiblePanels()[m.activePanel] {
+		m.filterActive = false
 	}
 	if m.focus == FocusMOTD || (m.focus == FocusPrefix || m.focus == FocusQuitConfirm) && m.returnFocus == FocusMOTD {
 		m.motd.wrap(rects.Term)

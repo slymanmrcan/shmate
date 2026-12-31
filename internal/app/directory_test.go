@@ -197,13 +197,13 @@ func TestFilesFilterAndDotfiles(t *testing.T) {
 
 	// Live filter captures q, r and digits without quitting, refreshing or switching panels.
 	m = press(m, "/", "q", "u")
-	if !m.filesFilterActive || m.focus != FocusPanel || m.filesFilter != "qu" || len(m.visibleFiles()) != 1 {
-		t.Fatalf("unexpected filter state: active=%v focus=%d filter=%q rows=%d", m.filesFilterActive, m.focus, m.filesFilter, len(m.visibleFiles()))
+	if !m.filterActive || m.focus != FocusPanel || m.panelFilters[PanelFiles] != "qu" || len(m.visibleFiles()) != 1 {
+		t.Fatalf("unexpected filter state: active=%v focus=%d filter=%q rows=%d", m.filterActive, m.focus, m.panelFilters[PanelFiles], len(m.visibleFiles()))
 	}
 	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	m = next.(Model)
-	if m.filesFilter != "q" {
-		t.Fatalf("backspace did not trim filter: %q", m.filesFilter)
+	if m.panelFilters[PanelFiles] != "q" {
+		t.Fatalf("backspace did not trim filter: %q", m.panelFilters[PanelFiles])
 	}
 	m = press(m, "z")
 	if !strings.Contains(ansi.Strip(m.View().Content), "No matching files") {
@@ -211,12 +211,12 @@ func TestFilesFilterAndDotfiles(t *testing.T) {
 	}
 	next, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	m = press(next.(Model), "Enter")
-	if m.filesFilterActive || m.filesFilter != "q" || len(m.visibleFiles()) != 1 {
+	if m.filterActive || m.panelFilters[PanelFiles] != "q" || len(m.visibleFiles()) != 1 {
 		t.Fatal("Enter should apply filter and keep filtered rows")
 	}
 	// First Esc clears the active filter; second Esc returns to the terminal.
 	m = press(m, "Esc")
-	if m.focus != FocusPanel || m.filesFilter != "" || len(m.visibleFiles()) != 5 {
+	if m.focus != FocusPanel || m.panelFilters[PanelFiles] != "" || len(m.visibleFiles()) != 5 {
 		t.Fatal("first Esc should clear active filter without leaving Files")
 	}
 	m = press(m, "Esc")
@@ -227,7 +227,7 @@ func TestFilesFilterAndDotfiles(t *testing.T) {
 	// Changing directories clears any active filter.
 	m = press(m, "^G", "Tab", "/", "q", "Enter")
 	m.updateDirectory(directoryInfo{path: "/srv/other", rawPath: "/srv/other", files: []fileRow{{name: "a.txt", rawName: "a.txt"}}})
-	if m.filesFilter != "" || m.filesFilterActive {
+	if m.panelFilters[PanelFiles] != "" || m.filterActive {
 		t.Fatal("directory change should clear stale file filter")
 	}
 }

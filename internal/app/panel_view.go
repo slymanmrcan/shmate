@@ -10,15 +10,47 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-var commandReference = []struct {
-	cmd, desc string
-	risk      bool
-}{
-	{"ss -tulnp", "listening ports + PIDs", false},
-	{"journalctl -u nginx -n 50", "recent nginx logs", false},
-	{"df -hT", "mounted filesystems", false},
-	{"lsof -i :443", "who holds port 443", false},
-	{"rm -rf <path>", "[IRREVERSIBLE]", true},
+type commandEntry struct {
+	category, cmd, desc string
+	risk                bool
+}
+
+var commandReference = []commandEntry{
+	{"network", "ss -tulnp", "listening ports + PIDs", false},
+	{"logs", "journalctl -u nginx -n 50", "recent nginx logs", false},
+	{"logs", "journalctl -f -p err", "follow system errors", false},
+	{"systemd", "systemctl status nginx", "service state + recent log", false},
+	{"systemd", "systemctl --failed", "list failed units", false},
+	{"storage", "df -hT", "mounted filesystems", false},
+	{"storage", "du -sh * | sort -h", "directory sizes sorted", false},
+	{"storage", "lsblk -f", "block devices + mount points", false},
+	{"files", "find . -maxdepth 2 -size +50M", "large files nearby", false},
+	{"network", "lsof -i :443", "who holds port 443", false},
+	{"network", "curl -I https://example.com", "inspect HTTP headers", false},
+	{"network", "dig +short example.com", "DNS lookup", false},
+	{"processes", "ps aux --sort=-%mem | head", "top processes by memory", false},
+	{"processes", "free -h", "RAM and swap summary", false},
+	{"logs", "dmesg -T | tail -n 30", "recent kernel messages", false},
+	{"docker", "docker ps --format 'table {{.Names}}\\t{{.Status}}\\t{{.Ports}}'", "running containers", false},
+	{"security", "last -n 15", "recent login sessions", false},
+	{"files", "rm -rf <path>", "[IRREVERSIBLE]", true},
+}
+
+func (m Model) visibleCommands() []commandEntry {
+	filter := m.panelFilters[PanelCmds]
+	if filter == "" {
+		return commandReference
+	}
+	needle := strings.ToLower(filter)
+	out := make([]commandEntry, 0, len(commandReference))
+	for _, entry := range commandReference {
+		if strings.Contains(strings.ToLower(entry.cmd), needle) ||
+			strings.Contains(strings.ToLower(entry.desc), needle) ||
+			strings.Contains(strings.ToLower(entry.category), needle) {
+			out = append(out, entry)
+		}
+	}
+	return out
 }
 
 // Match the open panel names in the footer to their headings.
@@ -169,8 +201,8 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 			}
 			return []string{m.theme.Warn.Render("Directory unavailable")}
 		}
-		if kind == PanelFiles && m.filesFilterActive {
-			rows = append(rows, m.theme.AccentBld.Render("/"+m.filesFilter+"_"))
+		if kind == PanelFiles && m.filterActive && m.activePanel == PanelFiles {
+			rows = append(rows, m.theme.AccentBld.Render("/"+m.panelFilters[PanelFiles]+"_"))
 		} else {
 			path := m.directory.path
 			badge := ""
@@ -179,8 +211,8 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 				if m.directory.truncated {
 					badge = " 256+"
 				}
-				if m.filesFilter != "" {
-					extra += " [/" + m.filesFilter + "]"
+				if f := m.panelFilters[PanelFiles]; f != "" {
+					extra += " [/" + f + "]"
 				}
 				if m.hideDotfiles {
 					extra += " [-.]"
@@ -299,10 +331,21 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 		)
 
 	case PanelCmds:
-		rows = append(rows, m.theme.Muted.Render("REFERENCE ONLY"))
+		if m.filterActive && m.activePanel == PanelCmds {
+			rows = append(rows, m.theme.AccentBld.Render("/"+m.panelFilters[PanelCmds]+"_"))
+		} else if f := m.panelFilters[PanelCmds]; f != "" {
+			rows = append(rows, m.theme.Muted.Render("REFERENCE ONLY")+" "+m.theme.Accent.Render("[/"+f+"]"))
+		} else {
+			rows = append(rows, m.theme.Muted.Render("REFERENCE ONLY"))
+		}
+		cmds := m.visibleCommands()
+		if len(cmds) == 0 {
+			rows = append(rows, m.theme.Muted.Render("No matching commands"))
+			break
+		}
 		_, first, count := m.listWindow(kind, h, focused)
-		for i := first; i < min(first+count, len(commandReference)); i++ {
-			c := commandReference[i]
+		for i := first; i < min(first+count, len(cmds)); i++ {
+			c := cmds[i]
 			selected := focused && i == sel
 			command, description := m.theme.Accent, m.theme.Muted
 			prefix := "  "
@@ -419,28 +462,38 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 	if m.ports.unavailable {
 		return []string{m.theme.Warn.Render("Socket data unavailable")}
 	}
+	rows := m.visiblePorts()
+	filtering := m.filterActive && m.activePanel == PanelPorts
+	filter := m.panelFilters[PanelPorts]
 	var lines []string
-	if m.ports.partial {
-		lines = append(lines, m.theme.Warn.Render("Partial list"))
-	}
-	if len(m.ports.rows) == 0 {
-		if !m.ports.partial {
-			lines = append(lines, m.theme.Muted.Render("No matching sockets"))
-		}
-		return lines
-	}
 	top, first, count := m.listWindow(PanelPorts, h, focused)
 	const endpointWidth = 28
-	if top > 0 && !m.ports.partial {
+	if filtering {
+		lines = append(lines, m.theme.AccentBld.Render("/"+filter+"_"))
+	} else if m.ports.partial {
+		line := m.theme.Warn.Render("Partial list")
+		if filter != "" {
+			line += " " + m.theme.Accent.Render("[/"+filter+"]")
+		}
+		lines = append(lines, line)
+	} else if filter != "" {
+		lines = append(lines, m.theme.Accent.Render("[/"+filter+"]"))
+	} else if top > 0 && len(rows) > 0 {
 		header := m.justifyLine("  TYPE", "ADDRESS", w)
 		if w >= 51 {
 			header = m.justifyLine("  TYPE  PID / PROCESS", m.justifyLine("SCOPE", "ADDRESS", endpointWidth), w)
 		}
 		lines = append(lines, m.theme.Muted.Render(header))
 	}
-	sel := m.selectedRow[PanelPorts]
-	for i := first; i < min(first+count, len(m.ports.rows)); i++ {
-		row := m.ports.rows[i]
+	if len(rows) == 0 {
+		if !m.ports.partial || filtering || filter != "" {
+			lines = append(lines, m.theme.Muted.Render("No matching sockets"))
+		}
+		return lines
+	}
+	sel := min(m.selectedRow[PanelPorts], len(rows)-1)
+	for i := first; i < min(first+count, len(rows)); i++ {
+		row := rows[i]
 		proto := fmt.Sprintf("%-4s", row.proto)
 		local := row.local.String()
 		if width := max(1, w-len(proto)-3); len(local) > width {
@@ -484,7 +537,7 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 		lines = append(lines, line)
 	}
 	if top+count < h {
-		row := m.ports.rows[sel]
+		row := rows[sel]
 		state := "TCP listener"
 		if strings.HasPrefix(row.proto, "udp") {
 			state = "UDP unconnected"

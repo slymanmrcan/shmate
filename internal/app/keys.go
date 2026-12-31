@@ -97,8 +97,8 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		case !m.panelOnly && key == m.shortcuts["menu"]:
 			m.openMenu()
 		case m.focus == FocusPanel || m.readOnly():
-			if m.focus == FocusPanel && m.activePanel == PanelFiles && m.filesFilterActive {
-				m.handleFilesFilterKey(msg)
+			if m.focus == FocusPanel && m.filterActive && m.filterablePanel(m.activePanel) {
+				m.handlePanelFilterKey(msg)
 				return nil
 			}
 			if key == m.shortcuts["refresh"] {
@@ -116,16 +116,16 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 					m.preview = nil
 					return nil
 				}
-				if m.activePanel == PanelFiles && m.preview == nil {
-					if key == "enter" && !m.readOnly() {
+				if m.preview == nil && m.filterablePanel(m.activePanel) {
+					if key == "enter" && m.activePanel == PanelFiles && !m.readOnly() {
 						return m.openPreview()
 					}
-					if key == "esc" && m.filesFilter != "" {
-						m.filesFilter = ""
-						m.clampFileSelection()
+					if key == "esc" && m.panelFilters[m.activePanel] != "" {
+						m.panelFilters[m.activePanel] = ""
+						m.clampSelection(m.activePanel)
 						return nil
 					}
-					if cmd, handled := m.handleFilesAction(key); handled {
+					if cmd, handled := m.handlePanelAction(key); handled {
 						return cmd
 					}
 				}
@@ -482,34 +482,36 @@ func (m *Model) setNotice(text string) tea.Cmd {
 	return tea.Tick(2*time.Second, func(time.Time) tea.Msg { return clearNoticeMsg(id) })
 }
 
-func (m *Model) handleFilesFilterKey(msg tea.KeyPressMsg) {
+func (m *Model) handlePanelFilterKey(msg tea.KeyPressMsg) {
+	kind := m.activePanel
 	key := msg.String()
 	switch key {
 	case "esc", "ctrl+c":
-		m.filesFilter = ""
-		m.filesFilterActive = false
-		m.clampFileSelection()
+		m.panelFilters[kind] = ""
+		m.filterActive = false
+		m.clampSelection(kind)
 	case "enter":
-		m.filesFilterActive = false
-		m.clampFileSelection()
+		m.filterActive = false
+		m.clampSelection(kind)
 	case "backspace":
-		if _, size := utf8.DecodeLastRuneInString(m.filesFilter); size > 0 {
-			m.filesFilter = m.filesFilter[:len(m.filesFilter)-size]
+		f := m.panelFilters[kind]
+		if _, size := utf8.DecodeLastRuneInString(f); size > 0 {
+			m.panelFilters[kind] = f[:len(f)-size]
 		}
-		m.selectedRow[PanelFiles] = 0
+		m.selectedRow[kind] = 0
 	case "up":
-		if m.selectedRow[PanelFiles] > 0 {
-			m.selectedRow[PanelFiles]--
+		if m.selectedRow[kind] > 0 {
+			m.selectedRow[kind]--
 		}
 	case "down":
-		if last := len(m.visibleFiles()) - 1; last >= 0 {
-			m.selectedRow[PanelFiles] = min(m.selectedRow[PanelFiles]+1, last)
+		if last := m.rowCount(kind) - 1; last >= 0 {
+			m.selectedRow[kind] = min(m.selectedRow[kind]+1, last)
 		}
 	default:
 		if msg.Text == "" || msg.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModMeta|tea.ModSuper) != 0 {
 			return
 		}
-		if utf8.RuneCountInString(m.filesFilter)+utf8.RuneCountInString(msg.Text) > 64 {
+		if utf8.RuneCountInString(m.panelFilters[kind])+utf8.RuneCountInString(msg.Text) > 64 {
 			return
 		}
 		for _, r := range msg.Text {
@@ -517,35 +519,65 @@ func (m *Model) handleFilesFilterKey(msg tea.KeyPressMsg) {
 				return
 			}
 		}
-		m.filesFilter += msg.Text
-		m.selectedRow[PanelFiles] = 0
+		m.panelFilters[kind] += msg.Text
+		m.selectedRow[kind] = 0
 	}
 }
 
-func (m *Model) handleFilesAction(key string) (tea.Cmd, bool) {
+func (m *Model) handlePanelAction(key string) (tea.Cmd, bool) {
 	if _, ok := m.panelShortcut(key); ok || key == m.shortcuts["close"] {
 		return nil, false
 	}
+	kind := m.activePanel
 	switch key {
 	case "/":
-		m.filesFilterActive = true
-		return nil, true
-	case ".":
-		m.hideDotfiles = !m.hideDotfiles
-		m.clampFileSelection()
-		return nil, true
-	case "c":
-		files := m.visibleFiles()
-		i := m.selectedRow[PanelFiles]
-		if i < 0 || i >= len(files) {
+		if kind == PanelFiles && m.directory.path == "" {
 			return nil, true
 		}
-		full, ok := m.selectedFilePath(files[i])
-		if !ok {
-			return m.setNotice("Cannot copy path"), true
+		if kind == PanelPorts && m.ports.unavailable {
+			return nil, true
 		}
-		return tea.Batch(tea.SetClipboard(full), m.setNotice("Copied path")), true
+		m.filterActive = true
+		return nil, true
+	case ".":
+		if kind != PanelFiles {
+			return nil, false
+		}
+		m.hideDotfiles = !m.hideDotfiles
+		m.clampSelection(PanelFiles)
+		return nil, true
+	case "c":
+		switch kind {
+		case PanelFiles:
+			files := m.visibleFiles()
+			i := m.selectedRow[PanelFiles]
+			if i < 0 || i >= len(files) {
+				return nil, true
+			}
+			full, ok := m.selectedFilePath(files[i])
+			if !ok {
+				return m.setNotice("Cannot copy path"), true
+			}
+			return tea.Batch(tea.SetClipboard(full), m.setNotice("Copied path")), true
+		case PanelPorts:
+			rows := m.visiblePorts()
+			i := m.selectedRow[PanelPorts]
+			if i < 0 || i >= len(rows) {
+				return nil, true
+			}
+			return tea.Batch(tea.SetClipboard(rows[i].local.String()), m.setNotice("Copied endpoint")), true
+		case PanelCmds:
+			cmds := m.visibleCommands()
+			i := m.selectedRow[PanelCmds]
+			if i < 0 || i >= len(cmds) {
+				return nil, true
+			}
+			return tea.Batch(tea.SetClipboard(cmds[i].cmd), m.setNotice("Copied command")), true
+		}
 	case "i":
+		if kind != PanelFiles {
+			return nil, false
+		}
 		if m.readOnly() || m.shell == nil || m.shell.screen.IsAltScreen() {
 			return nil, true
 		}

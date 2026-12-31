@@ -40,6 +40,31 @@ type portsInfo struct {
 	partial, unavailable bool
 }
 
+func (m Model) visiblePorts() []portRow {
+	filter := m.panelFilters[PanelPorts]
+	if filter == "" {
+		return m.ports.rows
+	}
+	needle := strings.ToLower(filter)
+	out := make([]portRow, 0, len(m.ports.rows))
+	for _, row := range m.ports.rows {
+		scope, _ := row.bindScope()
+		if strings.Contains(strings.ToLower(row.proto), needle) ||
+			strings.Contains(strings.ToLower(row.local.String()), needle) ||
+			strings.Contains(strings.ToLower(scope), needle) {
+			out = append(out, row)
+			continue
+		}
+		for _, owner := range m.ports.owners[row] {
+			if strings.Contains(strings.ToLower(owner), needle) {
+				out = append(out, row)
+				break
+			}
+		}
+	}
+	return out
+}
+
 func (info *portsInfo) addOwner(row portRow, pid, name string) {
 	n, err := strconv.ParseUint(pid, 10, 31)
 	if err != nil || n == 0 {

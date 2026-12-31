@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -135,5 +136,80 @@ func TestPortSelectionAndWarnings(t *testing.T) {
 	m = next.(Model)
 	if m.selectedRow[PanelPorts] != 0 || !strings.Contains(m.View().Content, "Socket data unavailable") {
 		t.Fatal("refresh left stale results")
+	}
+}
+
+func TestPortsFilterAndCopy(t *testing.T) {
+	m := resize(NewModel(), 120, 36)
+	info := fixturePorts()
+	info.addOwner(info.rows[0], "842", "sshd")
+	info.addOwner(info.rows[1], "901", "postgres")
+	m.ports = info
+	m = press(m, "^G", "Tab", "3")
+
+	// Filter by process name and copy the matched endpoint.
+	m = press(m, "/", "p", "o", "s", "t", "Enter")
+	if m.filterActive || len(m.visiblePorts()) != 1 || m.visiblePorts()[0].local.Port() != 5432 {
+		t.Fatalf("expected only postgres socket after filter, got %+v", m.visiblePorts())
+	}
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	m = next.(Model)
+	if m.notice != "Copied endpoint" || cmd == nil {
+		t.Fatalf("expected endpoint copy notice, got %q", m.notice)
+	}
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok || len(batch) != 2 || batch[0]() != tea.SetClipboard("127.0.0.1:5432")() {
+		t.Fatal("expected OSC 52 clipboard write with filtered endpoint")
+	}
+
+	// Live refresh preserves filtered selection.
+	next, _ = m.Update(info)
+	m = next.(Model)
+	if len(m.visiblePorts()) != 1 || m.selectedRow[PanelPorts] != 0 {
+		t.Fatal("refresh broke filtered port selection")
+	}
+
+	// First Esc clears filter; second Esc returns to terminal.
+	m = press(m, "Esc")
+	if m.focus != FocusPanel || m.panelFilters[PanelPorts] != "" || len(m.visiblePorts()) != 2 {
+		t.Fatal("first Esc should clear port filter")
+	}
+	m = press(m, "Esc")
+	if m.focus != FocusTerm {
+		t.Fatal("second Esc should return focus to shell")
+	}
+}
+
+func TestCommandsFilterAndCopy(t *testing.T) {
+	m := resize(NewModel(), 120, 36)
+	m = press(m, "^G", "5", "^G", "Tab")
+	if m.activePanel != PanelCmds {
+		t.Fatal("expected Commands focus")
+	}
+
+	// Filter by category ("docker") and copy command via OSC 52.
+	m = press(m, "/", "d", "o", "c", "k", "e", "r", "Enter")
+	cmds := m.visibleCommands()
+	if len(cmds) != 1 || !strings.HasPrefix(cmds[0].cmd, "docker ps") {
+		t.Fatalf("expected docker reference command, got %+v", cmds)
+	}
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
+	m = next.(Model)
+	if m.notice != "Copied command" || cmd == nil {
+		t.Fatalf("expected command copy notice, got %q", m.notice)
+	}
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok || len(batch) != 2 || batch[0]() != tea.SetClipboard(cmds[0].cmd)() {
+		t.Fatal("expected OSC 52 clipboard write with selected command")
+	}
+
+	// Unmatched filter shows empty message cleanly.
+	m = press(m, "/", "z", "z", "z", "Enter")
+	if !strings.Contains(ansi.Strip(m.View().Content), "No matching commands") {
+		t.Fatal("expected no matching commands notice")
+	}
+	m = press(m, "Esc")
+	if m.panelFilters[PanelCmds] != "" || len(m.visibleCommands()) != len(commandReference) {
+		t.Fatal("Esc should clear command filter")
 	}
 }

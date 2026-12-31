@@ -119,14 +119,18 @@ func (m *Model) refreshPanels(before panelSet) tea.Cmd {
 	return tea.Batch(dir, sys, ports, dirTick, sysTick, portsTick)
 }
 
+func (m Model) filterablePanel(kind PanelKind) bool {
+	return kind == PanelFiles || kind == PanelPorts || kind == PanelCmds
+}
+
 func (m Model) rowCount(kind PanelKind) int {
 	switch kind {
 	case PanelFiles:
 		return len(m.visibleFiles())
 	case PanelPorts:
-		return len(m.ports.rows)
+		return len(m.visiblePorts())
 	case PanelCmds:
-		return len(commandReference)
+		return len(m.visibleCommands())
 	default:
 		return 0
 	}
@@ -141,14 +145,16 @@ func (m Model) listWindow(kind PanelKind, height int, focused bool) (top, first,
 			top++ // divider
 		}
 	case PanelPorts:
-		if m.ports.partial || height >= 5 && len(m.ports.rows) > 0 {
-			top = 1 // warning or column headings
+		filtering := m.panelFilters[PanelPorts] != "" || (m.filterActive && m.activePanel == PanelPorts)
+		rows := m.visiblePorts()
+		if m.ports.partial || filtering || height >= 5 && len(rows) > 0 {
+			top = 1 // warning, filter or column headings
 		}
-		if focused && height-top >= 3 {
+		if focused && height-top >= 3 && len(rows) > 0 {
 			height-- // selected endpoint details
 		}
 	case PanelCmds:
-		top = 1 // reference notice
+		top = 1 // reference notice or filter
 	}
 	count = max(0, height-top)
 	first = max(0, m.selectedRow[kind]+1-count)

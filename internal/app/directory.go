@@ -74,10 +74,11 @@ func (m *Model) refreshDirectory() tea.Cmd {
 }
 
 func (m Model) visibleFiles() []fileRow {
-	if !m.hideDotfiles && m.filesFilter == "" {
+	filter := m.panelFilters[PanelFiles]
+	if !m.hideDotfiles && filter == "" {
 		return m.directory.files
 	}
-	needle := strings.ToLower(m.filesFilter)
+	needle := strings.ToLower(filter)
 	out := make([]fileRow, 0, len(m.directory.files))
 	for _, row := range m.directory.files {
 		raw := row.rawName
@@ -95,13 +96,13 @@ func (m Model) visibleFiles() []fileRow {
 	return out
 }
 
-func (m *Model) clampFileSelection() {
-	n := len(m.visibleFiles())
+func (m *Model) clampSelection(kind PanelKind) {
+	n := m.rowCount(kind)
 	if n == 0 {
-		m.selectedRow[PanelFiles] = 0
+		m.selectedRow[kind] = 0
 		return
 	}
-	m.selectedRow[PanelFiles] = min(max(0, m.selectedRow[PanelFiles]), n-1)
+	m.selectedRow[kind] = min(max(0, m.selectedRow[kind]), n-1)
 }
 
 func (m *Model) updateDirectory(next directoryInfo) {
@@ -110,15 +111,17 @@ func (m *Model) updateDirectory(next directoryInfo) {
 	m.directory = next
 	i := m.selectedRow[PanelFiles]
 	if previous.rawPath != next.rawPath || previous.path != next.path {
-		m.filesFilter = ""
-		m.filesFilterActive = false
+		m.panelFilters[PanelFiles] = ""
+		if m.activePanel == PanelFiles {
+			m.filterActive = false
+		}
 		m.selectedRow[PanelFiles] = 0
 		m.preview = nil
 		return
 	}
 	newFiles := m.visibleFiles()
 	if i >= len(oldFiles) {
-		m.clampFileSelection()
+		m.clampSelection(PanelFiles)
 		m.preview = nil
 		return
 	}

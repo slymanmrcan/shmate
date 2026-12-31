@@ -9,7 +9,7 @@ The [design specification](../DESIGN.md) describes the target product. The [quic
 | 2 | Done | Interactive terminal | Shell input, scrollback, full-screen apps, resizing and exit tested on macOS and over SSH on Linux. |
 | 3 | In progress | Read-only Files | The first 256 entries follow the shell directory, including delayed changes. Supports live `/` filtering, `.` dotfile toggling, `c` path copying, safe shell-quoted `i` path insertion (never submits), and sanitized 64 KiB text previews in interactive sessions. Pinning, browsing and sorting remain open. |
 | 4 | In progress | Live Sys, Ports and Disk | Visible System and Ports panels refresh every 2 and 3 seconds respectively. Both platforms show CPU and RAM usage and visible socket owners. Linux adds load and uptime. Mount enumeration and cancellable disk scans remain open. |
-| 5 | Planned | Command references | Load a searchable catalog with risk labels and flag details. Insert reviewed text only on explicit request. Test that insertion cannot submit a line or execute a command. |
+| 5 | In progress | Command references | Built-in searchable `/` catalog with categories, risk labels and `c` clipboard copy without ever submitting to the shell. Flag details and custom YAML catalog remain open. |
 | 6 | Verified on Linux ARM64 | Linux and SSH validation | OpenSSH over loopback in disposable Debian, including terminal restoration and resizing. See the coverage and limits below. |
 
 ## Step 1 · Keyboard and size checks
