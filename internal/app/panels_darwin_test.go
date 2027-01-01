@@ -36,6 +36,7 @@ func TestLsofPorts(t *testing.T) {
 	listener := "f9\ntIPv4\nPTCP\nn127.0.0.1:8080\n"
 	got := parseLsofPorts("p12\ncserver\n" + listener + "p13\nctest\x1b\n" + listener +
 		"f4\ntIPv6\nPTCP\nn[::1]:443\n" +
+		"f3\ntIPv6\nPTCP\nn127.0.0.1:8554\n" + // dual-stack socket
 		"f5\ntIPv4\nPUDP\nn*:53\n" +
 		"f6\ntIPv6\nPUDP\nn*:5353\n" +
 		"f7\ntIPv4\nPUDP\nn*:*\n" +
@@ -45,9 +46,13 @@ func TestLsofPorts(t *testing.T) {
 		{"tcp6", netip.MustParseAddrPort("[::1]:443")},
 		{"udp6", netip.MustParseAddrPort("[::]:5353")},
 		{"tcp", netip.MustParseAddrPort("127.0.0.1:8080")},
+		{"tcp6", netip.MustParseAddrPort("[::ffff:127.0.0.1]:8554")},
 	}
 	if got.partial || got.unavailable || !slices.Equal(got.rows, want) {
 		t.Fatalf("unexpected lsof rows: %+v", got)
+	}
+	if scope, _ := want[4].bindScope(); scope != "LOCAL" {
+		t.Fatalf("a mapped loopback address is %s", scope)
 	}
 	if !slices.Equal(got.owners[want[3]], []string{"12/server", "13/test?"}) {
 		t.Fatal("shared endpoint lost process information")

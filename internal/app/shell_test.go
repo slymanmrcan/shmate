@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -524,5 +525,61 @@ func TestPanelTogglesKeepShell(t *testing.T) {
 			m.focus != FocusTerm || m.View().Cursor == nil || !strings.Contains(m.View().Content, "$ echo unfinished") {
 			t.Fatalf("shell or prompt lost on %s, PTY %dx%d want %+v: %v", key, cols, rows, want, err)
 		}
+	}
+}
+
+func TestHistorySearchOnLiveScreen(t *testing.T) {
+	m := resize(NewModel(), 80, 24)
+	r := m.rects().Term
+	screen := cvt.NewEmulator(r.W, r.H)
+	defer screen.Close()
+	m.shell = &shellSession{screen: screen}
+	_, _ = screen.WriteString("Needle one\r\n" + strings.Repeat("line\r\n", 2*r.H) + "a needle two\r\n$ ")
+	m = press(m, "^G", "[", "/")
+	next, _ := m.Update(tea.PasteMsg{Content: "needle\n"})
+	m = press(next.(Model), "Enter")
+	if len(m.historyMatches) != 2 || m.scroll != 0 || m.focus != FocusHistory {
+		t.Fatalf("matches=%v scroll=%d focus=%d", m.historyMatches, m.scroll, m.focus)
+	}
+	highlight := func(text string) bool {
+		style := lipgloss.NewStyle().Bold(true).Reverse(true)
+		return strings.Contains(m.View().Content, style.Render(text))
+	}
+	if !highlight("needle") || highlight("Needle") {
+		t.Fatalf("the current match is not highlighted: %q", m.View().Content)
+	}
+
+	// Output moves the match into the scrollback. Search continues from it.
+	next, _ = m.Update(shellOutput{data: []byte(strings.Repeat("new\r\n", 3*r.H) + "needle three\r\n")})
+	m = press(next.(Model), "n")
+	if m.historyMatchIdx != 0 || !highlight("Needle") {
+		t.Fatalf("n went to match %d of %v", m.historyMatchIdx, m.historyMatches)
+	}
+	m = press(m, "N", "N")
+	if len(m.historyMatches) != 3 || m.historyMatchIdx != 2 || m.scroll != 0 {
+		t.Fatalf("N went to match %d of %v", m.historyMatchIdx, m.historyMatches)
+	}
+	if m = press(m, "Esc"); m.focus != FocusTerm || m.historySearch != "" {
+		t.Fatal("Esc on the live screen should return to the shell")
+	}
+
+	// A full-screen program owns the keyboard even with a search open.
+	m = press(m, "^G", "[", "/", "n", "e", "e")
+	next, _ = m.Update(shellOutput{data: []byte("\x1b[?1049h")})
+	if m = next.(Model); m.focus != FocusTerm || m.historySearchActive {
+		t.Fatal("history stayed open over a full-screen program")
+	}
+}
+
+func TestMatchingCells(t *testing.T) {
+	screen := cvt.NewEmulator(20, 2)
+	defer screen.Close()
+	_, _ = screen.WriteString("日本ERR err")
+	s := &shellSession{screen: screen}
+	if got := matchingCells(s.line(0), "err"); !slices.Equal(got, []int{4, 5, 6, 8, 9, 10}) {
+		t.Fatalf("matched cells %v", got)
+	}
+	if got := matchingCells(s.line(0), "本e"); !slices.Equal(got, []int{2, 4}) {
+		t.Fatalf("matched wide cells %v", got)
 	}
 }

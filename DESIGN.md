@@ -156,6 +156,8 @@ All auxiliary panels are **read-only by design** (`RO`). shmate never mutates fi
 - **Visual Cues:** Folders appear first in bold bright blue with a leading `▸` (ASCII `>`), a trailing slash and `DIR` in the size column. Keep the slash when clipping names. Use `!` on unreadable entries. Highlight the final component of the current path in cyan.
 - **Actions (`RO`):** `↑/↓` or `j/k` move, `Enter` open dir or open read-only preview (capped at `64 KiB`, binary-safe sanitized), `Backspace`/`h` parent dir, `/` live filter, `s` cycle sort (`name/size/mtime`), `.` toggle dotfiles, `c` copy path / paste path into shell prompt (never runs Enter).
 
+- **Browsing:** Opening a folder never moves the shell. `[browse]` marks the path. Esc or a directory change in the shell returns Files to the shell directory. Read-only modes stay in the startup directory.
+
 ---
 
 ### 5.3 Panel `2:SYS` (System Information)
@@ -238,7 +240,7 @@ Interactive sessions start with shell focus. In `--safe` and `--production` the 
 | x | Close the active visible panel. |
 | d | Cycle detail level. |
 | r | Refresh visible panels. |
-| [ | Browse terminal history with arrows, j/k and Page Up/Down. Esc returns. |
+| [ | Browse terminal history with arrows, j/k and Page Up/Down. `/` searches the scrollback and the live screen. Esc returns. |
 | c | Copy only the currently visible shell screen (via OSC 52 where supported) and display just those rows on the alternate screen without panels or scrollback. Esc returns. |
 | Ctrl+G | Pass a literal Ctrl+G to the shell. |
 | q | Request exit. Y confirms and Esc or Enter cancels by default. Setting `confirm_quit` to false skips the prompt. |
@@ -259,8 +261,7 @@ The Ctrl+G menu uses the existing three footer rows. The top shows navigation an
 
 | Key | Scope | Action |
 | --- | --- | --- |
-| `Enter` | `FILES` / `DISK` / `CMDS` | Open dir or RO preview (`FILES`), bounded scan (`DISK`), expand detail (`CMDS`) |
-| `Backspace` / `h` | `FILES` | Parent directory (or close RO preview) |
+| `Enter` | `DISK` / `CMDS` | Bounded scan (`DISK`), expand detail (`CMDS`) |
 | `/` | `FILES` / `PORTS` / `CMDS` | Inline 1-line live filter (`Esc` clears) |
 | `s` | `FILES` / `PORTS` | Cycle sort column |
 | `.` | `FILES` | Toggle hidden dotfiles |

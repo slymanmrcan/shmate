@@ -7,7 +7,7 @@ The [design specification](../DESIGN.md) describes the target product. The [quic
 | 0 | Done | Scope and design | The [brief](BRIEF.md) and [four-pane layout](../DESIGN.md) define the default experience. The [right split reference](references/layout-a-right-split.png) illustrates visual styling. |
 | 1 | Done | Interactive UI preview | Pass the keyboard and size checks below with sample data. Run unit tests, vet and native and Linux builds. |
 | 2 | Done | Interactive terminal | Shell input, scrollback, full-screen apps, resizing and exit tested on macOS and over SSH on Linux. |
-| 3 | In progress | Read-only Files | The first 256 entries follow the shell directory, including delayed changes. Supports live `/` filtering, `.` dotfile toggling, `c` path copying, safe shell-quoted `i` path insertion (never submits), and sanitized 64 KiB text previews in interactive sessions. Pinning, browsing and sorting remain open. |
+| 3 | In progress | Read-only Files | The first 256 entries follow the shell directory, including delayed changes. Supports live `/` filtering, `.` dotfile toggling, `c` path copying, safe shell-quoted `i` path insertion (never submits), and sanitized 64 KiB text previews in interactive sessions. Enter opens folders and `h` goes up while the shell stays in place. Pinning and sorting remain open. |
 | 4 | In progress | Live Sys, Ports and Disk | Visible System and Ports panels refresh every 2 and 3 seconds respectively. Both platforms show CPU, RAM, visible socket owners, and mounted filesystems in Disk (with `c` mount copy). Linux adds load and uptime. On-demand cancellable disk folder scans remain open. |
 | 5 | In progress | Command references | Built-in searchable `/` catalog with categories, risk labels and `c` clipboard copy without ever submitting to the shell. Flag details and custom YAML catalog remain open. |
 | 6 | Verified on Linux ARM64 | Linux and SSH validation | OpenSSH over loopback in disposable Debian, including terminal restoration and resizing. See the coverage and limits below. |
@@ -56,6 +56,8 @@ Local checks on macOS arm64 with zsh covered Unicode input, Ctrl+C, Ctrl+D, a pa
 - Start a new session at 120×36. Files and Sys show the local directory and shell details.
 - Run `cd internal/app` from the project root. Compare Files with `ls -a`. Verify that changing focus or the layout keeps the same shell PID.
 - Run `sleep 1 && cd ..` and check the directory again without a manual refresh. In Files, select a text file, press Enter, scroll and press Esc. Repeat in each read-only mode and verify that Enter never displays contents.
+- In Files, open a folder with Enter and go up with `h`. The folder just left is selected. Insert a file with `i` and check that the prompt gets its full path. Run `cd` in the shell and check that Files follows it again.
+- Press `^G [` then `/` and search for a word on the live screen and in the scrollback. The current match is reversed and the others are underlined. Use `n` and `N` while a command keeps printing.
 - Start and stop a local listener. With Ports visible, check the endpoint, PID and process name across updates. Hide panels with Zen and confirm that recurring reads stop.
 - If Disk is closed, open it with `^G 4`. Compare the current filesystem totals with `df -h .`. Use `^G r` to refresh.
 - On Linux, compare Sys with `/proc/loadavg`, `/proc/meminfo` and `/proc/uptime`. Refresh with `^G r`. Verify that values reflect the current namespace and host configuration.

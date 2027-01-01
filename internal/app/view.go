@@ -149,6 +149,19 @@ func (m Model) renderTerminal(r Rect) string {
 		}
 		content = strings.Join(rows, "\n")
 	}
+	if m.historySearch != "" {
+		rows := strings.Split(content, "\n")
+		top := m.shell.screen.ScrollbackLen() - m.scroll
+		needle := strings.ToLower(m.historySearch)
+		for i := range rows {
+			line := m.shell.line(top + i)
+			if cells := matchingCells(line, needle); len(cells) > 0 {
+				current := m.historyMatchIdx >= 0 && m.historyMatches[m.historyMatchIdx] == top+i
+				rows[i] = ansi.Truncate(highlightCells(line, cells, current).Render(), r.W, "")
+			}
+		}
+		content = strings.Join(rows, "\n")
+	}
 	return lipgloss.Place(r.W, r.H, lipgloss.Left, lipgloss.Top, content)
 }
 
@@ -213,6 +226,14 @@ func (m Model) justifyLine(left, right string, width int) string {
 	}
 	left = m.truncate(left, width-rw-1)
 	return left + strings.Repeat(" ", width-rw-lipgloss.Width(left)) + right
+}
+
+// Keep the end of paths and typed text, where the differences are.
+func (m Model) truncateLeft(s string, width int) string {
+	if over := lipgloss.Width(s) - width; over > 0 {
+		return m.theme.Glyphs.Ellipsis + ansi.TruncateLeft(s, over+lipgloss.Width(m.theme.Glyphs.Ellipsis), "")
+	}
+	return s
 }
 
 func (m Model) truncate(s string, width int) string {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/cvt"
@@ -305,5 +306,101 @@ func TestFilesCopyAndInsertPath(t *testing.T) {
 	want := "conf.d/'my '\\''file'\\'' $(id).txt'"
 	if got := <-sent; got != want || strings.ContainsAny(got, "\r\n") {
 		t.Fatalf("unexpected inserted PTY text %q, want %q", got, want)
+	}
+}
+
+func TestBrowseFiles(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"home", "logs/-old", "other"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(root, "logs"), filepath.Join(root, "home", "current")); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(filepath.Join(root, "home"))
+	m := testShell(t)
+	m.panelLayout = panelLayout{filesOpen: true}
+	m.pendingTicks[PanelFiles] = true
+	read := func(cmd tea.Cmd) {
+		t.Helper()
+		if cmd == nil {
+			t.Fatal("expected a directory read")
+		}
+		next, _ := m.Update(cmd())
+		m = next.(Model)
+	}
+	key := func(msg tea.KeyPressMsg) {
+		t.Helper()
+		next, cmd := m.Update(msg)
+		m = next.(Model)
+		read(cmd)
+	}
+	selected := func() string { return m.visibleFiles()[m.selectedRow[PanelFiles]].rawName }
+	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
+	up := tea.KeyPressMsg{Code: 'h', Text: "h"}
+	read(m.refreshDirectory())
+	m = press(m, "^G", "Tab")
+
+	// The parent selects the directory just left. A link opens its target.
+	key(up)
+	if m.directory.rawPath != root || selected() != "home" || m.browsing != root {
+		t.Fatalf("up opened %q at %q", m.directory.rawPath, selected())
+	}
+	key(enter)
+	if m.browsing != "" || selected() != "current" {
+		t.Fatal("returning to the shell directory should follow the shell again")
+	}
+	key(enter)
+	if m.directory.rawPath != filepath.Join(root, "home", "current") || selected() != "-old" {
+		t.Fatalf("link opened %q", m.directory.rawPath)
+	}
+	if frame := ansi.Strip(m.View().Content); !strings.Contains(frame, "[browse]") || !strings.Contains(frame, "Esc Shell dir") {
+		t.Fatalf("browsing is not marked:\n%s", frame)
+	}
+
+	// A read for the previous directory must not replace the open one.
+	next, _ := m.Update(directoryInfo{path: "/stale", rawPath: "/stale"})
+	if m = next.(Model); m.directory.rawPath == "/stale" {
+		t.Fatal("accepted a stale directory")
+	}
+
+	// Esc steps back to the shell directory, then to the terminal.
+	key(tea.KeyPressMsg{Code: tea.KeyEsc})
+	if filepath.Base(m.directory.rawPath) != "home" || m.focus != FocusPanel {
+		t.Fatal("Esc did not return to the shell directory")
+	}
+
+	// A cd in the shell ends browsing.
+	key(up)
+	m.shell.screen.SendText("cd ../other\r")
+	for deadline := time.Now().Add(5 * time.Second); filepath.Base(m.directory.rawPath) != "other"; {
+		if time.Now().After(deadline) {
+			t.Fatalf("Files stayed at %q after cd", m.directory.rawPath)
+		}
+		read(m.refreshDirectory())
+	}
+	if m.browsing != "" {
+		t.Fatal("still browsing after cd")
+	}
+	if m = press(m, "Esc"); m.focus != FocusTerm {
+		t.Fatal("Esc did not return to the terminal")
+	}
+
+	m.Mode = ModeProduction
+	if m.browse("/", "") != nil || m.browsing != "" {
+		t.Fatal("read-only mode left the startup directory")
+	}
+}
+
+func TestInsertedNames(t *testing.T) {
+	for name, want := range map[string]string{"-rf": "./-rf", "- a": "'./- a'", "a-b": "a-b"} {
+		if got, ok := shellQuote(name); !ok || got != want {
+			t.Errorf("shellQuote(%q) = %q, want %q", name, got, want)
+		}
 	}
 }

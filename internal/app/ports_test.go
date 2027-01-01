@@ -213,3 +213,41 @@ func TestCommandsFilterAndCopy(t *testing.T) {
 		t.Fatal("Esc should clear command filter")
 	}
 }
+
+func TestPortsWithoutIPv6(t *testing.T) {
+	table := &fstest.MapFile{Data: []byte(socketHeader)}
+	if got := readPorts(fstest.MapFS{"tcp": table, "udp": table}); got.partial || got.unavailable {
+		t.Fatalf("a kernel without IPv6 has a complete list: %+v", got)
+	}
+	if got := readPorts(fstest.MapFS{"tcp": table, "tcp6": table, "udp6": table}); !got.partial {
+		t.Fatal("a missing IPv4 table must be reported")
+	}
+}
+
+func TestLongFilterStaysOnOneRow(t *testing.T) {
+	m := resize(NewModel(), 80, 24)
+	m.ports = fixturePorts()
+	m = press(m, "^G", "Tab", "3", "/")
+	want := len(strings.Split(m.View().Content, "\n"))
+	for range 60 {
+		m = press(m, "a")
+	}
+	m = press(m, "x", "y", "z")
+	for _, key := range []string{"", "Enter"} {
+		if key != "" {
+			m = press(m, key)
+		}
+		lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+		if len(lines) != want || !strings.Contains(strings.Join(lines, "\n"), "No matching sockets") {
+			t.Fatalf("a long filter moved the rows:\n%s", strings.Join(lines, "\n"))
+		}
+		for _, line := range lines {
+			if lipgloss.Width(line) > 80 {
+				t.Fatalf("row exceeds the window: %q", line)
+			}
+		}
+		if key == "" && !strings.Contains(strings.Join(lines, "\n"), "xyz_") {
+			t.Fatal("the end of the filter is hidden while typing")
+		}
+	}
+}

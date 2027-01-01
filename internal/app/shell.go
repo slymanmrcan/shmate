@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -169,6 +170,66 @@ func plainLine(line uv.Line) string {
 	return strings.TrimRight(row.String(), " ")
 }
 
+// lineCount and line address the scrollback followed by the live screen. A row
+// keeps its index when it scrolls off the screen.
+func (s *shellSession) lineCount() int { return s.screen.ScrollbackLen() + s.screen.Height() }
+
+func (s *shellSession) line(i int) uv.Line {
+	history := s.screen.Scrollback()
+	if i < history.Len() {
+		return history.Line(i)
+	}
+	line := make(uv.Line, s.screen.Width())
+	for x := range line {
+		if c := s.screen.CellAt(x, i-history.Len()); c != nil {
+			line[x] = *c
+		}
+	}
+	return line
+}
+
+// matchingCells finds a lowercase term in a row and returns the cells it covers.
+func matchingCells(line uv.Line, needle string) []int {
+	if needle == "" {
+		return nil
+	}
+	var text strings.Builder
+	var owner []int // cell index of each byte in text
+	for i := range line {
+		content := strings.ToLower(line[i].Content)
+		if line[i].Style.Attrs&uv.AttrConceal != 0 {
+			content = strings.Repeat(" ", line[i].Width)
+		}
+		text.WriteString(content)
+		for range len(content) {
+			owner = append(owner, i)
+		}
+	}
+	var cells []int
+	for row, from := text.String(), 0; ; {
+		i := strings.Index(row[from:], needle)
+		if i < 0 {
+			return slices.Compact(cells)
+		}
+		from += i
+		cells = append(cells, owner[from:from+len(needle)]...)
+		from += len(needle)
+	}
+}
+
+// Reverse marks the current match and underlining the others, also without color.
+func highlightCells(line uv.Line, cells []int, current bool) uv.Line {
+	line = slices.Clone(line)
+	for _, i := range cells {
+		if current {
+			line[i].Style.Attrs |= uv.AttrReverse | uv.AttrBold
+		} else {
+			line[i].Style.Underline = uv.UnderlineSingle
+		}
+	}
+	return line
+}
+
 // Snapshot only the currently visible terminal rows as plain text.
 func (s *shellSession) visibleScreen(scroll int) string {
 	h := s.screen.Height()
@@ -179,20 +240,8 @@ func (s *shellSession) visibleScreen(scroll int) string {
 	rows := make([]string, 0, h)
 	history := s.screen.Scrollback()
 	scroll = min(max(0, scroll), history.Len())
-	n := min(scroll, h)
-	for i := range n {
-		rows = append(rows, plainLine(history.Line(history.Len()-scroll+i)))
-	}
-	line := make(uv.Line, w)
-	for y := range h - n {
-		for x := range line {
-			if c := s.screen.CellAt(x, y); c != nil {
-				line[x] = *c
-			} else {
-				line[x] = uv.Cell{}
-			}
-		}
-		rows = append(rows, plainLine(line))
+	for i := range h {
+		rows = append(rows, plainLine(s.line(history.Len()-scroll+i)))
 	}
 	for len(rows) > 0 && rows[len(rows)-1] == "" {
 		rows = rows[:len(rows)-1]

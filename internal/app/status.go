@@ -35,6 +35,7 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 	quit := m.quitControl(w)
 	switch m.focus {
 	case FocusHistory, FocusMOTD:
+		search := m.truncateLeft(m.historySearch, max(8, w/4)) // leave room for the shortcuts
 		label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d", m.scroll))
 		if m.focus == FocusMOTD {
 			label = m.theme.AccentBld.Render(fmt.Sprintf("MOTD %d/%d", m.motd.offset+1, len(m.motd.lines)))
@@ -48,14 +49,14 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 					match = fmt.Sprintf(" (%d/%d)", m.historyMatchIdx+1, len(m.historyMatches))
 				}
 			}
-			label = m.theme.AccentBld.Render("/" + m.historySearch + "_" + match)
+			label = m.theme.AccentBld.Render("/" + search + "_" + match)
 			hints = []string{hint("Enter", "Apply"), hint("Esc", "Clear")}
 		} else if m.historySearch != "" {
 			match := "0"
 			if len(m.historyMatches) > 0 {
 				match = fmt.Sprintf("%d/%d", m.historyMatchIdx+1, len(m.historyMatches))
 			}
-			label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d  /%s (%s)", m.scroll, m.historySearch, match))
+			label = m.theme.AccentBld.Render(fmt.Sprintf("HISTORY +%d  /%s (%s)", m.scroll, search, match))
 			hints = []string{hint("n/N", "Match"), hint("Esc", "Clear")}
 			if !rects.Narrow && m.hasOutputShortcut() {
 				hints = append(hints, hint(menu+" c", "Copy"))
@@ -113,6 +114,8 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 		back := "Terminal"
 		if m.readOnly() {
 			back = "Overview"
+		} else if kind == PanelFiles && m.browsing != "" {
+			back = "Shell dir"
 		}
 		hints = []string{hint("Esc", back), hint("Tab", "Next pane")}
 		if m.rowCount(kind) > 0 {
@@ -129,11 +132,15 @@ func (m Model) renderStatusBar(rects LayoutRects) string {
 			if m.preview != nil {
 				hints = []string{hint("Esc", "Files"), hint("j/k", "Scroll"), hint("PgUp/PgDn", "Page"), hint("g/G", "Ends")}
 			} else if files := m.visibleFiles(); len(files) > 0 {
-				if files[m.selectedRow[kind]].regular != nil {
-					hints = []string{hint("Esc", back), hint("Enter", "Preview"), hint("/", "Filter"), hint("c", "Copy"), hint("i", "Insert"), hint(".", "Dots")}
-				} else {
-					hints = []string{hint("Esc", back), hint("/", "Filter"), hint("c", "Copy"), hint("i", "Insert"), hint(".", "Dots"), hint("Tab", "Next")}
+				hints = []string{hint("Esc", back)}
+				if row := files[m.selectedRow[kind]]; row.openable {
+					hints = append(hints, hint("Enter", "Open"))
+				} else if row.regular != nil {
+					hints = append(hints, hint("Enter", "Preview"))
 				}
+				hints = append(hints, hint("h", "Up"), hint("/", "Filter"), hint("c", "Copy"), hint("i", "Insert"), hint(".", "Dots"))
+			} else if m.directory.path != "" {
+				hints = append([]string{hint("Esc", back), hint("h", "Up")}, hints[1:]...)
 			}
 		} else if kind == PanelFiles && m.readOnly() {
 			if len(m.visibleFiles()) > 0 {

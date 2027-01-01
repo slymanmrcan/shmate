@@ -37,6 +37,9 @@ func (m *Model) openPreview() tea.Cmd {
 		return nil
 	}
 	row := files[i]
+	if row.openable {
+		return m.browse(filepath.Join(m.directory.rawPath, row.rawName), "")
+	}
 	p := &textPreview{name: row.name, notice: "Loading..."}
 	m.preview = p
 	if row.regular == nil {

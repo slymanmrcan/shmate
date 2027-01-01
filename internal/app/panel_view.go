@@ -206,7 +206,7 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 			return []string{m.theme.Warn.Render("Directory unavailable")}
 		}
 		if kind == PanelFiles && m.filterActive && m.activePanel == PanelFiles {
-			rows = append(rows, m.theme.AccentBld.Render("/"+m.panelFilters[PanelFiles]+"_"))
+			rows = append(rows, m.filterInput(PanelFiles, w))
 		} else {
 			path := m.directory.path
 			badge := ""
@@ -216,16 +216,17 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 					badge = " 256+"
 				}
 				if f := m.panelFilters[PanelFiles]; f != "" {
-					extra += " [/" + f + "]"
+					extra += " " + m.filterTag(f, w)
 				}
 				if m.hideDotfiles {
 					extra += " [-.]"
 				}
+				if m.browsing != "" {
+					extra += " [browse]"
+				}
 			}
 			available := max(1, w-lipgloss.Width(badge)-lipgloss.Width(extra))
-			if lipgloss.Width(path) > available {
-				path = m.theme.Glyphs.Ellipsis + ansi.TruncateLeft(path, lipgloss.Width(path)-available+1, "")
-			}
+			path = m.truncateLeft(path, available)
 			parent, folder := filepath.Split(path)
 			rows = append(rows, parent+m.theme.AccentBld.Render(folder)+m.theme.Accent.Render(extra)+m.theme.Warn.Render(badge))
 		}
@@ -336,9 +337,9 @@ func (m Model) renderPanelBody(kind PanelKind, d Density, w, h int, focused bool
 
 	case PanelCmds:
 		if m.filterActive && m.activePanel == PanelCmds {
-			rows = append(rows, m.theme.AccentBld.Render("/"+m.panelFilters[PanelCmds]+"_"))
+			rows = append(rows, m.filterInput(PanelCmds, w))
 		} else if f := m.panelFilters[PanelCmds]; f != "" {
-			rows = append(rows, m.theme.Muted.Render("REFERENCE ONLY")+" "+m.theme.Accent.Render("[/"+f+"]"))
+			rows = append(rows, m.theme.Muted.Render("REFERENCE ONLY")+" "+m.theme.Accent.Render(m.filterTag(f, w)))
 		} else {
 			rows = append(rows, m.theme.Muted.Render("REFERENCE ONLY"))
 		}
@@ -466,10 +467,21 @@ func (m Model) renderDisk(w, h int, focused bool) []string {
 	}
 	var lines []string
 	top, first, count := m.listWindow(PanelDisk, h, focused)
+	usage := func(mt mountInfo) string {
+		if mt.stalled {
+			return "not responding"
+		}
+		return formatBytes(mt.used) + " / " + formatBytes(mt.total)
+	}
+	// Share one width between the visible rows so that the bars line up.
+	usageWidth := len("USED / TOTAL")
+	for _, mt := range mounts[first:min(first+count, len(mounts))] {
+		usageWidth = max(usageWidth, len(usage(mt)))
+	}
 	if top > 0 {
 		header := m.justifyLine("  MOUNT", "USED / TOTAL", w)
 		if w >= 52 {
-			header = m.justifyLine("  MOUNT", "USAGE      USED / TOTAL", w)
+			header = m.justifyLine("  MOUNT", fmt.Sprintf("%-15s%*s", "USAGE", usageWidth, "USED / TOTAL"), w)
 		}
 		lines = append(lines, m.theme.Muted.Render(header))
 	}
@@ -478,28 +490,22 @@ func (m Model) renderDisk(w, h int, focused bool) []string {
 		mt := mounts[i]
 		pct := mt.usedPercent()
 		selected := focused && i == sel
-		usage := formatBytes(mt.used) + " / " + formatBytes(mt.total)
-		pctText := fmt.Sprintf("%3d%%", pct)
-		var right string
-		if w >= 52 {
-			bar, style := m.usageBar(pct)
-			if selected {
-				right = fmt.Sprintf("%3d%%  %s", pct, usage)
-			} else {
-				right = bar + " " + style.Bold(true).Render(pctText) + "  " + m.theme.Muted.Render(usage)
-			}
+		used := fmt.Sprintf("%*s", usageWidth, usage(mt))
+		pctText := "  --"
+		if pct >= 0 {
+			pctText = fmt.Sprintf("%3d%%", pct)
+		}
+		bar, style := m.usageBar(pct)
+		if selected {
+			bar = ansi.Strip(bar) // one reversed style covers the whole row
 		} else {
-			if selected {
-				right = pctText + " " + usage
-			} else {
-				_, style := m.usageBar(pct)
-				right = style.Bold(true).Render(pctText) + " " + m.theme.Muted.Render(usage)
-			}
+			pctText, used = style.Bold(true).Render(pctText), m.theme.Muted.Render(used)
 		}
-		mount := mt.mount
-		if maxW := max(1, w-lipgloss.Width(right)-4); lipgloss.Width(mount) > maxW {
-			mount = m.theme.Glyphs.Ellipsis + ansi.TruncateLeft(mount, lipgloss.Width(mount)-maxW+1, "")
+		right := pctText + " " + used
+		if w >= 52 {
+			right = bar + " " + pctText + "  " + used
 		}
+		mount := m.truncateLeft(mt.mount, max(1, w-lipgloss.Width(right)-4))
 		if selected {
 			lines = append(lines, m.theme.SelectedRow.Render(m.justifyLine(m.theme.Glyphs.SelectBar+" "+mount, right, w)))
 		} else {
@@ -510,9 +516,21 @@ func (m Model) renderDisk(w, h int, focused bool) []string {
 		mt := mounts[sel]
 		detail := fmt.Sprintf("%s  Used %s  Avail %s  Total %s",
 			mt.fsType, formatBytes(mt.used), formatBytes(mt.available), formatBytes(mt.total))
+		if mt.stalled {
+			detail = mt.fsType + "  This filesystem is not responding"
+		}
 		lines = append(lines, m.theme.Muted.Render(m.truncate(detail, w)))
 	}
 	return lines
+}
+
+// Show the end of a long filter, where the next character goes.
+func (m Model) filterInput(kind PanelKind, w int) string {
+	return m.theme.AccentBld.Render("/" + m.truncateLeft(m.panelFilters[kind], max(1, w-2)) + "_")
+}
+
+func (m Model) filterTag(filter string, w int) string {
+	return "[/" + m.truncate(filter, max(1, w/2-3)) + "]"
 }
 
 func (m Model) renderPorts(w, h int, focused bool) []string {
@@ -529,15 +547,15 @@ func (m Model) renderPorts(w, h int, focused bool) []string {
 	top, first, count := m.listWindow(PanelPorts, h, focused)
 	const endpointWidth = 28
 	if filtering {
-		lines = append(lines, m.theme.AccentBld.Render("/"+filter+"_"))
+		lines = append(lines, m.filterInput(PanelPorts, w))
 	} else if m.ports.partial {
 		line := m.theme.Warn.Render("Partial list")
 		if filter != "" {
-			line += " " + m.theme.Accent.Render("[/"+filter+"]")
+			line += " " + m.theme.Accent.Render(m.filterTag(filter, w))
 		}
 		lines = append(lines, line)
 	} else if filter != "" {
-		lines = append(lines, m.theme.Accent.Render("[/"+filter+"]"))
+		lines = append(lines, m.theme.Accent.Render(m.filterTag(filter, w)))
 	} else if top > 0 && len(rows) > 0 {
 		header := m.justifyLine("  TYPE", "ADDRESS", w)
 		if w >= 51 {

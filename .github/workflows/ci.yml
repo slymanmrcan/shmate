@@ -123,10 +123,29 @@ jobs:
           gh run download "$GITHUB_RUN_ID" -n shmate-packages -D dist
           cd dist
           sha256sum --check --strict SHA256SUMS
-          gh release create "$TAG" --target "$GITHUB_SHA" --latest \
-            --title "shmate $TAG" --generate-notes \
-            --notes 'Run `shmate update`, then restart shmate. Check the installed version with `shmate --version`.' \
-            install.sh SHA256SUMS shmate-{linux,darwin}-{amd64,arm64}.tar.gz
+          # GitHub can fail after creating the tag. A later run would then count
+          # this commit as released, so retry here while the tag is known to be ours.
+          for attempt in 1 2 3; do
+            if gh release create "$TAG" --target "$GITHUB_SHA" --latest \
+              --title "shmate $TAG" --generate-notes \
+              --notes 'Run `shmate update`, then restart shmate. Check the installed version with `shmate --version`.' \
+              install.sh SHA256SUMS shmate-{linux,darwin}-{amd64,arm64}.tar.gz; then
+              exit 0
+            fi
+            sleep $((attempt * 15))
+            # The release can also be complete despite the error.
+            assets=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq '.assets | length' 2>/dev/null) || assets=0
+            if [[ "$assets" == 6 ]]; then
+              exit 0
+            fi
+            sha=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+            if [[ -n "$sha" && "$sha" != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag $TAG now points to another commit"
+              exit 1
+            fi
+          done
+          echo "::error::Could not publish $TAG"
+          exit 1
       - name: Update Homebrew on main
         env:
           GH_TOKEN: ${{ github.token }}

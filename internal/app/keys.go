@@ -2,6 +2,7 @@ package app
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -95,11 +96,10 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 		case "pgdown", "space":
 			m.scroll -= page
 		case "esc":
-			if m.historySearch != "" {
-				m.clearHistorySearch()
-				return nil
+			if m.historySearch == "" {
+				m.scroll = 0
 			}
-			m.scroll = 0
+			m.clearHistorySearch()
 		case "q", "ctrl+c":
 			m.clearHistorySearch()
 			m.scroll = 0
@@ -136,7 +136,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 				if m.preview != nil && m.preview.handleKey(key, m.rects().previewArea()) {
 					return nil
 				}
-				if m.preview != nil && (key == "esc" || key == "backspace") {
+				if m.preview != nil && (key == "esc" || key == "backspace" || key == "h" || key == "left") {
 					m.preview = nil
 					return nil
 				}
@@ -148,6 +148,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 						m.panelFilters[m.activePanel] = ""
 						m.clampSelection(m.activePanel)
 						return nil
+					}
+					if m.activePanel == PanelFiles && key == "esc" && m.browsing != "" {
+						return m.browse(m.directory.shellPath, "")
 					}
 					if cmd, handled := m.handlePanelAction(key); handled {
 						return cmd
@@ -506,6 +509,19 @@ func (m *Model) setNotice(text string) tea.Cmd {
 	return tea.Tick(2*time.Second, func(time.Time) tea.Msg { return clearNoticeMsg(id) })
 }
 
+// appendQuery extends a filter or search term, refusing control characters.
+func appendQuery(query, text string) (string, bool) {
+	if utf8.RuneCountInString(query)+utf8.RuneCountInString(text) > 64 {
+		return query, false
+	}
+	for _, r := range text {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return query, false
+		}
+	}
+	return query + text, true
+}
+
 func (m *Model) handlePanelFilterKey(msg tea.KeyPressMsg) {
 	kind := m.activePanel
 	key := msg.String()
@@ -535,16 +551,10 @@ func (m *Model) handlePanelFilterKey(msg tea.KeyPressMsg) {
 		if msg.Text == "" || msg.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModMeta|tea.ModSuper) != 0 {
 			return
 		}
-		if utf8.RuneCountInString(m.panelFilters[kind])+utf8.RuneCountInString(msg.Text) > 64 {
-			return
+		if query, ok := appendQuery(m.panelFilters[kind], msg.Text); ok {
+			m.panelFilters[kind] = query
+			m.selectedRow[kind] = 0
 		}
-		for _, r := range msg.Text {
-			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-				return
-			}
-		}
-		m.panelFilters[kind] += msg.Text
-		m.selectedRow[kind] = 0
 	}
 }
 
@@ -566,6 +576,11 @@ func (m *Model) handlePanelAction(key string) (tea.Cmd, bool) {
 		}
 		m.filterActive = true
 		return nil, true
+	case "backspace", "h", "left":
+		if kind != PanelFiles || m.readOnly() {
+			return nil, false
+		}
+		return m.browseParent(), true
 	case ".":
 		if kind != PanelFiles {
 			return nil, false
@@ -623,7 +638,13 @@ func (m *Model) handlePanelAction(key string) (tea.Cmd, bool) {
 		if i < 0 || i >= len(files) {
 			return nil, true
 		}
-		quoted, ok := shellQuote(selectedEntryName(files[i]))
+		name := selectedEntryName(files[i])
+		if m.browsing != "" {
+			// A bare name only works in the shell's own directory.
+			full, _ := m.selectedFilePath(files[i])
+			name = full + strings.Repeat("/", len(name)-len(strings.TrimRight(name, "/")))
+		}
+		quoted, ok := shellQuote(name)
 		if !ok {
 			return m.setNotice("Cannot insert name"), true
 		}
@@ -671,6 +692,9 @@ func shellQuote(name string) (string, bool) {
 	if name == "" {
 		return "", false
 	}
+	if name[0] == '-' {
+		name = "./" + name // never let a file name act as an option
+	}
 	safe := true
 	for _, r := range name {
 		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
@@ -699,6 +723,9 @@ func (m *Model) handleHistorySearchKey(msg tea.KeyPressMsg) {
 	switch key {
 	case "esc", "ctrl+c":
 		m.clearHistorySearch()
+		if m.scroll == 0 { // the match was on the live screen
+			m.focus = FocusTerm
+		}
 	case "enter":
 		m.historySearchActive = false
 	case "backspace":
@@ -710,16 +737,10 @@ func (m *Model) handleHistorySearchKey(msg tea.KeyPressMsg) {
 		if msg.Text == "" || msg.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModMeta|tea.ModSuper) != 0 {
 			return
 		}
-		if utf8.RuneCountInString(m.historySearch)+utf8.RuneCountInString(msg.Text) > 64 {
-			return
+		if query, ok := appendQuery(m.historySearch, msg.Text); ok {
+			m.historySearch = query
+			m.updateHistoryMatches()
 		}
-		for _, r := range msg.Text {
-			if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-				return
-			}
-		}
-		m.historySearch += msg.Text
-		m.updateHistoryMatches()
 	}
 }
 
@@ -729,10 +750,9 @@ func (m *Model) updateHistoryMatches() {
 	if m.shell == nil || m.historySearch == "" {
 		return
 	}
-	history := m.shell.screen.Scrollback()
 	needle := strings.ToLower(m.historySearch)
-	for i := range history.Len() {
-		if strings.Contains(strings.ToLower(plainLine(history.Line(i))), needle) {
+	for i := range m.shell.lineCount() {
+		if len(matchingCells(m.shell.line(i), needle)) > 0 {
 			m.historyMatches = append(m.historyMatches, i)
 		}
 	}
@@ -744,18 +764,28 @@ func (m *Model) updateHistoryMatches() {
 }
 
 func (m *Model) jumpHistoryMatch(delta int) {
-	if len(m.historyMatches) == 0 || m.shell == nil {
+	if m.historySearch == "" || m.shell == nil {
 		return
 	}
+	// Output may have arrived since the last search. Continue from the same row.
+	row := -1
+	if m.historyMatchIdx >= 0 {
+		row = m.historyMatches[m.historyMatchIdx]
+	}
+	m.updateHistoryMatches()
 	n := len(m.historyMatches)
-	m.historyMatchIdx = (m.historyMatchIdx + delta + n) % n
+	if n == 0 || row < 0 {
+		return
+	}
+	i, found := slices.BinarySearch(m.historyMatches, row)
+	if !found && delta > 0 {
+		i-- // the next newer match has already moved into this position
+	}
+	m.historyMatchIdx = (i + delta + n) % n
 	m.scrollToHistoryLine(m.historyMatches[m.historyMatchIdx])
 }
 
-func (m *Model) scrollToHistoryLine(lineIdx int) {
-	total := m.shell.screen.ScrollbackLen()
-	if total <= 0 {
-		return
-	}
-	m.scroll = min(total, max(1, total-lineIdx))
+// Rows on the live screen need no scrolling.
+func (m *Model) scrollToHistoryLine(row int) {
+	m.scroll = max(0, m.shell.screen.ScrollbackLen()-row)
 }

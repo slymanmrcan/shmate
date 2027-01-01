@@ -270,7 +270,7 @@ func TestDrawerTabsAndPortHeading(t *testing.T) {
 func TestDividerUsesVisibleSnapshots(t *testing.T) {
 	m := modelWithFiles()
 	m.Mode = ModeSafe
-	m.directory.total, m.directory.used = 100, 75
+	m.directory.total, m.directory.used, m.directory.available = 100, 75, 25
 	m.system = systemInfo{cpu: 24, ram: 100}
 	divider := func() string {
 		t.Helper()

@@ -220,7 +220,7 @@ Click a bottom tab to switch panels while keeping your unfinished command. Click
 
 | Key | Action |
 | --- | --- |
-| `1` Files | List up to 256 entries with sizes, permissions and owner IDs. |
+| `1` Files | List up to 256 entries with sizes, permissions and owner IDs. Open folders with Enter and go up with `h`. |
 | `2` System | Check host, OS, local IP, CPU, RAM and shell details. Linux also shows load, uptime, updates and reboot status. |
 | `3` Ports | Show up to 256 local TCP listeners and unconnected UDP sockets. |
 | `4` Disk | Inspect mounted filesystems with usage bars, used/available/total space, and `c` mount-path copy. |
@@ -228,16 +228,17 @@ Click a bottom tab to switch panels while keeping your unfinished command. Click
 | `Tab`, `r`, `x`, `d` | Switch focus, refresh visible panels, close the active panel or change detail. |
 | `z`, `0` | Hide or restore panels, or reset the startup layout. |
 | `v`, `h`, `s` | Show Files, the bottom pane or both right panels. |
-| `[`, `Ctrl+G`, `q` | Browse scrollback (`/` search, `n`/`N` match, `Ctrl+G c` copy screen), send Ctrl+G to the shell or quit. |
+| `[`, `Ctrl+G`, `q` | Browse scrollback (`/` searches it and the live screen, `n`/`N` older/newer match, `Ctrl+G c` copy screen), send Ctrl+G to the shell or quit. |
 
 With a panel focused, use **Tab** or **Shift+Tab** to move between panels, arrows or **j/k** to scroll and **Esc** to return. When the footer shows **Ctrl + number**, use **Ctrl+1–5**, **Ctrl+9** and **Ctrl+0** directly. Below 80×24 the panels hide until you resize.
 
 ### File previews and live data
 
-- **Files** follows delayed directory changes too. In interactive mode, press **Ctrl+G**, then **Tab**, then **1**. Select a regular text file and press **Enter** to preview up to 64 KiB. Scroll with **j/k**, **PgUp/PgDn** or **g/G**. **Esc** returns to the list, then **Esc** returns to the shell. In the list, press **/** to filter by name (**Enter** applies, **Esc** clears), **.** to toggle dotfiles, **c** to copy the full path (via OSC 52), or **i** in interactive mode to insert the shell-quoted name at your prompt without pressing Enter. Symlinks, special files, NUL bytes and invalid UTF-8 are rejected. The preview can show secrets. Both read-only launch modes keep file contents hidden and disable prompt insertion.
+- **Files** follows delayed directory changes too. In interactive mode, press **Ctrl+G**, then **Tab**, then **1**. Select a regular text file and press **Enter** to preview up to 64 KiB. Scroll with **j/k**, **PgUp/PgDn** or **g/G**. **Esc** returns to the list, then **Esc** returns to the shell. Press **Enter** on a folder, or a link to one, to open it in the panel and **h** or **Backspace** to go up. The path shows `[browse]` and your shell stays where it is. **Esc** returns Files to the shell directory, and so does the next `cd`. In the list, press **/** to filter by name (**Enter** applies, **Esc** clears), **.** to toggle dotfiles, **c** to copy the full path (via OSC 52), or **i** in interactive mode to insert the shell-quoted name (the full path while browsing) at your prompt without pressing Enter. In previews, symlinks, special files, NUL bytes and invalid UTF-8 are rejected. The preview can show secrets. Both read-only launch modes keep file contents hidden and disable browsing and prompt insertion.
 - **System** updates CPU usage and RAM every two seconds. Linux calculates CPU usage from consecutive samples, so the first reading shows `--`. macOS uses a one-second sample from `/usr/sbin/iostat`.
 - **IP** prefers the SSH server address when it matches a local interface. **UPDATES** reads Ubuntu’s cached count from `/var/lib/update-notifier/updates-available`. A dash means the count is unavailable or unrecognized. **REBOOT** checks for `/run/reboot-required`. These checks make no network requests and never run a package manager.
 - **Ports** updates every three seconds. Focus it with **Ctrl+G**, then **Tab**, then **3** to see the bind scope and visible PIDs and process names. Press **/** to filter by port, address, protocol, scope or process name, and **c** to copy the selected endpoint (via OSC 52). A dash means the owner is unknown. Shared endpoints can have multiple owners. Permissions, scan limits and processes exiting during a refresh can leave that list incomplete.
+- **Disk** calculates usage like `df`: space reserved for root counts as unavailable, and a device mounted in several places appears once. A network mount that does not answer within a second shows **not responding**.
 - **Commands** offers a read-only Linux reference catalog. Press **/** to filter by command, category or description, and **c** to copy the selected command to your clipboard (via OSC 52). Commands are never sent to the shell automatically.
 
 Automatic checks pause when the corresponding panels are hidden, including in Zen mode.

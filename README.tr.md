@@ -220,7 +220,7 @@ Alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel deği
 
 | Tuş | İşlem |
 | --- | --- |
-| `1` Files | Boyut, izin ve sahip bilgileriyle en fazla 256 öğe göster. |
+| `1` Files | Boyut, izin ve sahip bilgileriyle en fazla 256 öğe göster. Enter ile klasöre gir, `h` ile üst dizine çık. |
 | `2` System | Makine, işletim sistemi, yerel IP, işlemci, RAM ve kabuk bilgilerini gör. Linux’ta yük, çalışma süresi, güncellemeler ve yeniden başlatma durumu da görünür. |
 | `3` Ports | Dinleyen TCP ve uzak uca bağlı olmayan UDP soketlerini gör. En fazla 256 satır gösterilir. |
 | `4` Disk | Bağlı dosya sistemlerinin doluluk çubuklarını, kullanılan/boş/toplam alanını gör ve `c` ile bağlama yolunu kopyala. |
@@ -228,16 +228,17 @@ Alt bölmenin sekmelerine tıklayarak yazdığın komutu kaybetmeden panel deği
 | `Tab`, `r`, `x`, `d` | Odağı değiştir, görünür panelleri yenile, etkin paneli kapat veya ayrıntı düzeyini değiştir. |
 | `z`, `0` | Panelleri gizle veya geri getir, açılış düzenine dön. |
 | `v`, `h`, `s` | Sadece Files’ı, alt paneli veya sağdaki iki paneli göster. |
-| `[`, `Ctrl+G`, `q` | Geçmişte gez (`/` ara, `n`/`N` eşleşme, `Ctrl+G c` ekranı kopyala), kabuğa Ctrl+G gönder veya çık. |
+| `[`, `Ctrl+G`, `q` | Geçmişte gez (`/` geçmişi ve canlı ekranı arar, `n`/`N` daha eski/yeni eşleşme, `Ctrl+G c` ekranı kopyala), kabuğa Ctrl+G gönder veya çık. |
 
 Panelde **Tab** veya **Shift+Tab** ile panel değiştir, oklarla veya **j/k** ile kaydır, **Esc** ile geri dön. Alt çubukta **Ctrl + number** yazıyorsa **Ctrl+1–5**, **Ctrl+9** ve **Ctrl+0** doğrudan çalışır. Terminal 80×24’ün altına düşerse paneller yeniden büyütene kadar gizlenir.
 
 ### Dosya önizleme ve canlı veriler
 
-- **Files** gecikmeli dizin değişikliklerini de takip eder. Etkileşimli modda **Ctrl+G**, ardından **Tab** ve **1** ile Files’a geç. Normal bir metin dosyası seçip **Enter** ile ilk 64 KiB’ı görüntüle. **j/k**, **PgUp/PgDn** veya **g/G** ile gezin. İlk **Esc** listeye, ikinci **Esc** kabuğa döner. Listede **/** ile ada göre filtrele (**Enter** uygular, **Esc** temizler), **.** ile gizli dosyaları (dotfiles) gizle/göster, **c** ile seçili tam yolu panoya kopyala (OSC 52) veya etkileşimli modda **i** ile seçili adı güvenli tırnaklayarak **Enter basmadan** komut satırına ekle. Sembolik bağlantılar, özel dosyalar, sıfır baytı içeren veya geçersiz UTF-8 metinler açılmaz. Önizlemede hassas bilgiler görünebilir. Her iki salt okunur modda da dosya içeriği gizli kalır ve komut satırına ekleme kapalıdır.
+- **Files** gecikmeli dizin değişikliklerini de takip eder. Etkileşimli modda **Ctrl+G**, ardından **Tab** ve **1** ile Files’a geç. Normal bir metin dosyası seçip **Enter** ile ilk 64 KiB’ı görüntüle. **j/k**, **PgUp/PgDn** veya **g/G** ile gezin. İlk **Esc** listeye, ikinci **Esc** kabuğa döner. Bir klasörde veya klasöre giden bağlantıda **Enter** ile içine gir, **h** veya **Backspace** ile üst dizine çık. Yolun yanında `[browse]` görünür, kabuğun bulunduğu dizin değişmez. **Esc** veya bir sonraki `cd`, Files’ı yeniden kabuğun dizinine getirir. Listede **/** ile ada göre filtrele (**Enter** uygular, **Esc** temizler), **.** ile gizli dosyaları (dotfiles) gizle/göster, **c** ile seçili tam yolu panoya kopyala (OSC 52) veya etkileşimli modda **i** ile seçili adı (gezinirken tam yolu) güvenli tırnaklayarak **Enter basmadan** komut satırına ekle. Önizlemede sembolik bağlantılar, özel dosyalar, sıfır baytı içeren veya geçersiz UTF-8 metinler açılmaz. Önizlemede hassas bilgiler görünebilir. Her iki salt okunur modda da dosya içeriği gizli kalır, klasör gezintisi ve komut satırına ekleme kapalıdır.
 - **System** işlemci ve RAM kullanımını iki saniyede bir yeniler. Linux’ta işlemci yüzdesi ardışık iki ölçümden hesaplanır, ilk ölçümde `--` görünür. macOS’ta `/usr/sbin/iostat` ile bir saniyelik örnek alınır.
 - **IP** için yerel ağ arayüzlerinden biriyle eşleşen SSH sunucu adresi önceliklidir. **UPDATES** sayısı Ubuntu’nun `/var/lib/update-notifier/updates-available` dosyasından okunur. Sayı okunamazsa veya metin tanınmazsa `-` görünür. **REBOOT** için `/run/reboot-required` dosyasının varlığı kontrol edilir. Bu kontroller ağ isteği göndermez ve paket yöneticisi çalıştırmaz.
 - **Ports** üç saniyede bir yenilenir. **Ctrl+G**, ardından **Tab** ve **3** ile paneli seçerek soketin hangi adreslerde dinlediğini, görülebilen süreçlerin adlarını ve PID’lerini incele. **/** ile port, adres, protokol, kapsam veya süreç adına göre filtrele; **c** ile seçili adresi panoya kopyala (OSC 52). `-` işareti süreç bilgisinin bulunamadığını gösterir. Aynı adres ve portu birden fazla süreç paylaşabilir. İzinler, tarama sınırları veya ölçüm sırasında kapanan süreçler nedeniyle liste eksik kalabilir.
+- **Disk** doluluğu `df` gibi hesaplar. root için ayrılan alan boş sayılmaz, birden fazla yere bağlanan aygıt bir kez listelenir. Bir saniye içinde yanıt vermeyen ağ diski **not responding** olarak görünür.
 - **Commands** salt okunur Linux komut rehberi sunar. **/** ile komut, kategori veya açıklamaya göre filtrele; **c** ile seçili komutu panoya kopyala (OSC 52). Komutlar kabuğa kendiliğinden gönderilmez.
 
 Zen modu dahil, ilgili panel gizliyken otomatik kontroller durur.

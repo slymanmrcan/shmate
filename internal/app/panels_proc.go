@@ -22,5 +22,5 @@ func diskMounts() []mountInfo {
 		return nil
 	}
 	defer f.Close()
-	return readLinuxMounts(f, statMount)
+	return readLinuxMounts(f, statMountWithin)
 }

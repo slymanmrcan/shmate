@@ -22,23 +22,20 @@ import (
 type fileRow struct {
 	name, rawName, size, perm, owner string
 	dir, err                         bool
+	openable                         bool // a directory or a link to one
 	regular                          os.FileInfo
 }
 
 type directoryInfo struct {
 	path, rawPath          string
+	shellPath, browsing    string // shell directory and the browsed one this answers
 	files                  []fileRow
 	mounts                 []mountInfo
 	truncated, unreadable  bool
 	total, available, used uint64
 }
 
-func (d directoryInfo) usedPercent() int {
-	if d.total == 0 {
-		return -1
-	}
-	return int(float64(d.used) * 100 / float64(d.total))
-}
+func (d directoryInfo) usedPercent() int { return usedPercent(d.used, d.available) }
 
 // A command may keep writing files long after the Enter refresh. Refresh
 // the filesystem and visible entries even if the shell hasn't moved.
@@ -66,20 +63,61 @@ func (m *Model) refreshDirectory() tea.Cmd {
 			return info
 		}
 	}
-	previous := m.directory.rawPath
+	previous, browsing := m.directory.shellPath, m.browsing
 	return func() tea.Msg {
-		path := shellDirectory(pid)
-		if runtime.GOOS == "darwin" && previous == "" && path == "" {
-			// A cold lsof can time out as the login shell starts. Retry once.
-			time.Sleep(250 * time.Millisecond)
-			path = shellDirectory(pid)
+		shell := shellDirectory(pid)
+		if runtime.GOOS == "darwin" && shell == "" {
+			if previous == "" {
+				// A cold lsof can time out as the login shell starts. Retry once.
+				time.Sleep(250 * time.Millisecond)
+				shell = shellDirectory(pid)
+			} else {
+				shell = previous // keep the list through a slow lsof
+			}
 		}
-		info := readDirectory(path, files)
+		path := shell
+		if browsing != "" && shell == previous {
+			path = browsing
+		}
+		info := readDirectoryWithin(path, files)
+		info.shellPath, info.browsing = shell, browsing
 		if disk {
 			info.mounts = diskMounts()
 		}
 		return info
 	}
+}
+
+// Listing a directory can block on a dead network mount inside it.
+func readDirectoryWithin(path string, files bool) directoryInfo {
+	info, ok := callWithin(3*time.Second, "directory:"+path, func() directoryInfo {
+		return readDirectory(path, files)
+	})
+	if !ok {
+		return directoryInfo{path: displayText(path), rawPath: path, unreadable: true}
+	}
+	return info
+}
+
+// browse shows another directory in Files without moving the shell. Files
+// follows the shell again after Esc or the next directory change there.
+func (m *Model) browse(path, selected string) tea.Cmd {
+	if m.readOnly() || m.shell == nil || !filepath.IsAbs(path) {
+		return nil
+	}
+	if path == m.directory.shellPath {
+		path = ""
+	}
+	m.browsing, m.browseSelect = path, selected
+	return m.refreshDirectory()
+}
+
+func (m *Model) browseParent() tea.Cmd {
+	path := m.directory.rawPath
+	if path == "" || path == "/" {
+		return nil
+	}
+	return m.browse(filepath.Dir(path), filepath.Base(path))
 }
 
 func (m Model) visibleFiles() []fileRow {
@@ -115,6 +153,12 @@ func (m *Model) clampSelection(kind PanelKind) {
 }
 
 func (m *Model) updateDirectory(next directoryInfo) {
+	if next.browsing != m.browsing {
+		return // the user has opened another directory since this read began
+	}
+	if next.rawPath != m.browsing {
+		m.browsing = "" // the shell changed directory
+	}
 	previous := m.directory
 	oldFiles := m.visibleFiles()
 	oldMount := ""
@@ -140,6 +184,12 @@ func (m *Model) updateDirectory(next directoryInfo) {
 			m.filterActive = false
 		}
 		m.selectedRow[PanelFiles] = 0
+		if i := slices.IndexFunc(m.visibleFiles(), func(row fileRow) bool {
+			return m.browseSelect != "" && row.rawName == m.browseSelect
+		}); i >= 0 {
+			m.selectedRow[PanelFiles] = i
+		}
+		m.browseSelect = ""
 		m.preview = nil
 		return
 	}
@@ -229,6 +279,11 @@ func readDirectory(path string, files bool) directoryInfo {
 	})
 	for _, entry := range entries {
 		row := fileRow{name: displayText(entry.Name()), rawName: entry.Name(), dir: entry.IsDir(), size: "-"}
+		row.openable = row.dir
+		if entry.Type()&os.ModeSymlink != 0 {
+			target, err := os.Stat(filepath.Join(path, entry.Name()))
+			row.openable = err == nil && target.IsDir()
+		}
 		if row.dir {
 			row.name += "/"
 		}

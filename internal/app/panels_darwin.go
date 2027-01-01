@@ -113,6 +113,11 @@ func parseLsofPorts(data string) portsInfo {
 				value = strings.Replace(value, "*:", "0.0.0.0:", 1)
 			}
 			local, err := netip.ParseAddrPort(displayText(value))
+			if err == nil && family == "IPv6" && local.Addr().Is4() {
+				// lsof prints an IPv4-mapped address of a dual-stack socket in
+				// dotted form. Keep it mapped, as in /proc/net/tcp6.
+				local = netip.AddrPortFrom(netip.AddrFrom16(local.Addr().As16()), local.Port())
+			}
 			if err != nil || local.Port() == 0 || local.Addr().Is6() != (family == "IPv6") {
 				info.partial = true
 				continue

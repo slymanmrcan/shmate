@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"cmp"
 	"encoding/binary"
+	"errors"
 	"io"
 	"io/fs"
 	"net/netip"
@@ -136,7 +137,10 @@ func readPorts(netDir fs.FS) portsInfo {
 	for _, proto := range []string{"tcp", "tcp6", "udp", "udp6"} {
 		f, err := netDir.Open(proto)
 		if err != nil {
-			info.partial = true
+			// With IPv6 disabled the kernel has no tcp6 and udp6 tables.
+			if !strings.HasSuffix(proto, "6") || !errors.Is(err, fs.ErrNotExist) {
+				info.partial = true
+			}
 			continue
 		}
 		ok := info.readTable(f, proto)

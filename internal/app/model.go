@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
@@ -40,31 +41,33 @@ type Model struct {
 	Mode Mode
 
 	panelLayout
-	panelOnly       bool
-	panelShellPID   int // login shell to follow in a separate, read-only terminal
-	startup         panelLayout
-	shortcuts       map[string]string
-	directShortcuts map[string]string
-	ctrlDigits      bool
-	foregroundJob   bool
-	mouse           *bool // nil lets the terminal handle selection while the shell has focus
-	confirmQuit     bool
-	zen             bool
-	focus           FocusMode
-	returnFocus     FocusMode // destination before a prefix or confirmation
-	menuPanel       PanelKind
-	activePanel     PanelKind
+	panelOnly           bool
+	panelShellPID       int // login shell to follow in a separate, read-only terminal
+	startup             panelLayout
+	shortcuts           map[string]string
+	directShortcuts     map[string]string
+	ctrlDigits          bool
+	foregroundJob       bool
+	mouse               *bool // nil lets the terminal handle selection while the shell has focus
+	confirmQuit         bool
+	zen                 bool
+	focus               FocusMode
+	returnFocus         FocusMode // destination before a prefix or confirmation
+	menuPanel           PanelKind
+	activePanel         PanelKind
 	density             Density
 	scroll              int    // rows above live output
 	historySearch       string // active scrollback search term
 	historySearchActive bool
-	historyMatches      []int // matching scrollback line indices (0..ScrollbackLen-1)
+	historyMatches      []int // matching rows, counting from the oldest scrollback line
 	historyMatchIdx     int
 	outputText          string // frozen visible screen in plain copy mode
 
 	// Per-panel cursor state for selectable lists
 	selectedRow       map[PanelKind]int
 	directory         directoryInfo
+	browsing          string // directory opened in Files, or empty to follow the shell
+	browseSelect      string // entry to select after opening the parent directory
 	panelFilters      [len(panelNames)]string
 	filterActive      bool
 	hideDotfiles      bool
@@ -275,9 +278,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.Err = err
 				return m, tea.Quit
 			}
-			if m.scroll > 0 {
-				m.scroll += m.shell.screen.ScrollbackLen() - before
-				if m.scroll <= 0 || m.shell.screen.IsAltScreen() {
+			if searching := m.historySearch != "" || m.historySearchActive; m.scroll > 0 || searching {
+				if m.scroll > 0 {
+					m.scroll = max(0, m.scroll+m.shell.screen.ScrollbackLen()-before)
+				}
+				if m.scroll == 0 && !searching || m.shell.screen.IsAltScreen() {
 					m.scroll = 0
 					m.clearHistorySearch()
 					if m.focus == FocusHistory {
@@ -300,8 +305,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseWheelMsg:
 		m.handleWheel(msg)
 	case tea.PasteMsg:
-		if m.focus == FocusTerm && m.shell != nil {
+		if m.shell == nil {
+			break // read-only modes ignore pasted input
+		}
+		switch {
+		case m.focus == FocusTerm:
 			m.shell.screen.Paste(msg.Content)
+		case m.focus == FocusHistory && m.historySearchActive:
+			if query, ok := appendQuery(m.historySearch, strings.TrimSpace(msg.Content)); ok {
+				m.historySearch = query
+				m.updateHistoryMatches()
+			}
+		case m.focus == FocusPanel && m.filterActive:
+			if query, ok := appendQuery(m.panelFilters[m.activePanel], strings.TrimSpace(msg.Content)); ok {
+				m.panelFilters[m.activePanel] = query
+				m.selectedRow[m.activePanel] = 0
+			}
 		}
 	}
 
